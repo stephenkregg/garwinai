@@ -1,0 +1,329 @@
+// App shell: independently collapsible/resizable windows, navigation, and mobile drawers.
+// Layout choices are a per-browser convenience, so they live in localStorage.
+(() => {
+    const shell = document.querySelector('[data-app-shell]');
+    if (!shell) {
+        return;
+    }
+
+    const STORAGE_KEY = 'garwin.sidebar';
+    const MIN_WIDTH = 160;
+    // Dragging narrower than this snaps the sidebar to icons only.
+    const SNAP_TO_ICONS = 110;
+    // Always leave room for the main window.
+    const MIN_MAIN = 360;
+    const DEFAULT_WIDTH = 248;
+    const mobileQuery = window.matchMedia('(max-width: 680px)');
+    const toggles = shell.querySelectorAll('[data-sidebar-toggle]');
+    const resizer = shell.querySelector('[data-sidebar-resizer]');
+    const backdrop = shell.querySelector('[data-sidebar-backdrop]');
+
+    const load = () => {
+        try {
+            const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}');
+            return saved && typeof saved === 'object' ? saved : {};
+        } catch {
+            return {};
+        }
+    };
+    const state = Object.assign({
+        collapsed: false, width: DEFAULT_WIDTH, moduleCollapsed: false, mainCollapsed: false, closed: [],
+    }, load());
+    if (!Array.isArray(state.closed)) {
+        state.closed = [];
+    }
+    const save = () => {
+        try {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {
+            // Storage can be unavailable (private mode); the layout still works for this page.
+        }
+    };
+
+    const maxWidth = () => {
+        const modulePane = shell.querySelector('.module-pane');
+        const moduleWidth = modulePane
+            ? (shell.classList.contains('module-pane-collapsed') ? 58 : modulePane.getBoundingClientRect().width)
+            : 0;
+        const mainMin = state.mainCollapsed ? 58 : MIN_MAIN;
+        return Math.max(MIN_WIDTH, Math.min(window.innerWidth * 0.32, window.innerWidth - moduleWidth - mainMin));
+    };
+    const clampWidth = (width) => Math.min(maxWidth(), Math.max(MIN_WIDTH, Math.round(Number(width) || DEFAULT_WIDTH)));
+    const applyWidth = () => shell.style.setProperty('--sidebar-width', `${clampWidth(state.width)}px`);
+    const syncToggle = () => {
+        const expanded = mobileQuery.matches ? shell.classList.contains('sidebar-open') : !state.collapsed;
+        toggles.forEach((button) => button.setAttribute('aria-expanded', expanded ? 'true' : 'false'));
+    };
+    const applyCollapsed = () => {
+        shell.classList.toggle('sidebar-collapsed', Boolean(state.collapsed));
+        syncToggle();
+    };
+    const moduleToggles = shell.querySelectorAll('[data-module-pane-toggle]');
+    const moduleMobileToggle = shell.querySelector('[data-module-pane-mobile-toggle]');
+    const moduleBackdrop = shell.querySelector('[data-module-pane-backdrop]');
+    const applyModuleCollapsed = () => {
+        shell.classList.toggle('module-pane-collapsed', Boolean(state.moduleCollapsed));
+        moduleToggles.forEach((button) => {
+            button.setAttribute('aria-expanded', state.moduleCollapsed ? 'false' : 'true');
+            button.setAttribute('aria-label', state.moduleCollapsed ? 'Restore module window' : 'Minimize module window');
+            button.title = state.moduleCollapsed ? 'Restore window' : 'Minimize window';
+        });
+    };
+    const mainToggles = shell.querySelectorAll('[data-main-pane-toggle]');
+    const applyMainCollapsed = () => {
+        shell.classList.toggle('main-pane-collapsed', Boolean(state.mainCollapsed));
+        mainToggles.forEach((button) => {
+            button.setAttribute('aria-expanded', state.mainCollapsed ? 'false' : 'true');
+            button.setAttribute('aria-label', state.mainCollapsed ? 'Restore main window' : 'Minimize main window');
+            button.title = state.mainCollapsed ? 'Restore main window' : 'Minimize main window';
+        });
+        applyWidth();
+    };
+
+    applyWidth();
+    applyCollapsed();
+    applyModuleCollapsed();
+    applyMainCollapsed();
+    window.addEventListener('resize', applyWidth);
+
+    toggles.forEach((button) => button.addEventListener('click', () => {
+        if (mobileQuery.matches) {
+            shell.classList.toggle('sidebar-open');
+        } else {
+            state.collapsed = !state.collapsed;
+            applyCollapsed();
+            save();
+        }
+        syncToggle();
+    }));
+    backdrop?.addEventListener('click', () => {
+        shell.classList.remove('sidebar-open');
+        syncToggle();
+    });
+    moduleToggles.forEach((button) => button.addEventListener('click', () => {
+        if (mobileQuery.matches) {
+            shell.classList.remove('module-pane-open');
+            moduleMobileToggle?.setAttribute('aria-expanded', 'false');
+            return;
+        }
+        state.moduleCollapsed = !state.moduleCollapsed;
+        applyModuleCollapsed();
+        applyWidth();
+        save();
+    }));
+    moduleMobileToggle?.addEventListener('click', () => {
+        const open = !shell.classList.contains('module-pane-open');
+        shell.classList.toggle('module-pane-open', open);
+        moduleMobileToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    moduleBackdrop?.addEventListener('click', () => {
+        shell.classList.remove('module-pane-open');
+        moduleMobileToggle?.setAttribute('aria-expanded', 'false');
+    });
+    mainToggles.forEach((button) => button.addEventListener('click', () => {
+        state.mainCollapsed = !state.mainCollapsed;
+        applyMainCollapsed();
+        save();
+    }));
+    mobileQuery.addEventListener('change', () => {
+        shell.classList.remove('sidebar-open');
+        shell.classList.remove('module-pane-open');
+        syncToggle();
+        moduleMobileToggle?.setAttribute('aria-expanded', 'false');
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && shell.classList.contains('sidebar-open')) {
+            shell.classList.remove('sidebar-open');
+            syncToggle();
+        }
+        if (event.key === 'Escape' && shell.classList.contains('module-pane-open')) {
+            shell.classList.remove('module-pane-open');
+            moduleMobileToggle?.setAttribute('aria-expanded', 'false');
+        }
+    });
+
+    // Drag the right edge of the sidebar to resize it.
+    if (resizer) {
+        let dragging = false;
+        resizer.addEventListener('pointerdown', (event) => {
+            if (state.collapsed || mobileQuery.matches) {
+                return;
+            }
+            dragging = true;
+            resizer.setPointerCapture(event.pointerId);
+            shell.classList.add('sidebar-resizing');
+            event.preventDefault();
+        });
+        resizer.addEventListener('pointermove', (event) => {
+            if (!dragging) {
+                return;
+            }
+            const raw = event.clientX - shell.getBoundingClientRect().left;
+            if (raw < SNAP_TO_ICONS) {
+                dragging = false;
+                shell.classList.remove('sidebar-resizing');
+                state.collapsed = true;
+                applyCollapsed();
+                save();
+                return;
+            }
+            state.width = clampWidth(raw);
+            applyWidth();
+        });
+        const stop = () => {
+            if (!dragging) {
+                return;
+            }
+            dragging = false;
+            shell.classList.remove('sidebar-resizing');
+            save();
+        };
+        resizer.addEventListener('pointerup', stop);
+        resizer.addEventListener('pointercancel', stop);
+        resizer.addEventListener('dblclick', () => {
+            state.width = DEFAULT_WIDTH;
+            applyWidth();
+            save();
+        });
+        resizer.addEventListener('keydown', (event) => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+                return;
+            }
+            state.width = clampWidth(clampWidth(state.width) + (event.key === 'ArrowRight' ? 16 : -16));
+            applyWidth();
+            save();
+            event.preventDefault();
+        });
+    }
+
+    const paneWidthsKey = 'garwin.panes.v1';
+    const paneWidths = (() => {
+        try {
+            const saved = JSON.parse(window.localStorage.getItem(paneWidthsKey) || '{}');
+            return saved && typeof saved === 'object' ? saved : {};
+        } catch {
+            return {};
+        }
+    })();
+    const savePaneWidths = () => {
+        try {
+            window.localStorage.setItem(paneWidthsKey, JSON.stringify(paneWidths));
+        } catch {
+            // Resizing still works when browser storage is unavailable.
+        }
+    };
+    const paneResizers = [...shell.querySelectorAll('[data-pane-resizer]')];
+    paneResizers.forEach((paneResizer) => {
+        const container = paneResizer.parentElement;
+        const key = paneResizer.dataset.paneKey;
+        const property = paneResizer.dataset.paneProperty;
+        const side = paneResizer.dataset.paneSide;
+        const target = paneResizer.dataset.paneRoot === 'shell' ? shell : container;
+        const minWidth = Number(paneResizer.dataset.paneMin) || 150;
+        const configuredMax = Number(paneResizer.dataset.paneMax) || 400;
+        const minMainWidth = Number(paneResizer.dataset.paneMainMin) || MIN_MAIN;
+        const defaultWidth = Number(paneResizer.dataset.paneDefault) || minWidth;
+        const pointerOffset = paneResizer.dataset.paneOffset === undefined ? 4 : Number(paneResizer.dataset.paneOffset);
+        if (!container || !key || !property || !['left', 'right'].includes(side)) {
+            return;
+        }
+
+        let width = Number(paneWidths[key]) || defaultWidth;
+        let dragging = false;
+        const limits = () => {
+            const availableWidth = target === shell
+                ? shell.clientWidth - (shell.querySelector('.sidebar')?.getBoundingClientRect().width ?? 0)
+                    - (state.mainCollapsed ? 58 : minMainWidth)
+                : container.clientWidth - minMainWidth;
+            const max = Math.max(minWidth, Math.min(configuredMax, availableWidth, window.innerWidth * 0.28));
+            return { min: minWidth, max };
+        };
+        const applyWidth = (nextWidth) => {
+            const bounds = limits();
+            width = Math.min(bounds.max, Math.max(bounds.min, Math.round(nextWidth)));
+            target.style.setProperty(property, `${width}px`);
+            paneResizer.setAttribute('aria-valuemin', String(bounds.min));
+            paneResizer.setAttribute('aria-valuemax', String(bounds.max));
+            paneResizer.setAttribute('aria-valuenow', String(width));
+        };
+        const pointerWidth = (clientX) => {
+            const bounds = container.getBoundingClientRect();
+            return side === 'right' ? bounds.right - clientX - pointerOffset : clientX - bounds.left - pointerOffset;
+        };
+        const stopDragging = () => {
+            if (!dragging) {
+                return;
+            }
+            dragging = false;
+            shell.classList.remove('pane-resizing');
+            paneWidths[key] = width;
+            savePaneWidths();
+        };
+
+        applyWidth(width);
+        paneResizer.addEventListener('pointerdown', (event) => {
+            if (event.button !== 0 || mobileQuery.matches || window.getComputedStyle(paneResizer).display === 'none') {
+                return;
+            }
+            dragging = true;
+            paneResizer.setPointerCapture(event.pointerId);
+            shell.classList.add('pane-resizing');
+            event.preventDefault();
+        });
+        paneResizer.addEventListener('pointermove', (event) => {
+            if (dragging) {
+                applyWidth(pointerWidth(event.clientX));
+            }
+        });
+        paneResizer.addEventListener('pointerup', stopDragging);
+        paneResizer.addEventListener('pointercancel', stopDragging);
+        paneResizer.addEventListener('dblclick', () => {
+            applyWidth(defaultWidth);
+            paneWidths[key] = width;
+            savePaneWidths();
+        });
+        paneResizer.addEventListener('keydown', (event) => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+                return;
+            }
+            const direction = event.key === 'ArrowRight' ? 1 : -1;
+            applyWidth(width + direction * (side === 'right' ? -16 : 16));
+            paneWidths[key] = width;
+            savePaneWidths();
+            event.preventDefault();
+        });
+        window.addEventListener('resize', () => applyWidth(width));
+    });
+
+    // Expandable sidebar sections and nested menu items.
+    const sections = [
+        ...[...shell.querySelectorAll('[data-nav-group]')].map((element) => ({
+            element, key: `group:${element.dataset.navGroup}`, button: element.querySelector('[data-group-toggle]'),
+        })),
+        ...[...shell.querySelectorAll('[data-nav-tree]')].map((element) => ({
+            element, key: `tree:${element.dataset.navTree}`, button: element.querySelector('[data-tree-toggle]'),
+        })),
+    ];
+    if (state.navigationDefaultsVersion !== 2) {
+        state.closed = sections.map(({ key }) => key);
+        state.navigationDefaultsVersion = 2;
+        save();
+    }
+    sections.forEach(({ element, key, button }) => {
+        const setClosed = (closed) => {
+            element.classList.toggle('is-closed', closed);
+            button?.setAttribute('aria-expanded', closed ? 'false' : 'true');
+        };
+        setClosed(state.closed.includes(key));
+        button?.addEventListener('click', () => {
+            const closed = !element.classList.contains('is-closed');
+            setClosed(closed);
+            state.closed = state.closed.filter((entry) => entry !== key);
+            if (closed) {
+                state.closed.push(key);
+            }
+            save();
+        });
+    });
+
+})();

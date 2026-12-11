@@ -242,7 +242,7 @@ AI Assistant.
 Wordbase.
 Spreadsheets.
 Codebase.
-Three included team seats.
+One included team seat.
 Access to eligible PRO marketplace products.
 Paid AppZone products must still be purchased unless specifically included in a bundle or promotion.
 Storage upgrades
@@ -738,6 +738,10 @@ Reminders.
 Invitations.
 Team calendars.
 Notifications.
+First-time users name their first personal calendar; legacy events remain available until that calendar is named.
+Free accounts may have one personal calendar; active paid accounts may have up to five.
+Active team members can view the shared Team Calendar; only the Host Member can edit it.
+Calendar data is stored in the database, with a JSON snapshot in the owner's Storage System folder. Team Calendar snapshots are stored in the Host Member's shared Storage.
 Projects
 Support:
 Project creation.

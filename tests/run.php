@@ -1,0 +1,1569 @@
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+use App\Database\Migrator;
+use App\Services\AdminBootstrapService;
+use App\Services\ApiSecretCipher;
+use App\Services\AuthenticationService;
+use App\Services\CalendarService;
+use App\Services\DemoUserService;
+use App\Services\IntegrationConfigService;
+use App\Services\MembershipPlanService;
+use App\Services\PlatformLaunchService;
+use App\Services\RegistrationService;
+use App\Services\StorageProvisioner;
+use App\Services\StripeBillingService;
+use App\Services\TeamService;
+use App\Services\UserIdGenerator;
+use App\Support\Env;
+
+function assertTrue(bool $condition, string $message): void
+{
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+function hasBalancedUserIdCharacters(string $userId): bool
+{
+    return preg_match('/\A[A-Za-z0-9]{12}\z/', $userId) === 1
+        && preg_match_all('/[0-9]/', $userId) === 4
+        && preg_match_all('/[A-Z]/', $userId) === 4
+        && preg_match_all('/[a-z]/', $userId) === 4;
+}
+
+function app_db(): PDO
+{
+    global $pdo;
+
+    return $pdo;
+}
+
+$envTestSuffix = strtoupper(bin2hex(random_bytes(6)));
+$envTestKeys = [
+    'exported' => 'GARWIN_TEST_EXPORTED_' . $envTestSuffix,
+    'inline_comment' => 'GARWIN_TEST_INLINE_COMMENT_' . $envTestSuffix,
+    'quoted_value' => 'GARWIN_TEST_QUOTED_VALUE_' . $envTestSuffix,
+    'quoted_comment_value' => 'GARWIN_TEST_QUOTED_COMMENT_VALUE_' . $envTestSuffix,
+    'empty_value' => 'GARWIN_TEST_EMPTY_VALUE_' . $envTestSuffix,
+    'existing_value' => 'GARWIN_TEST_EXISTING_VALUE_' . $envTestSuffix,
+];
+$previousEnvironment = [];
+$previousEnv = [];
+foreach ($envTestKeys as $key) {
+    $previousEnvironment[$key] = getenv($key);
+    $previousEnv[$key] = array_key_exists($key, $_ENV) ? $_ENV[$key] : null;
+}
+$envFixture = tempnam(sys_get_temp_dir(), 'garwinai-env-test-');
+if ($envFixture === false) {
+    throw new RuntimeException('Unable to create the environment test fixture.');
+}
+
+try {
+    $envContents = implode("\n", [
+        '# ignored comment',
+        'export ' . $envTestKeys['exported'] . '=exported-value',
+        $envTestKeys['inline_comment'] . '=plain-value # ignored suffix',
+        $envTestKeys['quoted_value'] . '="quoted # value"',
+        $envTestKeys['quoted_comment_value'] . '="quoted # value" # trailing comment',
+        $envTestKeys['empty_value'] . '=',
+        $envTestKeys['existing_value'] . '=file-value',
+        'INVALID_ENV_LINE',
+        '',
+    ]);
+    if (file_put_contents($envFixture, $envContents) === false) {
+        throw new RuntimeException('Unable to write the environment test fixture.');
+    }
+    putenv($envTestKeys['existing_value'] . '=process-value');
+    Env::load($envFixture);
+
+    assertTrue(Env::get($envTestKeys['exported']) === 'exported-value', 'The env loader must support export-prefixed assignments.');
+    assertTrue(Env::get($envTestKeys['inline_comment']) === 'plain-value', 'The env loader must strip unquoted inline comments.');
+    assertTrue(Env::get($envTestKeys['quoted_value']) === 'quoted # value', 'The env loader must preserve comment characters in quoted values.');
+    assertTrue(Env::get($envTestKeys['quoted_comment_value']) === 'quoted # value', 'The env loader must ignore inline comments after quoted values.');
+    assertTrue(Env::get($envTestKeys['empty_value']) === '', 'The env loader must preserve empty values.');
+    assertTrue(Env::get($envTestKeys['existing_value']) === 'process-value', 'The env loader must not override existing process values.');
+} finally {
+    unlink($envFixture);
+    foreach ($envTestKeys as $key) {
+        if ($previousEnvironment[$key] === false) {
+            putenv($key);
+        } else {
+            putenv($key . '=' . $previousEnvironment[$key]);
+        }
+        if ($previousEnv[$key] === null) {
+            unset($_ENV[$key]);
+        } else {
+            $_ENV[$key] = $previousEnv[$key];
+        }
+    }
+}
+
+$pdo = new PDO('sqlite::memory:', options: [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+]);
+$pdo->exec('PRAGMA foreign_keys = ON');
+$migrations = (new Migrator($pdo))->migrate(dirname(__DIR__) . '/database/migrations');
+assertTrue(
+    $migrations === [
+        '001_create_platform_foundation.php',
+        '002_add_admin_launch_and_demo_users.php',
+        '003_create_workspace_features.php',
+        '004_create_calendar_events.php',
+        '005_create_ai_assistant.php',
+        '007_create_billing.php',
+        '008_create_appzone_checkout.php',
+        '009_seed_developer_app.php',
+        '010_create_messages.php',
+        '011_create_workspace_pages.php',
+        '012_create_teams.php',
+        '013_add_ai_token_credits.php',
+        '014_seed_appzone_apps.php',
+        '015_reserve_system_files_storage.php',
+        '016_message_mailboxes.php',
+        '017_extend_public_user_ids.php',
+        '018_shared_storage_drives.php',
+        '019_pro_plan_one_team_seat.php',
+        '020_create_named_calendars.php',
+    ],
+    'Foundation, admin, and workspace migrations must apply.'
+);
+assertTrue(
+    (new Migrator($pdo))->migrate(dirname(__DIR__) . '/database/migrations') === [],
+    'Applied migrations must be idempotent.'
+);
+$legacyStoreItems = (int) $pdo->query(
+    "SELECT COUNT(*) FROM appzone_items WHERE is_published = 1 AND launch_url IN ('/dashboard', '/settings')"
+)->fetchColumn();
+assertTrue($legacyStoreItems === 0, 'Legacy widget and theme listings must be unpublished from AppZone.');
+
+$storageRoot = sys_get_temp_dir() . '/garwinai-test-' . bin2hex(random_bytes(8));
+putenv('GARWIN_STORAGE_PATH=' . $storageRoot);
+$storage = new StorageProvisioner(dirname(__DIR__));
+putenv('APP_STORAGE_DRIVER=webdav');
+putenv('APP_STORAGE_WEBDAV_URL=http://files.example.test/');
+putenv('APP_STORAGE_WEBDAV_USERNAME=webdisk-test');
+putenv('APP_STORAGE_WEBDAV_PASSWORD=not-a-real-password');
+$webdavReadiness = (new StorageProvisioner(dirname(__DIR__)))->readiness($pdo);
+assertTrue(
+    !$webdavReadiness['ready'] && str_contains($webdavReadiness['detail'], 'HTTPS WebDAV endpoint'),
+    'WebDAV must be selected explicitly and reject insecure or incomplete endpoint configuration.'
+);
+putenv('APP_STORAGE_DRIVER');
+putenv('APP_STORAGE_WEBDAV_URL');
+putenv('APP_STORAGE_WEBDAV_USERNAME');
+putenv('APP_STORAGE_WEBDAV_PASSWORD');
+$registration = new RegistrationService($pdo, new UserIdGenerator($pdo), $storage);
+$user = $registration->register(
+    'Test.User@example.com',
+    'correct horse battery staple',
+    'Test',
+    'User',
+    true
+);
+
+assertTrue(hasBalancedUserIdCharacters($user['user_id']), 'Public user IDs must contain exactly four digits, uppercase letters, and lowercase letters.');
+assertTrue($user['email'] === 'test.user@example.com', 'Emails must be normalized before storage.');
+$userRow = $pdo->query('SELECT password_hash FROM users WHERE id = ' . (int) $user['id'])->fetch();
+assertTrue(password_verify('correct horse battery staple', $userRow['password_hash']), 'Passwords must be hashed with a supported secure algorithm.');
+assertTrue($userRow['password_hash'] !== 'correct horse battery staple', 'Passwords must never be stored in plaintext.');
+
+$relatedRecords = [
+    'memberships' => 'free',
+    'user_preferences' => '{}',
+    'dashboard_layouts' => '{"widgets":[]}',
+    'ai_budgets' => '300',
+    'storage_accounts' => '1073741824',
+];
+foreach ($relatedRecords as $table => $expected) {
+    $statement = $pdo->prepare("SELECT * FROM {$table} WHERE user_id = :user_id");
+    $statement->execute(['user_id' => $user['id']]);
+    $record = $statement->fetch();
+    assertTrue($record !== false, "Registration must initialize {$table}.");
+    if ($table === 'memberships') {
+        assertTrue($record['plan_key'] === $expected, 'New accounts must start on the Free plan.');
+    } elseif ($table === 'user_preferences') {
+        assertTrue($record['preferences_json'] === $expected, 'New accounts must start with default preferences.');
+    } elseif ($table === 'dashboard_layouts') {
+        assertTrue($record['layout_json'] === $expected, 'New accounts must start with a dashboard layout.');
+    } elseif ($table === 'ai_budgets') {
+        assertTrue(
+            (int) $record['budget_tokens'] === 3000 && (int) $record['purchased_tokens'] === 0,
+            'Free accounts must initialize with 3,000 monthly AI tokens and no purchased credits.'
+        );
+    } else {
+        assertTrue((string) $record['quota_bytes'] === $expected, 'Free accounts must initialize 1 GB of storage.');
+        assertTrue(
+            (int) $record['used_bytes'] === StorageProvisioner::SYSTEM_FILES_BYTES,
+            'New accounts must reserve 0.15 GB for System Files.'
+        );
+    }
+}
+
+$folderNames = $pdo->query(
+    'SELECT folder_name FROM storage_folders WHERE user_id = ' . (int) $user['id'] . ' ORDER BY folder_name'
+)->fetchAll(PDO::FETCH_COLUMN);
+$expectedFolders = ['Apps', 'Documents', 'Media', 'System', 'Themes', 'Widgets'];
+assertTrue($folderNames === $expectedFolders, 'Registration must initialize the six private storage folders.');
+$storagePath = $storageRoot . '/ACSD-73h5ZXp1Q/UCSD-' . $user['user_id'] . '-001';
+assertTrue(is_dir($storagePath . '/Documents') && (fileperms($storagePath) & 0077) === 0, 'Private storage must be provisioned with restrictive permissions.');
+$documentContents = $storage->listContents('UCSD-' . $user['user_id'] . '-001', 'Documents');
+assertTrue($documentContents === [], 'Storage browsing must list an empty provisioned folder.');
+file_put_contents($storagePath . '/Documents/notes.txt', 'fixture');
+$documentContents = $storage->listContents('UCSD-' . $user['user_id'] . '-001', 'Documents');
+assertTrue(
+    count($documentContents) === 1 && $documentContents[0]['name'] === 'notes.txt' && $documentContents[0]['size'] === 7,
+    'Storage browsing must return private file metadata.'
+);
+$privateFilePath = $storage->filePathForUser('UCSD-' . $user['user_id'] . '-001', 'Documents', 'notes.txt');
+assertTrue($privateFilePath === $storagePath . '/Documents/notes.txt', 'Storage file lookup must stay inside the user folder.');
+$deletedBytes = $storage->deleteFileForUser('UCSD-' . $user['user_id'] . '-001', 'Documents', 'notes.txt');
+assertTrue($deletedBytes === 7 && !file_exists($privateFilePath), 'Storage files must be deletable with their byte size reported.');
+$storage->createFolderForUser('UCSD-' . $user['user_id'] . '-001', 'Personal Files');
+assertTrue(
+    $storage->listContents('UCSD-' . $user['user_id'] . '-001', 'Personal Files') === [],
+    'Users must be able to create private folders.'
+);
+$traversalRejected = false;
+try {
+    $storage->createFolderForUser('UCSD-' . $user['user_id'] . '-001', '../outside');
+} catch (RuntimeException) {
+    $traversalRejected = true;
+}
+assertTrue($traversalRejected, 'Storage must reject folder traversal attempts.');
+$storage->removeEmptyFolderForUser('UCSD-' . $user['user_id'] . '-001', 'Personal Files');
+$legacyFilePath = $storagePath . '/Documents/legacy.txt';
+file_put_contents($legacyFilePath, 'old');
+putenv('APP_STORAGE_DRIVER=database');
+$databaseStorage = new StorageProvisioner(dirname(__DIR__), $pdo);
+$legacyListing = $databaseStorage->listContents('UCSD-' . $user['user_id'] . '-001', 'Documents');
+$legacyStream = fopen('php://temp', 'w+b');
+$databaseStorage->streamFileForUser('UCSD-' . $user['user_id'] . '-001', 'Documents', 'legacy.txt', $legacyStream);
+rewind($legacyStream);
+assertTrue(
+    count($legacyListing) === 1 && $legacyListing[0]['name'] === 'legacy.txt'
+        && stream_get_contents($legacyStream) === 'old',
+    'Database-backed Storage must continue to list and read existing local files after switching drivers.'
+);
+fclose($legacyStream);
+assertTrue(
+    $databaseStorage->deleteFileForUser('UCSD-' . $user['user_id'] . '-001', 'Documents', 'legacy.txt') === 3
+        && !file_exists($legacyFilePath),
+    'Database-backed Storage must continue to delete legacy local files and report their size.'
+);
+putenv('APP_STORAGE_DRIVER');
+
+$pdo->prepare(
+    'INSERT INTO appzone_items (name, description, launch_url, price_cents, is_published, created_at, updated_at)
+     VALUES (:name, :description, :launch_url, :price_cents, :is_published, :created_at, :updated_at)'
+)->execute([
+    'name' => 'Fixture app',
+    'description' => 'Test listing',
+    'launch_url' => 'https://example.test/app',
+    'price_cents' => 0,
+    'is_published' => 1,
+    'created_at' => gmdate('Y-m-d H:i:s'),
+    'updated_at' => gmdate('Y-m-d H:i:s'),
+]);
+$appId = (int) $pdo->lastInsertId();
+$pdo->prepare(
+    'INSERT INTO appzone_ratings (app_id, user_id, rating, created_at, updated_at)
+     VALUES (:app_id, :user_id, :rating, :created_at, :updated_at)'
+)->execute([
+    'app_id' => $appId,
+    'user_id' => $user['id'],
+    'rating' => 5,
+    'created_at' => gmdate('Y-m-d H:i:s'),
+    'updated_at' => gmdate('Y-m-d H:i:s'),
+]);
+assertTrue((int) $pdo->query('SELECT rating FROM appzone_ratings WHERE app_id = ' . $appId)->fetchColumn() === 5, 'AppZone ratings must persist 1-to-5 star values.');
+$installStatement = $pdo->prepare(
+    'INSERT INTO appzone_installs (app_id, user_id, installed_at)
+     VALUES (:app_id, :user_id, :installed_at) ON CONFLICT (app_id, user_id) DO NOTHING'
+);
+$installStatement->execute(['app_id' => $appId, 'user_id' => $user['id'], 'installed_at' => gmdate('Y-m-d H:i:s')]);
+$installStatement->execute(['app_id' => $appId, 'user_id' => $user['id'], 'installed_at' => gmdate('Y-m-d H:i:s')]);
+assertTrue(
+    (int) $pdo->query('SELECT COUNT(*) FROM appzone_installs WHERE app_id = ' . $appId)->fetchColumn() === 1,
+    'An AppZone app can only be installed once per user.'
+);
+
+$_SESSION = ['user_id' => $user['id']];
+$_GET = [];
+$originalCalendarRequestUri = $_SERVER['REQUEST_URI'] ?? null;
+$_SERVER['REQUEST_URI'] = '/calendar';
+ob_start();
+(new App\Http\Controllers\CalendarController())->index();
+$firstCalendarSetupHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($firstCalendarSetupHtml, 'Name your first calendar')
+        && str_contains($firstCalendarSetupHtml, 'name="name"'),
+    'Accounts without a personal calendar must be prompted to name their first calendar.'
+);
+$calendarService = new CalendarService($pdo, $storage);
+$personalCalendarId = $calendarService->createPersonalCalendar((int) $user['id'], 'Personal');
+$calendarService->syncCalendar($personalCalendarId);
+$calendarCopyPath = $storage->filePathForUser(
+    'UCSD-' . $user['user_id'] . '-001',
+    'System',
+    'calendar-' . $personalCalendarId . '.json'
+);
+$calendarCopy = json_decode((string) file_get_contents($calendarCopyPath), true, 512, JSON_THROW_ON_ERROR);
+assertTrue(
+    $calendarCopy['calendar_id'] === $personalCalendarId && $calendarCopy['name'] === 'Personal',
+    'Personal calendar metadata must be mirrored as JSON in the user Storage System folder.'
+);
+$freeCalendarLimitEnforced = false;
+try {
+    $calendarService->createPersonalCalendar((int) $user['id'], 'Second calendar');
+} catch (InvalidArgumentException) {
+    $freeCalendarLimitEnforced = true;
+}
+assertTrue($freeCalendarLimitEnforced, 'Free accounts must be limited to one personal calendar.');
+$_GET = ['month' => gmdate('Y-m')];
+$calendarStart = gmdate('Y-m-d') . ' 10:00:00';
+$calendarEnd = gmdate('Y-m-d') . ' 11:00:00';
+$calendarInsert = $pdo->prepare(
+    'INSERT INTO calendar_events
+     (user_id, calendar_id, title, description, starts_at, ends_at, created_at, updated_at)
+     VALUES (:user_id, :calendar_id, :title, :description, :starts_at, :ends_at, :created_at, :updated_at)'
+);
+$calendarInsert->execute([
+    'user_id' => $user['id'],
+    'calendar_id' => $personalCalendarId,
+    'title' => 'Workspace planning',
+    'description' => 'Review the next milestone.',
+    'starts_at' => $calendarStart,
+    'ends_at' => $calendarEnd,
+    'created_at' => gmdate('Y-m-d H:i:s'),
+    'updated_at' => gmdate('Y-m-d H:i:s'),
+]);
+$calendarViewRequestUri = $_SERVER['REQUEST_URI'] ?? null;
+$_SERVER['REQUEST_URI'] = '/calendar?month=' . gmdate('Y-m');
+ob_start();
+(new App\Http\Controllers\CalendarController())->index();
+$calendarHtml = (string) ob_get_clean();
+$calendarCopy = json_decode((string) file_get_contents($calendarCopyPath), true, 512, JSON_THROW_ON_ERROR);
+assertTrue(
+    str_contains($calendarHtml, 'Calendar') && str_contains($calendarHtml, 'Workspace planning')
+        && str_contains($calendarHtml, 'has-module-pane') && !str_contains($calendarHtml, 'module-pane-right')
+        && str_contains($calendarHtml, 'data-pane-side="left"') && str_contains($calendarHtml, 'Create an event')
+        && str_contains($calendarHtml, 'Starts (UTC)')
+        && count($calendarCopy['events']) === 1 && $calendarCopy['events'][0]['title'] === 'Workspace planning',
+    'The calendar must render its events and event form, and refresh the Storage snapshot from the database.'
+);
+if ($calendarViewRequestUri === null) {
+    unset($_SERVER['REQUEST_URI']);
+} else {
+    $_SERVER['REQUEST_URI'] = $calendarViewRequestUri;
+}
+$_GET = [];
+if ($originalCalendarRequestUri === null) {
+    unset($_SERVER['REQUEST_URI']);
+} else {
+    $_SERVER['REQUEST_URI'] = $originalCalendarRequestUri;
+}
+$originalAssistantRequestUri = $_SERVER['REQUEST_URI'] ?? null;
+$_SERVER['REQUEST_URI'] = '/assistant';
+ob_start();
+(new App\Http\Controllers\AssistantController())->index();
+$newAssistantHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($newAssistantHtml, 'What can I help with?')
+        && str_contains($newAssistantHtml, 'title="Team"')
+        && !str_contains($newAssistantHtml, 'Pin Team to the top bar')
+        && !str_contains($newAssistantHtml, 'has-module-pane')
+        && !str_contains($newAssistantHtml, 'class="module-pane"'),
+    'A new Assistant session must show Team without unauthorized pin controls and keep the middle pane hidden.'
+);
+$originalTeamRequestUri = $_SERVER['REQUEST_URI'] ?? null;
+$_SERVER['REQUEST_URI'] = '/team';
+ob_start();
+(new App\Http\Controllers\TeamController())->index();
+$freeTeamHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($freeTeamHtml, 'Team Members')
+        && str_contains($freeTeamHtml, '<span class="module-pane-count">(0/0)</span>'),
+    'Free Members must see a 0/0 Team Members seat count in the module pane.'
+);
+if ($originalTeamRequestUri === null) {
+    unset($_SERVER['REQUEST_URI']);
+} else {
+    $_SERVER['REQUEST_URI'] = $originalTeamRequestUri;
+}
+$pdo->prepare(
+    'INSERT INTO ai_conversations (user_id, title, created_at, updated_at)
+     VALUES (:user_id, :title, :created_at, :updated_at)'
+)->execute([
+    'user_id' => $user['id'],
+    'title' => 'Assistant pane fixture',
+    'created_at' => gmdate('Y-m-d H:i:s'),
+    'updated_at' => gmdate('Y-m-d H:i:s'),
+]);
+$assistantPaneConversationId = (int) $pdo->lastInsertId();
+$_GET = ['conversation' => (string) $assistantPaneConversationId];
+ob_start();
+(new App\Http\Controllers\AssistantController())->index();
+$activeAssistantHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($activeAssistantHtml, 'has-module-pane')
+        && str_contains($activeAssistantHtml, 'class="module-pane-assistant"'),
+    'Selecting an Assistant conversation must open the middle history pane.'
+);
+if ($originalAssistantRequestUri === null) {
+    unset($_SERVER['REQUEST_URI']);
+} else {
+    $_SERVER['REQUEST_URI'] = $originalAssistantRequestUri;
+}
+$_GET = [];
+ob_start();
+(new App\Http\Controllers\AppZoneController())->index();
+$appZoneHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($appZoneHtml, 'Top Items') && str_contains($appZoneHtml, 'Most Viewed')
+        && str_contains($appZoneHtml, 'Most purchased') && str_contains($appZoneHtml, 'Fixture app')
+        && str_contains($appZoneHtml, 'Garwin Developer') && str_contains($appZoneHtml, 'Research Desk')
+        && !str_contains($appZoneHtml, 'Focus Timer') && !str_contains($appZoneHtml, 'Night Pulse'),
+    'AppZone must show demo apps while keeping dashboard widgets and themes out of the store.'
+);
+$appZonePriceFilter = App\Http\Controllers\AppZoneController::class;
+$_GET = ['q' => 'Research', 'price' => 'paid'];
+ob_start();
+(new $appZonePriceFilter())->index();
+$filteredAppZoneHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($filteredAppZoneHtml, 'Research Desk') && !str_contains($filteredAppZoneHtml, 'Garwin Developer')
+        && str_contains($filteredAppZoneHtml, 'name="q"') && str_contains($filteredAppZoneHtml, 'value="paid"'),
+    'AppZone keyword and free/paid filters must constrain the app catalog.'
+);
+$developerAppId = (int) $pdo->query("SELECT id FROM appzone_items WHERE launch_url = '/developer'")->fetchColumn();
+$installStatement->execute(['app_id' => $developerAppId, 'user_id' => $user['id'], 'installed_at' => gmdate('Y-m-d H:i:s')]);
+assertTrue(
+    App\Services\NavigationService::developerIsInstalled($pdo, (int) $user['id']),
+    'Developer must count as installed once it is installed from AppZone.'
+);
+ob_start();
+(new App\Http\Controllers\DeveloperController())->index();
+$developerHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($developerHtml, '<h1>Developer</h1>') && str_contains($developerHtml, 'manifest.json')
+        && str_contains($developerHtml, 'Never execute developer-supplied PHP')
+        && str_contains($developerHtml, '<pre><code>'),
+    'The Developer app must render the package guide, examples, and server-code safety rules.'
+);
+
+$navigationService = new App\Services\NavigationService($pdo);
+$freeNavigation = $navigationService->forUser($user);
+assertTrue(
+    ($freeNavigation['items']['team']['label'] ?? null) === 'Team'
+        && ($freeNavigation['items']['team']['icon'] ?? null) === 'team',
+    'The Team page must appear in every user sidebar with the three-person icon.'
+);
+assertTrue(
+    $navigationService->pinnedKeys((int) $user['id']) === App\Services\NavigationService::DEFAULT_PINS,
+    'New accounts must pin Wordbase, Spreadsheets, Codebase, Storage, and AppZone by default.'
+);
+assertTrue(!$navigationService->togglePin((int) $user['id'], 'calendar'), 'Calendar is fixed on the top bar and must not be pinnable.');
+assertTrue(!$navigationService->togglePin((int) $user['id'], 'team'), 'Free Members must not be able to pin Host Member team features.');
+assertTrue($navigationService->togglePin((int) $user['id'], 'codebase'), 'Pinned apps must be removable.');
+assertTrue(
+    $navigationService->pinnedKeys((int) $user['id']) === ['wordbase', 'spreadsheets', 'storage', 'appzone'],
+    'Pin changes must persist in the user preferences.'
+);
+assertTrue(!$navigationService->togglePin((int) $user['id'], 'not-an-app'), 'Unknown items must not be pinnable.');
+
+$teamService = new TeamService($pdo);
+$pdo->prepare(
+    'INSERT INTO membership_plans
+     (plan_key, display_name, price_cents, billing_interval, storage_quota_bytes, ai_budget_cents, team_seats, enabled, updated_at)
+     VALUES (:plan_key, :display_name, :price_cents, :billing_interval, :storage_quota_bytes, :ai_budget_cents, :team_seats, :enabled, :updated_at)'
+)->execute([
+    'plan_key' => 'team-test',
+    'display_name' => 'Team Test',
+    'price_cents' => 1000,
+    'billing_interval' => 'month',
+    'storage_quota_bytes' => 26843545600,
+    'ai_budget_cents' => 0,
+    'team_seats' => 1,
+    'enabled' => 1,
+    'updated_at' => gmdate('Y-m-d H:i:s'),
+]);
+$pdo->prepare('UPDATE memberships SET plan_key = :plan_key, status = :status WHERE user_id = :user_id')
+    ->execute(['plan_key' => 'team-test', 'status' => 'active', 'user_id' => $user['id']]);
+assertTrue(
+    $calendarService->personalCalendarLimit((int) $user['id']) === 5,
+    'Active paid accounts must be allowed up to five personal calendars.'
+);
+$pdo->prepare('UPDATE storage_accounts SET quota_bytes = :quota WHERE user_id = :user_id')
+    ->execute(['quota' => 26843545600, 'user_id' => $user['id']]);
+$pdo->prepare('UPDATE storage_drives SET quota_bytes = :quota WHERE owner_user_id = :user_id AND drive_number = 1')
+    ->execute(['quota' => 26843545600, 'user_id' => $user['id']]);
+assertTrue($navigationService->togglePin((int) $user['id'], 'team'), 'Paid Hosts may pin Team after upgrading.');
+assertTrue(
+    $navigationService->pinnedKeys((int) $user['id']) === ['wordbase', 'spreadsheets', 'storage', 'appzone', 'team'],
+    'Paid Hosts must be able to pin Team when a top-bar slot is available.'
+);
+$driveService = new App\Services\StorageDriveService($pdo, $storage);
+$primaryDrive = $driveService->drivesForUser((int) $user['id'])[0];
+$createdDriveIds = [];
+for ($driveNumber = 2; $driveNumber <= 5; $driveNumber++) {
+    $createdDriveIds[] = $driveService->createDrive((int) $user['id'], (int) $primaryDrive['id'], 1);
+}
+$driveRows = $driveService->drivesForUser((int) $user['id']);
+assertTrue(
+    count($driveRows) === 5
+        && $driveRows[4]['drive_identifier'] === 'USD-' . $user['user_id'] . '-005',
+    'Paid Hosts may split allocated storage into at most five drives with immutable identifiers.'
+);
+$driveService->renameDrive((int) $user['id'], $createdDriveIds[0], 'Team Archive');
+$renamedDrive = $driveService->driveForUser((int) $user['id'], $createdDriveIds[0]);
+assertTrue(
+    $renamedDrive['title'] === 'Team Archive'
+        && $renamedDrive['drive_identifier'] === 'USD-' . $user['user_id'] . '-002',
+    'Drive titles may be renamed without changing their immutable identifiers.'
+);
+$sixthDriveRejected = false;
+try {
+    $driveService->createDrive((int) $user['id'], (int) $primaryDrive['id'], 1);
+} catch (InvalidArgumentException) {
+    $sixthDriveRejected = true;
+}
+assertTrue($sixthDriveRejected, 'Paid Hosts cannot split more than five drives.');
+$_GET = [];
+ob_start();
+(new App\Http\Controllers\StorageController())->index();
+$storageHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($storageHtml, '<h1>Storage</h1>')
+        && str_contains($storageHtml, 'New Folder')
+        && str_contains($storageHtml, 'data-storage-auto-upload')
+        && str_contains($storageHtml, 'USD-' . $user['user_id'] . '-001'),
+    'Storage must show its title, requested action icons, and immutable drive identifier.'
+);
+$teamTestUser = static function (string $email, string $firstName, string $lastName) use ($pdo, $storage): array {
+    $now = gmdate('Y-m-d H:i:s');
+    $publicId = (new UserIdGenerator($pdo))->generate();
+    $insert = $pdo->prepare(
+        'INSERT INTO users (user_id, email, password_hash, first_name, last_name, terms_accepted_at, created_at, updated_at)
+         VALUES (:user_id, :email, :password_hash, :first_name, :last_name, :terms_accepted_at, :created_at, :updated_at)'
+    );
+    $insert->execute([
+        'user_id' => $publicId,
+        'email' => $email,
+        'password_hash' => password_hash('team-test-password', PASSWORD_DEFAULT),
+        'first_name' => $firstName,
+        'last_name' => $lastName,
+        'terms_accepted_at' => $now,
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    $id = (int) $pdo->lastInsertId();
+    $pdo->prepare(
+        'INSERT INTO memberships (user_id, plan_key, status, created_at, updated_at)
+         VALUES (:user_id, :plan_key, :status, :created_at, :updated_at)'
+    )->execute(['user_id' => $id, 'plan_key' => 'free', 'status' => 'active', 'created_at' => $now, 'updated_at' => $now]);
+    $storageKey = $storage->createForUser($publicId);
+    $quota = 1073741824;
+    $pdo->prepare(
+        'INSERT INTO storage_accounts (user_id, storage_key, quota_bytes, used_bytes, created_at, updated_at)
+         VALUES (:user_id, :storage_key, :quota_bytes, :used_bytes, :created_at, :updated_at)'
+    )->execute([
+        'user_id' => $id,
+        'storage_key' => $storageKey,
+        'quota_bytes' => $quota,
+        'used_bytes' => StorageProvisioner::SYSTEM_FILES_BYTES,
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    $pdo->prepare(
+        'INSERT INTO storage_drives
+         (owner_user_id, drive_number, title, drive_identifier, storage_key, quota_bytes, used_bytes, created_at, updated_at)
+         VALUES (:owner_user_id, 1, :title, :drive_identifier, :storage_key, :quota_bytes, :used_bytes, :created_at, :updated_at)'
+    )->execute([
+        'owner_user_id' => $id,
+        'title' => 'My Drive',
+        'drive_identifier' => 'USD-' . $publicId . '-001',
+        'storage_key' => $storageKey,
+        'quota_bytes' => $quota,
+        'used_bytes' => StorageProvisioner::SYSTEM_FILES_BYTES,
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    $driveId = (int) $pdo->lastInsertId();
+    $driveFolder = $pdo->prepare(
+        'INSERT INTO storage_drive_folders (drive_id, folder_name, created_at)
+         VALUES (:drive_id, :folder_name, :created_at)'
+    );
+    foreach (StorageProvisioner::DEFAULT_FOLDERS as $folderName) {
+        $driveFolder->execute(['drive_id' => $driveId, 'folder_name' => $folderName, 'created_at' => $now]);
+    }
+
+    return ['id' => $id, 'email' => $email];
+};
+$teamInvitee = $teamTestUser('team.member@example.com', 'Team', 'Member');
+$teamOutsider = $teamTestUser('other.team@example.com', 'Other', 'Team');
+assertTrue(
+    $teamService->navigationSummary((int) $user['id']) === ['memberCount' => 0, 'seatLimit' => 1, 'showTeam' => true],
+    'A paid Host Member must see their included team seats.'
+);
+$teamService->createTeam((int) $user['id']);
+$teamService->invite((int) $user['id'], $teamInvitee['email']);
+$teamInvitationId = (int) $pdo->query(
+    "SELECT id FROM team_invitations WHERE email = 'team.member@example.com'"
+)->fetchColumn();
+$incomingInvitations = $teamService->summaryForUser((int) $teamInvitee['id'])['incomingInvitations'];
+assertTrue(count($incomingInvitations) === 1, 'Invitations must be visible only to the account matching the invited email.');
+$wrongInviteeRejected = false;
+try {
+    $teamService->acceptInvitation((int) $teamOutsider['id'], $teamInvitationId);
+} catch (InvalidArgumentException) {
+    $wrongInviteeRejected = true;
+}
+assertTrue($wrongInviteeRejected, 'An invitation must not be accepted by a different account.');
+$teamService->acceptInvitation((int) $teamInvitee['id'], $teamInvitationId);
+assertTrue(
+    $teamService->sameTeam((int) $user['id'], (int) $teamInvitee['id'])
+        && !$teamService->sameTeam((int) $user['id'], (int) $teamOutsider['id']),
+    'Accepted members must share a team while unrelated accounts remain isolated.'
+);
+$teamCalendarId = (int) $pdo->query(
+    'SELECT id FROM user_calendars WHERE team_id = (SELECT id FROM teams WHERE host_user_id = ' . (int) $user['id'] . ')'
+)->fetchColumn();
+$hostTeamCalendar = $calendarService->calendarForUser((int) $user['id'], $teamCalendarId);
+$memberTeamCalendar = $calendarService->calendarForUser((int) $teamInvitee['id'], $teamCalendarId);
+$teamCalendarCopyPath = $storage->filePathForUser(
+    'UCSD-' . $user['user_id'] . '-001',
+    'System',
+    'calendar-' . $teamCalendarId . '.json'
+);
+assertTrue(
+    $hostTeamCalendar !== null && $hostTeamCalendar['can_edit']
+        && $memberTeamCalendar !== null && !$memberTeamCalendar['can_edit']
+        && $hostTeamCalendar['is_team'] && file_exists($teamCalendarCopyPath),
+    'Team members must see a shared calendar as read-only, while its Host can edit and the copy lives in shared Storage.'
+);
+$teamInviteeDrives = $driveService->drivesForUser((int) $teamInvitee['id']);
+assertTrue(
+    count(array_filter($teamInviteeDrives, static fn (array $drive): bool => $drive['is_shared'])) === 5
+        && count($teamInviteeDrives) === 6,
+    'Team Members must be able to access the Host Member’s shared storage drives.'
+);
+$teamSummary = $teamService->summaryForUser((int) $user['id']);
+assertTrue($teamSummary['memberCount'] === 1 && $teamSummary['seatLimit'] === 1, 'Team counts must reflect joined members and the host plan limit.');
+$originalTeamRosterRequestUri = $_SERVER['REQUEST_URI'] ?? null;
+$_SERVER['REQUEST_URI'] = '/team';
+ob_start();
+(new App\Http\Controllers\TeamController())->index();
+$teamRosterHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($teamRosterHtml, '<ul class="module-pane-team-members"')
+        && str_contains($teamRosterHtml, 'Team Member')
+        && str_contains($teamRosterHtml, '<span class="module-pane-count">(1/1)</span>'),
+    'The Team pane must list accepted members beneath the seat count.'
+);
+if ($originalTeamRosterRequestUri === null) {
+    unset($_SERVER['REQUEST_URI']);
+} else {
+    $_SERVER['REQUEST_URI'] = $originalTeamRosterRequestUri;
+}
+$pdo->prepare('UPDATE memberships SET plan_key = :plan_key WHERE user_id = :user_id')
+    ->execute(['plan_key' => 'free', 'user_id' => $user['id']]);
+$suspendedTeam = $teamService->summaryForUser((int) $teamInvitee['id']);
+assertTrue(
+    !$suspendedTeam['teamActive']
+        && $teamService->activeTeamHostIdForUser((int) $teamInvitee['id']) === null
+        && $teamService->sameTeam((int) $user['id'], (int) $teamInvitee['id']) === false
+        && $suspendedTeam['members'] !== [],
+    'An inactive host plan must suspend shared features while retaining team membership records.'
+);
+assertTrue(
+    count($driveService->drivesForUser((int) $teamInvitee['id'])) === 1
+        && count(array_filter(
+            $driveService->drivesForUser((int) $teamInvitee['id']),
+            static fn (array $drive): bool => $drive['is_shared']
+        )) === 0,
+    'Suspended Team Members must not see the host’s shared drives.'
+);
+$pdo->prepare('UPDATE memberships SET plan_key = :plan_key WHERE user_id = :user_id')
+    ->execute(['plan_key' => 'team-test', 'user_id' => $user['id']]);
+$nonHostInviteRejected = false;
+try {
+    $teamService->invite((int) $teamInvitee['id'], 'new.member@example.com');
+} catch (InvalidArgumentException) {
+    $nonHostInviteRejected = true;
+}
+assertTrue($nonHostInviteRejected, 'Only Team Hosts may invite members.');
+$fullTeamInviteRejected = false;
+try {
+    $teamService->invite((int) $user['id'], 'another.member@example.com');
+} catch (InvalidArgumentException) {
+    $fullTeamInviteRejected = true;
+}
+assertTrue($fullTeamInviteRejected, 'Hosts must not invite members beyond the available seats.');
+$pdo->prepare('UPDATE memberships SET plan_key = :plan_key WHERE user_id = :user_id')
+    ->execute(['plan_key' => 'team-test', 'user_id' => $teamOutsider['id']]);
+$teamService->createTeam((int) $teamOutsider['id']);
+$phoneInvitee = $teamTestUser('sms.invitee@example.com', 'SMS', 'Invitee');
+$phoneToken = $teamService->createPhoneInvitation((int) $teamOutsider['id'], '+14155550124');
+$phoneInvitation = $pdo->query(
+    "SELECT token_hash, accepted_at FROM team_phone_invitations WHERE phone = '+14155550124'"
+)->fetch();
+assertTrue(
+    $phoneInvitation !== false && $phoneInvitation['accepted_at'] === null
+        && hash_equals($phoneInvitation['token_hash'], hash('sha256', $phoneToken)),
+    'Phone invitations must store a hash of the single-use token and start pending.'
+);
+$teamService->acceptPhoneInvitation((int) $phoneInvitee['id'], $phoneToken);
+assertTrue(
+    $teamService->sameTeam((int) $teamOutsider['id'], (int) $phoneInvitee['id']),
+    'A valid phone invitation token must add its recipient to the host team.'
+);
+$phoneTokenReuseRejected = false;
+try {
+    $teamService->acceptPhoneInvitation((int) $teamInvitee['id'], $phoneToken);
+} catch (InvalidArgumentException) {
+    $phoneTokenReuseRejected = true;
+}
+assertTrue($phoneTokenReuseRejected, 'A phone invitation token must only be accepted once.');
+$_GET = [];
+ob_start();
+(new App\Http\Controllers\TeamController())->index();
+$teamHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($teamHtml, 'Team members') && str_contains($teamHtml, 'Team Host')
+        && str_contains($teamHtml, 'team.member@example.com') && str_contains($teamHtml, 'user-avatar'),
+    'The Team page must list members with distinct avatar icons and identify the host.'
+);
+ob_start();
+(new App\Http\Controllers\MessengerController())->compose();
+$composeHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($composeHtml, 'Team members') && str_contains($composeHtml, 'Team Member')
+        && str_contains($composeHtml, 'team.member@example.com') && str_contains($composeHtml, 'icon-tile-xs'),
+    'Message composition must show icon-marked contacts from the current team.'
+);
+$pdo->prepare('DELETE FROM users WHERE id IN (:invitee_id, :outsider_id, :phone_invitee_id)')->execute([
+    'invitee_id' => $teamInvitee['id'],
+    'outsider_id' => $teamOutsider['id'],
+    'phone_invitee_id' => $phoneInvitee['id'],
+]);
+
+$pdo->prepare(
+    'INSERT INTO messages (sender_user_id, recipient_user_id, subject, body, is_priority, read_at, created_at)
+     VALUES (:sender, :recipient, :subject, :body, :priority, :read_at, :created_at)'
+)->execute(['sender' => $user['id'], 'recipient' => $user['id'], 'subject' => 'Hello', 'body' => 'Fixture', 'priority' => 1, 'read_at' => null, 'created_at' => gmdate('Y-m-d H:i:s')]);
+$navigationData = $navigationService->forUser($user);
+assertTrue(
+    $navigationData['messageCounts'] === ['new' => 1, 'read' => 0, 'priority' => 1, 'sent' => 1, 'trash' => 0],
+    'Messenger counts must reflect unread, read, and priority messages.'
+);
+assertTrue(
+    $navigationData['driveLabel'] === 'USD-' . $user['user_id'] . '-001' && isset($navigationData['items']['developer']),
+    'The sidebar must label the storage drive and list Developer once installed.'
+);
+ob_start();
+(new App\Http\Controllers\DashboardController())->index();
+$dashboardHtml = (string) ob_get_clean();
+assertTrue(
+    !str_contains($dashboardHtml, 'AI budget') && !str_contains($dashboardHtml, 'spent_cents') && str_contains($dashboardHtml, 'User ID')
+        && str_contains($dashboardHtml, 'Storage'),
+    'The user dashboard must show storage and the User ID, and never AI cost.'
+);
+assertTrue(
+    str_contains($dashboardHtml, 'Weather') && str_contains($dashboardHtml, 'Messages')
+        && str_contains($dashboardHtml, 'Notifications') && str_contains($dashboardHtml, 'Support'),
+    'The dashboard must render its core widgets.'
+);
+preg_match('/<nav class="sidebar-nav">(.*?)<\/nav>/s', $dashboardHtml, $sidebarMatch);
+$sidebarHtml = $sidebarMatch[1] ?? '';
+$sidebarItems = array_map(
+    static fn (string $label): bool => str_contains($sidebarHtml, 'title="' . $label . '"'),
+    ['Assistant', 'Messenger', 'Calander', 'Apps', 'Storage', 'Help', 'Settings']
+);
+assertTrue(
+    $sidebarHtml !== ''
+        && !in_array(false, $sidebarItems, true)
+        && substr_count($sidebarHtml, 'class="nav-link') === 8
+        && preg_match('/title="Team [0-9]+\/[0-9]+"/', $sidebarHtml) === 1
+        && !str_contains($sidebarHtml, 'data-nav-group')
+        && !str_contains($sidebarHtml, 'data-nav-tree')
+        && str_contains($dashboardHtml, 'sidebar-create'),
+    'Paid Hosts must see the Team link alongside the fixed, non-expandable workspace destinations.'
+);
+assertTrue(
+    str_contains($dashboardHtml, '<aside class="module-pane"')
+        && str_contains($dashboardHtml, '<h2>Assistant</h2>')
+        && str_contains($dashboardHtml, 'data-module-pane-toggle')
+        && str_contains($dashboardHtml, 'data-main-pane-toggle')
+        && str_contains($dashboardHtml, 'data-pane-key="module"'),
+    'The workspace must render a titled module pane with minimize and resize controls for all three windows.'
+);
+$_GET = ['view' => 'sent'];
+ob_start();
+(new App\Http\Controllers\MessengerController())->index();
+$sentMailboxHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($sentMailboxHtml, 'Sent messages') && str_contains($sentMailboxHtml, 'Trash')
+        && str_contains($sentMailboxHtml, 'Empty trash') === false,
+    'Messenger must render the Sent mailbox and its Trash folder without showing Empty trash when Trash is not open.'
+);
+$savedWidgets = [
+    ['id' => 'support', 'size' => 'wide'],
+    ['id' => 'notifications', 'size' => 'small'],
+    ['id' => 'messages', 'size' => 'small'],
+    ['id' => 'files', 'size' => 'small'],
+    ['id' => 'clock', 'size' => 'small'],
+    ['id' => 'weather', 'size' => 'small'],
+    ['id' => 'overview', 'size' => 'full'],
+];
+$_POST = [
+    '_token' => App\Support\Csrf::token(),
+    'layout_json' => json_encode(['widgets' => $savedWidgets], JSON_THROW_ON_ERROR),
+];
+http_response_code(200);
+ob_start();
+(new App\Http\Controllers\DashboardController())->saveLayout();
+ob_end_clean();
+$savedLayout = json_decode((string) $pdo->query('SELECT layout_json FROM dashboard_layouts WHERE user_id = ' . (int) $user['id'])->fetchColumn(), true);
+assertTrue(
+    http_response_code() === 204 && $savedLayout['widgets'][0]['id'] === 'support',
+    'Dashboard widget order and size must persist per user.'
+);
+ob_start();
+(new App\Http\Controllers\SettingsController())->index();
+$settingsHtml = (string) ob_get_clean();
+assertTrue(str_contains($settingsHtml, 'Weather location') && str_contains($settingsHtml, 'Clock format'), 'Workspace preferences must render.');
+$_GET = [];
+ob_start();
+(new App\Http\Controllers\StorageController())->index();
+$storageHtml = (string) ob_get_clean();
+assertTrue(str_contains($storageHtml, 'My Drive') && str_contains($storageHtml, 'Documents'), 'Storage must display the user’s provisioned folders.');
+
+// Dashboard: any subset of widgets, renamed titles, and the version 1 → 2 upgrade.
+$_POST = [
+    '_token' => App\Support\Csrf::token(),
+    'layout_json' => json_encode(['widgets' => [
+        ['id' => 'notify', 'size' => 'small', 'title' => 'My inbox'],
+        ['id' => 'clock', 'size' => 'small', 'title' => 'Clock'],
+    ]], JSON_THROW_ON_ERROR),
+];
+http_response_code(200);
+ob_start();
+(new App\Http\Controllers\DashboardController())->saveLayout();
+ob_end_clean();
+$savedLayout = json_decode((string) $pdo->query('SELECT layout_json FROM dashboard_layouts WHERE user_id = ' . (int) $user['id'])->fetchColumn(), true);
+assertTrue(
+    http_response_code() === 204 && $savedLayout['version'] === 3 && count($savedLayout['widgets']) === 2
+        && $savedLayout['widgets'][0]['title'] === 'My inbox' && $savedLayout['widgets'][1]['title'] === '',
+    'Dashboards must save any set of widgets with renamed titles; a default title is stored as blank.'
+);
+$_POST['layout_json'] = json_encode(['widgets' => [['id' => 'clock', 'size' => 'small', 'title' => str_repeat('x', 41)]]], JSON_THROW_ON_ERROR);
+http_response_code(200);
+ob_start();
+(new App\Http\Controllers\DashboardController())->saveLayout();
+ob_end_clean();
+assertTrue(http_response_code() === 422, 'Widget titles longer than 40 characters must be rejected.');
+$pdo->exec("UPDATE dashboard_layouts SET layout_json = '{\"widgets\":[{\"id\":\"overview\",\"size\":\"wide\"},{\"id\":\"weather\",\"size\":\"small\"},{\"id\":\"clock\",\"size\":\"small\"}]}' WHERE user_id = " . (int) $user['id']);
+$_POST = [];
+http_response_code(200);
+ob_start();
+(new App\Http\Controllers\DashboardController())->index();
+$dashboardHtml = (string) ob_get_clean();
+preg_match('/data-layout="([^"]*)"/', $dashboardHtml, $layoutMatch);
+$shownLayout = json_decode(html_entity_decode($layoutMatch[1] ?? '[]'), true);
+assertTrue(
+    array_column($shownLayout, 'id') === ['welcome', 'overview', 'notify', 'clock', 'weather'],
+    'Older dashboards must gain Notify where Weather was (Weather moves to the end) and the Welcome widget on top.'
+);
+assertTrue(
+    str_contains($dashboardHtml, 'workspace-search') && str_contains($dashboardHtml, 'Your apps')
+        && str_contains($dashboardHtml, 'data-widget-gallery') && str_contains($dashboardHtml, 'Add a page'),
+    'The dashboard must show the search bar and the Apps, Widgets and Pages menus.'
+);
+
+// Pages: create, save, duplicate, delete; content is checked per type.
+$pageService = new App\Services\WorkspacePageService($pdo);
+$docId = $pageService->create((int) $user['id'], 'doc');
+$sheetId = $pageService->create((int) $user['id'], 'sheet');
+$calendarId = $pageService->create((int) $user['id'], 'calendar');
+assertTrue($docId !== null && $sheetId !== null && $calendarId !== null, 'Docs, spreadsheets and calendars must be creatable as pages.');
+assertTrue($pageService->create((int) $user['id'], 'video') === null, 'Unknown page types must be refused.');
+assertTrue($pageService->save((int) $user['id'], $sheetId, 'Budget', '{"cells":{"A1":"10","B2":"=SUM(A1:A3)"}}') === null, 'Spreadsheet cells must save.');
+assertTrue($pageService->save((int) $user['id'], $sheetId, 'Budget', '{"cells":{"Z99":"1"}}') !== null, 'Cells outside the grid must be refused.');
+assertTrue($pageService->save((int) $user['id'], $calendarId, 'Team', '{"events":{"2026-11-23":["Standup"]}}') === null, 'Calendar page events must save.');
+assertTrue($pageService->save((int) $user['id'], $calendarId, 'Team', '{"events":{"2026-02-30":["Nope"]}}') !== null, 'Impossible dates must be refused.');
+$copyId = $pageService->duplicate((int) $user['id'], $sheetId);
+$copy = $copyId === null ? null : $pageService->find((int) $user['id'], $copyId);
+assertTrue($copy !== null && $copy['title'] === 'Budget (copy)' && str_contains($copy['content'], '=SUM(A1:A3)'), 'Duplicating a page must copy its content.');
+assertTrue($pageService->delete((int) $user['id'], $copyId) && $pageService->find((int) $user['id'], $copyId) === null, 'Pages must be deletable.');
+assertTrue(!$pageService->delete((int) $user['id'] + 999, $docId), 'Users must not delete pages that are not theirs.');
+assertTrue(count($pageService->listForUser((int) $user['id'])) === 3, 'The Pages list must show the user’s pages.');
+
+// Windows: Note and Page windows save with their text; bad ones are refused.
+$_POST = [
+    '_token' => App\Support\Csrf::token(),
+    'layout_json' => json_encode(['widgets' => [
+        ['id' => 'welcome', 'size' => 'full', 'title' => 'Hello'],
+        ['id' => 'window-0a1b2c3d', 'size' => 'small', 'title' => 'Ideas', 'kind' => 'note', 'note' => 'Ship Pages'],
+        ['id' => 'window-0a1b2c3e', 'size' => 'wide', 'title' => 'Budget', 'kind' => 'page', 'page_id' => $sheetId],
+    ]], JSON_THROW_ON_ERROR),
+];
+http_response_code(200);
+ob_start();
+(new App\Http\Controllers\DashboardController())->saveLayout();
+ob_end_clean();
+$savedLayout = json_decode((string) $pdo->query('SELECT layout_json FROM dashboard_layouts WHERE user_id = ' . (int) $user['id'])->fetchColumn(), true);
+assertTrue(
+    http_response_code() === 204 && $savedLayout['widgets'][1]['note'] === 'Ship Pages' && $savedLayout['widgets'][2]['page_id'] === $sheetId,
+    'Note and Page windows must save with their contents.'
+);
+$_POST['layout_json'] = json_encode(['widgets' => [['id' => 'window-zzzz', 'size' => 'small', 'title' => 'X', 'kind' => 'note', 'note' => '']]], JSON_THROW_ON_ERROR);
+http_response_code(200);
+ob_start();
+(new App\Http\Controllers\DashboardController())->saveLayout();
+ob_end_clean();
+assertTrue(http_response_code() === 422, 'Malformed window ids must be refused.');
+$_POST = [];
+ob_start();
+(new App\Http\Controllers\DashboardController())->index();
+$dashboardHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($dashboardHtml, 'Ship Pages') && str_contains($dashboardHtml, 'Open spreadsheet') && str_contains($dashboardHtml, 'widget-welcome'),
+    'The dashboard must show the Welcome widget, Note windows and Page windows.'
+);
+
+// Menu links: added, edited, moved and removed; unsafe addresses are refused.
+$menu = new App\Services\NavigationService($pdo);
+assertTrue($menu->saveMenuLink((int) $user['id'], null, 'Docs', 'docs.garwinai.com', 'globe', 'emerald') === null, 'Menu links must be addable.');
+assertTrue($menu->saveMenuLink((int) $user['id'], null, 'Team', '/pages/view?id=1', 'users', 'purple') === null, 'Links to pages here must be addable.');
+assertTrue($menu->saveMenuLink((int) $user['id'], null, 'Bad', 'javascript:alert(1)', 'link', 'sky') !== null, 'Script links must be refused.');
+$links = $menu->menuLinks((int) $user['id']);
+assertTrue(count($links) === 2 && $links[0]['url'] === 'https://docs.garwinai.com', 'Bare domains must become https links.');
+assertTrue($menu->saveMenuLink((int) $user['id'], $links[0]['id'], 'Help docs', $links[0]['url'], 'help', 'sky') === null && $menu->menuLinks((int) $user['id'])[0]['label'] === 'Help docs', 'Menu links must be renamable.');
+assertTrue($menu->moveMenuLink((int) $user['id'], $links[1]['id'], -1) && $menu->menuLinks((int) $user['id'])[0]['label'] === 'Team', 'Menu links must be reorderable.');
+assertTrue($menu->deleteMenuLink((int) $user['id'], $links[1]['id']) && count($menu->menuLinks((int) $user['id'])) === 1, 'Menu links must be removable.');
+
+// Apps: turning an app off hides it from the top bar until it is turned back on.
+$appsNavigation = new App\Services\NavigationService($pdo);
+assertTrue($appsNavigation->toggleActive((int) $user['id'], 'wordbase'), 'Apps must be deactivatable.');
+assertTrue(!in_array('wordbase', $appsNavigation->forUser($user)['pins'], true), 'Deactivated apps must leave the top bar.');
+assertTrue($appsNavigation->findApp((int) $user['id'], 'wordbase')['active'] === false, 'Deactivated apps must show as off.');
+assertTrue($appsNavigation->toggleActive((int) $user['id'], 'wordbase') && in_array('wordbase', $appsNavigation->forUser($user)['pins'], true), 'Apps must be reactivatable.');
+assertTrue(!$appsNavigation->toggleActive((int) $user['id'], 'not-an-app'), 'Unknown apps must not be toggled.');
+
+$generator = new UserIdGenerator($pdo);
+$existingId = $user['user_id'];
+$newId = $generator->generate();
+assertTrue($newId !== $existingId && hasBalancedUserIdCharacters($newId), 'Public ID generation must check for collisions and include balanced characters.');
+
+$testKey = 'base64:' . base64_encode(random_bytes(32));
+putenv('APP_KEY=' . $testKey);
+putenv('APP_URL=https://www.garwinai.com');
+putenv('SESSION_SECURE_COOKIE=true');
+putenv('APP_DEBUG=false');
+$_SERVER['DOCUMENT_ROOT'] = dirname(__DIR__) . '/public';
+$cipher = new ApiSecretCipher();
+$integrationConfigs = new IntegrationConfigService($pdo, $cipher);
+$stripeCredentials = [
+    'secret_key' => 'sk_test_local_fixture_secret',
+    'publishable_key' => 'pk_test_local_fixture',
+    'webhook_secret' => 'whsec_local_fixture',
+];
+$integrationConfigs->save('stripe', $stripeCredentials);
+$storedCredentials = $pdo->query(
+    "SELECT credentials_json FROM integration_configs WHERE provider_key = 'stripe'"
+)->fetchColumn();
+assertTrue(!str_contains($storedCredentials, $stripeCredentials['secret_key']), 'API keys must be encrypted at rest.');
+assertTrue(
+    $integrationConfigs->credentials('stripe') === $stripeCredentials,
+    'Encrypted provider credentials must decrypt for server-side verification.'
+);
+$integrationConfigs->save('resend', [
+    'api_key' => 're_local_fixture_secret',
+    'from_email' => 'noreply@example.com',
+]);
+$integrationConfigs->save('openai', ['api_key' => 'sk-local-openai-fixture']);
+foreach (['stripe', 'resend', 'openai'] as $provider) {
+    $integrationConfigs->recordTest($provider, true, 'Provider credentials verified successfully.');
+}
+$plans = new MembershipPlanService($pdo);
+$proPlan = $plans->get('pro');
+assertTrue(
+    $proPlan['price_cents'] === 4999 && $proPlan['storage_quota_bytes'] === 26843545600
+        && $proPlan['ai_budget_tokens'] === 8000 && $proPlan['team_seats'] === 1,
+    'Billing must initialize the documented Pro price and entitlements.'
+);
+$plans->update('pro', 5999, 30, 9000, 5, true);
+$aiPackages = App\Services\AiTokenPackageService::all();
+assertTrue(
+    array_column($aiPackages, 'tokens', 'package_key') === [
+        'tokens_10000' => 10000,
+        'tokens_20000' => 20000,
+        'tokens_50000' => 50000,
+        'tokens_100000' => 100000,
+    ] && array_column($aiPackages, 'price_cents', 'package_key') === [
+        'tokens_10000' => 1999,
+        'tokens_20000' => 3999,
+        'tokens_50000' => 3999,
+        'tokens_100000' => 6999,
+    ],
+    'AI token packages must use the exact requested token amounts and prices.'
+);
+$billingRequests = [];
+$billingRequester = static function (
+    string $method,
+    string $path,
+    array $parameters,
+    string $secretKey,
+    ?string $idempotencyKey
+) use (&$billingRequests): array {
+    assertTrue($secretKey === 'sk_test_local_fixture_secret', 'Billing requests must use the encrypted Stripe secret.');
+    $billingRequests[] = ['method' => $method, 'path' => $path, 'parameters' => $parameters, 'key' => $idempotencyKey];
+
+    return match ($path) {
+        'customers' => [
+            'status' => 200,
+            'body' => json_encode(['id' => 'cus_local_fixture'], JSON_THROW_ON_ERROR),
+        ],
+        'checkout/sessions' => (static function () use ($parameters): array {
+            if ($parameters['mode'] === 'payment') {
+                if (isset($parameters['metadata']['ai_token_purchase_id'])) {
+                    assertTrue(
+                        $parameters['line_items'][0]['price_data']['unit_amount'] === 3999,
+                        'AI token package checkout must use the exact listed package price.'
+                    );
+
+                    return [
+                        'status' => 200,
+                        'body' => json_encode([
+                            'id' => 'cs_ai_tokens_local_fixture',
+                            'url' => 'https://checkout.stripe.com/cs_ai_tokens_local_fixture',
+                            'expires_at' => time() + 3600,
+                        ], JSON_THROW_ON_ERROR),
+                    ];
+                }
+                assertTrue(
+                    $parameters['line_items'][0]['price_data']['unit_amount'] === 2500,
+                    'AppZone checkout must use the current published item price.'
+                );
+
+                return [
+                    'status' => 200,
+                    'body' => json_encode([
+                        'id' => 'cs_appzone_local_fixture',
+                        'url' => 'https://checkout.stripe.com/cs_appzone_local_fixture',
+                        'expires_at' => time() + 3600,
+                    ], JSON_THROW_ON_ERROR),
+                ];
+            }
+            assertTrue(
+                $parameters['line_items'][0]['price_data']['unit_amount'] === 5999,
+                'Checkout must use the currently configured Pro price.'
+            );
+
+            return [
+                'status' => 200,
+                'body' => json_encode(['url' => 'https://checkout.stripe.com/c/pay_local_fixture'], JSON_THROW_ON_ERROR),
+            ];
+        })(),
+        'billing_portal/sessions' => [
+            'status' => 200,
+            'body' => json_encode(['url' => 'https://billing.stripe.com/p/session_local_fixture'], JSON_THROW_ON_ERROR),
+        ],
+        default => ['status' => 404, 'body' => '{}'],
+    };
+};
+$billing = new StripeBillingService($pdo, $integrationConfigs, $billingRequester);
+assertTrue(
+    $billing->createCheckoutSession($user['id'], $user['email'], 'Test User')
+        === 'https://checkout.stripe.com/c/pay_local_fixture',
+    'Pro membership checkout must use the Stripe-hosted checkout URL.'
+);
+assertTrue(
+    $billing->createPortalSession($user['id']) === 'https://billing.stripe.com/p/session_local_fixture',
+    'Customers must be able to manage their Stripe subscription through the hosted portal.'
+);
+assertTrue(
+    $billing->createAiTokenCheckoutSession($user['id'], $user['email'], 'tokens_50000')
+        === 'https://checkout.stripe.com/cs_ai_tokens_local_fixture',
+    'Purchasing an AI token package must create a Stripe-hosted one-time checkout session.'
+);
+$aiCheckoutRequestCount = count($billingRequests);
+assertTrue(
+    $billing->createAiTokenCheckoutSession($user['id'], $user['email'], 'tokens_50000')
+        === 'https://checkout.stripe.com/cs_ai_tokens_local_fixture'
+        && count($billingRequests) === $aiCheckoutRequestCount,
+    'Repeated AI token checkout requests must reuse the active Stripe session.'
+);
+$pendingAiPurchase = $pdo->query(
+    "SELECT purchase_id, status FROM ai_token_purchases WHERE user_id = " . (int) $user['id']
+)->fetch();
+assertTrue(
+    $pendingAiPurchase !== false && $pendingAiPurchase['status'] === 'pending'
+        && (int) $pdo->query('SELECT purchased_tokens FROM ai_budgets WHERE user_id = ' . (int) $user['id'])->fetchColumn() === 0,
+    'Starting a token purchase must not grant credits before Stripe confirms payment.'
+);
+$pdo->prepare(
+    'INSERT INTO appzone_items (name, description, launch_url, price_cents, is_published, created_at, updated_at)
+     VALUES (:name, :description, :launch_url, :price_cents, :is_published, :created_at, :updated_at)'
+)->execute([
+    'name' => 'Paid AppZone fixture',
+    'description' => 'A paid marketplace item.',
+    'launch_url' => 'https://example.test/paid-app',
+    'price_cents' => 2500,
+    'is_published' => 1,
+    'created_at' => gmdate('Y-m-d H:i:s'),
+    'updated_at' => gmdate('Y-m-d H:i:s'),
+]);
+$paidAppId = (int) $pdo->lastInsertId();
+assertTrue(
+    $billing->createAppZoneCheckoutSession($user['id'], $user['email'], 'Test User', $paidAppId)
+        === 'https://checkout.stripe.com/cs_appzone_local_fixture',
+    'A paid AppZone item must create a Stripe-hosted one-time checkout session.'
+);
+$appZoneRequestCount = count($billingRequests);
+assertTrue(
+    $billing->createAppZoneCheckoutSession($user['id'], $user['email'], 'Test User', $paidAppId)
+        === 'https://checkout.stripe.com/cs_appzone_local_fixture'
+        && count($billingRequests) === $appZoneRequestCount,
+    'Repeated AppZone checkout requests must reuse the active Stripe session.'
+);
+$pendingPurchase = $pdo->query(
+    'SELECT purchase_id, status FROM appzone_checkout_sessions WHERE app_id = ' . $paidAppId
+)->fetch();
+assertTrue(
+    $pendingPurchase !== false && $pendingPurchase['status'] === 'pending'
+        && (int) $pdo->query('SELECT COUNT(*) FROM appzone_installs WHERE app_id = ' . $paidAppId)->fetchColumn() === 0,
+    'Starting checkout must not grant access before Stripe confirms payment.'
+);
+$appZoneSignatureTimestamp = time();
+$unpaidAppZoneEvent = [
+    'id' => 'evt_appzone_unpaid_fixture',
+    'type' => 'checkout.session.completed',
+    'created' => time(),
+    'data' => ['object' => [
+        'id' => 'cs_appzone_local_fixture',
+        'mode' => 'payment',
+        'payment_status' => 'unpaid',
+        'amount_total' => 2500,
+        'currency' => 'usd',
+        'metadata' => ['appzone_purchase_id' => $pendingPurchase['purchase_id']],
+    ]],
+];
+$unpaidAppZonePayload = json_encode($unpaidAppZoneEvent, JSON_THROW_ON_ERROR);
+$unpaidAppZoneSignature = hash_hmac(
+    'sha256',
+    $appZoneSignatureTimestamp . '.' . $unpaidAppZonePayload,
+    $stripeCredentials['webhook_secret']
+);
+assertTrue(
+    $billing->processWebhook(
+        $unpaidAppZonePayload,
+        't=' . $appZoneSignatureTimestamp . ',v1=' . $unpaidAppZoneSignature
+    ) && (int) $pdo->query('SELECT COUNT(*) FROM appzone_installs WHERE app_id = ' . $paidAppId)->fetchColumn() === 0,
+    'A completed but unpaid Stripe session must not grant an AppZone install.'
+);
+$appZonePurchaseEvent = [
+    'id' => 'evt_appzone_purchase_fixture',
+    'type' => 'checkout.session.completed',
+    'created' => time(),
+    'data' => ['object' => [
+        'id' => 'cs_appzone_local_fixture',
+        'mode' => 'payment',
+        'payment_status' => 'paid',
+        'amount_total' => 2500,
+        'currency' => 'usd',
+        'metadata' => ['appzone_purchase_id' => $pendingPurchase['purchase_id']],
+    ]],
+];
+$appZonePurchasePayload = json_encode($appZonePurchaseEvent, JSON_THROW_ON_ERROR);
+$appZonePurchaseSignature = hash_hmac(
+    'sha256',
+    $appZoneSignatureTimestamp . '.' . $appZonePurchasePayload,
+    $stripeCredentials['webhook_secret']
+);
+assertTrue(
+    $billing->processWebhook(
+        $appZonePurchasePayload,
+        't=' . $appZoneSignatureTimestamp . ',v1=' . $appZonePurchaseSignature
+    ),
+    'A verified, paid AppZone Checkout event must be processed.'
+);
+assertTrue(
+    (int) $pdo->query('SELECT COUNT(*) FROM appzone_installs WHERE app_id = ' . $paidAppId)->fetchColumn() === 1
+        && (int) $pdo->query('SELECT purchase_count FROM appzone_items WHERE id = ' . $paidAppId)->fetchColumn() === 1,
+    'A confirmed AppZone payment must grant one install and increment purchase rankings.'
+);
+assertTrue(
+    !$billing->processWebhook(
+        $appZonePurchasePayload,
+        't=' . $appZoneSignatureTimestamp . ',v1=' . $appZonePurchaseSignature
+    ),
+    'AppZone purchase webhook delivery must be idempotent.'
+);
+$aiTokenEvent = [
+    'id' => 'evt_ai_token_purchase_fixture',
+    'type' => 'checkout.session.completed',
+    'created' => time(),
+    'data' => ['object' => [
+        'id' => 'cs_ai_tokens_local_fixture',
+        'mode' => 'payment',
+        'payment_status' => 'paid',
+        'amount_total' => 3999,
+        'currency' => 'usd',
+        'client_reference_id' => (string) $user['id'],
+        'metadata' => ['ai_token_purchase_id' => $pendingAiPurchase['purchase_id']],
+    ]],
+];
+$aiTokenPayload = json_encode($aiTokenEvent, JSON_THROW_ON_ERROR);
+$aiTokenSignature = hash_hmac(
+    'sha256',
+    $appZoneSignatureTimestamp . '.' . $aiTokenPayload,
+    $stripeCredentials['webhook_secret']
+);
+assertTrue(
+    $billing->processWebhook(
+        $aiTokenPayload,
+        't=' . $appZoneSignatureTimestamp . ',v1=' . $aiTokenSignature
+    ) && (int) $pdo->query('SELECT purchased_tokens FROM ai_budgets WHERE user_id = ' . (int) $user['id'])->fetchColumn() === 50000,
+    'A verified, paid AI token checkout must credit the purchased token balance.'
+);
+$duplicateAiTokenEvent = $aiTokenEvent;
+$duplicateAiTokenEvent['id'] = 'evt_ai_token_purchase_duplicate_fixture';
+$duplicateAiTokenPayload = json_encode($duplicateAiTokenEvent, JSON_THROW_ON_ERROR);
+$duplicateAiTokenSignature = hash_hmac(
+    'sha256',
+    $appZoneSignatureTimestamp . '.' . $duplicateAiTokenPayload,
+    $stripeCredentials['webhook_secret']
+);
+assertTrue(
+    $billing->processWebhook(
+        $duplicateAiTokenPayload,
+        't=' . $appZoneSignatureTimestamp . ',v1=' . $duplicateAiTokenSignature
+    ) && (int) $pdo->query('SELECT purchased_tokens FROM ai_budgets WHERE user_id = ' . (int) $user['id'])->fetchColumn() === 50000,
+    'Repeated paid AI token fulfillment must not credit the same purchase twice.'
+);
+$tokenBudget = new App\Services\AiBudgetService($pdo);
+$firstReservation = $tokenBudget->reserve($user['id'], 1000);
+assertTrue(is_string($firstReservation), 'An account with available AI tokens must be able to reserve them.');
+$tokenBudget->settle($user['id'], $firstReservation, 350);
+assertTrue(
+    $tokenBudget->status($user['id'])['spent_tokens'] === 350,
+    'AI usage settlement must charge actual provider tokens and release unused reservation.'
+);
+$crossBalanceReservation = $tokenBudget->reserve($user['id'], 4000);
+assertTrue(is_string($crossBalanceReservation), 'A token reservation may draw on both monthly and purchased credits.');
+$tokenBudget->settle($user['id'], $crossBalanceReservation, 3000);
+assertTrue(
+    $tokenBudget->status($user['id'])['spent_tokens'] === 3000
+        && $tokenBudget->status($user['id'])['purchased_tokens'] === 49650,
+    'Usage beyond the monthly allowance must debit purchased tokens without expiring their balance.'
+);
+$releaseReservation = $tokenBudget->reserve($user['id'], 1100);
+assertTrue(is_string($releaseReservation), 'Available purchased credits must support a reservation.');
+$tokenBudget->release($user['id'], $releaseReservation);
+assertTrue(
+    $tokenBudget->status($user['id'])['purchased_tokens'] === 49650,
+    'Failed AI requests must release their reserved monthly and purchased tokens.'
+);
+$plans->update('pro', 4999, 25, 800, 3, true);
+$subscriptionEvent = [
+    'id' => 'evt_subscription_active_fixture',
+    'type' => 'customer.subscription.updated',
+    'created' => time(),
+    'data' => ['object' => [
+        'id' => 'sub_local_fixture',
+        'customer' => 'cus_local_fixture',
+        'status' => 'active',
+        'current_period_end' => time() + 30 * 86400,
+        'cancel_at_period_end' => false,
+        'metadata' => ['garwin_user_id' => (string) $user['id'], 'plan_key' => 'pro'],
+    ]],
+];
+$subscriptionPayload = json_encode($subscriptionEvent, JSON_THROW_ON_ERROR);
+$signatureTimestamp = time();
+$signature = hash_hmac('sha256', $signatureTimestamp . '.' . $subscriptionPayload, $stripeCredentials['webhook_secret']);
+assertTrue(
+    $billing->processWebhook($subscriptionPayload, 't=' . $signatureTimestamp . ',v1=' . $signature),
+    'A valid Stripe subscription webhook must be processed.'
+);
+assertTrue(
+    $billing->membership($user['id'])['plan_key'] === 'pro'
+        && (int) $pdo->query('SELECT quota_bytes FROM storage_accounts WHERE user_id = ' . (int) $user['id'])->fetchColumn() === 26843545600
+        && (int) $pdo->query('SELECT budget_tokens FROM ai_budgets WHERE user_id = ' . (int) $user['id'])->fetchColumn() === 8000,
+    'A verified active subscription must grant Pro plan entitlements.'
+);
+$pendingCancellationEvent = $subscriptionEvent;
+$pendingCancellationEvent['id'] = 'evt_subscription_cancel_pending_fixture';
+$pendingCancellationEvent['type'] = 'customer.subscription.updated';
+$pendingCancellationEvent['data']['object']['cancel_at_period_end'] = 'true';
+$pendingCancellationPayload = json_encode($pendingCancellationEvent, JSON_THROW_ON_ERROR);
+$pendingCancellationSignature = hash_hmac(
+    'sha256',
+    $signatureTimestamp . '.' . $pendingCancellationPayload,
+    $stripeCredentials['webhook_secret']
+);
+assertTrue(
+    $billing->processWebhook(
+        $pendingCancellationPayload,
+        't=' . $signatureTimestamp . ',v1=' . $pendingCancellationSignature
+    ) && $billing->membership($user['id'])['cancel_at_period_end'] === true,
+    'String boolean cancellation flags from Stripe must be normalized before membership updates.'
+);
+assertTrue(
+    !$billing->processWebhook($subscriptionPayload, 't=' . $signatureTimestamp . ',v1=' . $signature),
+    'Stripe webhook event delivery must be idempotent.'
+);
+$invalidWebhookRejected = false;
+try {
+    $billing->processWebhook($subscriptionPayload, 't=' . $signatureTimestamp . ',v1=' . str_repeat('0', 64));
+} catch (InvalidArgumentException) {
+    $invalidWebhookRejected = true;
+}
+assertTrue($invalidWebhookRejected, 'Unsigned Stripe events must not change memberships.');
+$cancellationEvent = $subscriptionEvent;
+$cancellationEvent['id'] = 'evt_subscription_deleted_fixture';
+$cancellationEvent['type'] = 'customer.subscription.deleted';
+$cancellationEvent['created'] = $signatureTimestamp + 1;
+$cancellationEvent['data']['object']['status'] = 'canceled';
+$cancellationPayload = json_encode($cancellationEvent, JSON_THROW_ON_ERROR);
+$cancellationSignature = hash_hmac(
+    'sha256',
+    $signatureTimestamp . '.' . $cancellationPayload,
+    $stripeCredentials['webhook_secret']
+);
+assertTrue(
+    $billing->processWebhook(
+        $cancellationPayload,
+        't=' . $signatureTimestamp . ',v1=' . $cancellationSignature
+    ) && $billing->membership($user['id'])['plan_key'] === 'free',
+    'A verified Stripe cancellation must return the account to the Free plan.'
+);
+$plans->update('pro', 4999, 25, 800, 3, true);
+$assistantService = new App\Services\OpenAiChatService(
+    $integrationConfigs,
+    static function (string $apiKey, array $payload): array {
+        assertTrue($apiKey === 'sk-local-openai-fixture', 'The assistant must use the encrypted OpenAI credential.');
+        assertTrue($payload['model'] === 'gpt-4o-mini', 'The assistant must use the configured supported model.');
+        assertTrue(
+            $payload['messages'][1] === ['role' => 'user', 'content' => 'Hello, GarwinAI.'],
+            'The assistant must send the current user message to OpenAI.'
+        );
+
+        return [
+            'status' => 200,
+            'body' => json_encode([
+                'choices' => [['message' => ['content' => 'Hello!']]],
+            ], JSON_THROW_ON_ERROR),
+        ];
+    }
+);
+assertTrue(
+    $assistantService->reply([], 'Hello, GarwinAI.') === 'Hello!',
+    'The assistant must return the provider response text.'
+);
+$purchasedBeforeAssistant = $tokenBudget->status($user['id'])['purchased_tokens'];
+$meteredAssistant = new App\Services\OpenAiChatService(
+    $integrationConfigs,
+    static fn (string $apiKey, array $payload): array => [
+        'status' => 200,
+        'body' => json_encode([
+            'choices' => [['message' => ['content' => 'Metered reply']]],
+            'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 5],
+        ], JSON_THROW_ON_ERROR),
+    ],
+    budgetService: $tokenBudget,
+    userId: $user['id']
+);
+assertTrue(
+    $meteredAssistant->reply([], 'Meter this response.') === 'Metered reply'
+        && $tokenBudget->status($user['id'])['purchased_tokens'] === $purchasedBeforeAssistant - 15,
+    'The assistant must charge actual prompt and completion tokens returned by the provider.'
+);
+$missingUsageAssistant = new App\Services\OpenAiChatService(
+    $integrationConfigs,
+    static fn (string $apiKey, array $payload): array => [
+        'status' => 200,
+        'body' => json_encode(['choices' => [['message' => ['content' => 'Unmetered reply']]]], JSON_THROW_ON_ERROR),
+    ],
+    budgetService: $tokenBudget,
+    userId: $user['id']
+);
+$purchasedBeforeMissingUsage = $tokenBudget->status($user['id'])['purchased_tokens'];
+$missingUsageRejected = false;
+try {
+    $missingUsageAssistant->reply([], 'Missing usage.');
+} catch (RuntimeException $exception) {
+    $missingUsageRejected = str_contains($exception->getMessage(), 'token usage');
+}
+assertTrue(
+    $missingUsageRejected
+        && $tokenBudget->status($user['id'])['purchased_tokens'] === $purchasedBeforeMissingUsage,
+    'Missing provider usage data must be reported and reserved tokens released.'
+);
+$rateLimitedAssistant = new App\Services\OpenAiChatService(
+    $integrationConfigs,
+    static fn (string $apiKey, array $payload): array => ['status' => 429, 'body' => '{}']
+);
+$rateLimitMessage = '';
+try {
+    $rateLimitedAssistant->reply([], 'Try again.');
+} catch (RuntimeException $exception) {
+    $rateLimitMessage = $exception->getMessage();
+}
+assertTrue(
+    str_contains($rateLimitMessage, 'rate-limiting'),
+    'The assistant must report provider rate limits without exposing raw provider responses.'
+);
+
+$now = gmdate('Y-m-d H:i:s');
+$pdo->prepare(
+    'INSERT INTO ai_conversations (user_id, title, created_at, updated_at)
+     VALUES (:user_id, :title, :created_at, :updated_at)'
+)->execute([
+    'user_id' => $user['id'],
+    'title' => 'A saved conversation',
+    'created_at' => $now,
+    'updated_at' => $now,
+]);
+$conversationId = (int) $pdo->lastInsertId();
+$pdo->prepare(
+    'INSERT INTO ai_messages (conversation_id, role, content, created_at)
+     VALUES (:conversation_id, :role, :content, :created_at)'
+)->execute([
+    'conversation_id' => $conversationId,
+    'role' => 'assistant',
+    'content' => 'This reply belongs to your account.',
+    'created_at' => $now,
+]);
+$originalAssistantRequestUri = $_SERVER['REQUEST_URI'] ?? null;
+$_SERVER['REQUEST_URI'] = '/assistant';
+$_GET = ['conversation' => (string) $conversationId];
+ob_start();
+(new App\Http\Controllers\AssistantController())->index();
+$assistantHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($assistantHtml, 'Assistant') && str_contains($assistantHtml, 'A saved conversation')
+        && str_contains($assistantHtml, 'This reply belongs to your account.')
+        && str_contains($assistantHtml, 'New chat') && str_contains($assistantHtml, 'Project folders')
+        && str_contains($assistantHtml, 'Recent queries')
+        && str_contains($assistantHtml, 'class="module-pane-assistant"')
+        && !str_contains($assistantHtml, 'class="assistant-history"'),
+    'The assistant page must render saved private conversations in the module pane and keep the main chat unobstructed.'
+);
+
+$launch = new PlatformLaunchService($pdo, $integrationConfigs, $cipher, $storage);
+$requirements = $launch->requirements();
+assertTrue(
+    array_diff(['php_runtime', 'database', 'migrations', 'web_root', 'private_storage'], array_column($requirements, 'key')) === [],
+    'Launch checklist must cover runtime, database, migration, web-root, and storage requirements.'
+);
+assertTrue(
+    count(array_filter($requirements, static fn (array $requirement): bool => $requirement['fix'] === '')) === 0,
+    'Every launch checklist item must include repair guidance.'
+);
+assertTrue(
+    count(array_filter($requirements, static fn (array $requirement): bool => !$requirement['ready'])) === 0,
+    'A fully configured local platform must pass the runtime launch checks.'
+);
+$_SERVER['DOCUMENT_ROOT'] = sys_get_temp_dir();
+$webRootRequirement = array_values(array_filter(
+    $launch->requirements(),
+    static fn (array $requirement): bool => $requirement['key'] === 'web_root'
+))[0];
+assertTrue(!$webRootRequirement['ready'], 'The launch checklist must flag a web root outside public/.');
+$_SERVER['DOCUMENT_ROOT'] = dirname(__DIR__) . '/public';
+assertTrue($launch->isLaunchReady(), 'Launch requires secure app configuration and verified provider credentials.');
+$launch->markLaunchReady();
+assertTrue($launch->isLaunched(), 'A ready platform must persist its in-app launch state.');
+$integrationConfigs->save('stripe', ['secret_key' => 'sk_test_rotated_fixture_secret']);
+assertTrue(!$launch->isLaunched(), 'Changing provider credentials must invalidate the launch-ready state until reverified.');
+
+$adminRegistration = new RegistrationService($pdo, $generator, $storage);
+$adminBootstrap = new AdminBootstrapService($pdo, $adminRegistration);
+assertTrue(
+    $adminBootstrap->bootstrap('admin@example.test', 'test-only-admin-password-2026'),
+    'Bootstrap must provision a new Super Admin account.'
+);
+assertTrue(
+    !$adminBootstrap->bootstrap('admin@example.test', 'test-only-admin-password-2026'),
+    'Admin bootstrap must be idempotent.'
+);
+$adminAuth = (new AuthenticationService($pdo))->attempt(
+    'admin@example.test',
+    'test-only-admin-password-2026',
+    '192.0.2.20'
+);
+assertTrue($adminAuth !== null && (bool) $adminAuth['is_admin'], 'Only provisioned admin accounts receive the admin role.');
+$pdo->prepare(
+    'INSERT INTO admin_users (user_id, role_key, created_at) VALUES (:user_id, :role_key, :created_at)'
+)->execute([
+    'user_id' => $user['id'],
+    'role_key' => 'content_admin',
+    'created_at' => gmdate('Y-m-d H:i:s'),
+]);
+$regularRoleAuth = (new AuthenticationService($pdo))->attempt(
+    'test.user@example.com',
+    'correct horse battery staple',
+    '192.0.2.21'
+);
+assertTrue($regularRoleAuth !== null && !$regularRoleAuth['is_admin'], 'Non-Super Admin roles must not receive Super Admin access.');
+$pdo->prepare('DELETE FROM admin_users WHERE user_id = :user_id')->execute(['user_id' => $user['id']]);
+
+$demoUsers = new DemoUserService($pdo, $registration, $storage);
+assertTrue($demoUsers->create(3) === 3 && $demoUsers->count() === 3, 'Admin demo-user creation must create the requested count.');
+assertTrue(
+    count(array_filter($demoUsers->list(), static fn (array $demo): bool => str_ends_with($demo['email'], '@example.invalid'))) === 3,
+    'Demo accounts must use reserved non-deliverable email addresses.'
+);
+assertTrue($demoUsers->removeAll() === 3 && $demoUsers->count() === 0, 'Removing demo users must delete all and only marked demo accounts.');
+
+$auth = new AuthenticationService($pdo);
+assertTrue(
+    $auth->attempt('TEST.USER@example.com', 'correct horse battery staple', '127.0.0.1') !== null,
+    'Valid credentials should authenticate case-insensitively by email.'
+);
+assertTrue(
+    $auth->attempt('test.user@example.com', 'incorrect password', '127.0.0.1') === null,
+    'Invalid credentials must not authenticate.'
+);
+for ($attempt = 0; $attempt < 10; $attempt++) {
+    assertTrue(
+        $auth->attempt('test.user@example.com', 'incorrect password', '192.0.2.10') === null,
+        'Incorrect credentials must not authenticate during throttling.'
+    );
+}
+assertTrue(
+    $auth->attempt('test.user@example.com', 'correct horse battery staple', '192.0.2.10') === null,
+    'Login throttling must block further attempts for the active limit window.'
+);
+assertTrue(
+    $auth->attempt('test.user@example.com', 'correct horse battery staple', '192.0.2.11') !== null,
+    'Login throttling must not block a different client address.'
+);
+
+$adminStorage = $pdo->prepare('SELECT storage_key FROM storage_accounts WHERE user_id = :user_id');
+$adminStorage->execute(['user_id' => $adminAuth['id']]);
+$storage->removeForUser((string) $adminStorage->fetchColumn());
+$extraDriveKeys = $pdo->prepare(
+    'SELECT storage_key FROM storage_drives WHERE owner_user_id = :user_id AND drive_number > 1'
+);
+$extraDriveKeys->execute(['user_id' => $user['id']]);
+foreach ($extraDriveKeys->fetchAll(PDO::FETCH_COLUMN) as $storageKey) {
+    $storage->removeForUser((string) $storageKey);
+}
+$storage->removeForUser('UCSD-' . $user['user_id'] . '-001');
+assertTrue(!file_exists($storagePath), 'A provisioned user storage directory must be removable during account cleanup.');
+rmdir($storageRoot . '/ACSD-73h5ZXp1Q');
+rmdir($storageRoot);
+putenv('GARWIN_STORAGE_PATH');
+putenv('APP_KEY');
+putenv('APP_URL');
+putenv('SESSION_SECURE_COOKIE');
+putenv('APP_DEBUG');
+
+fwrite(STDOUT, "All foundation tests passed.\n");
