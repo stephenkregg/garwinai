@@ -92,10 +92,6 @@ if ($navigation !== null) {
             ['label' => 'Add event', 'href' => '/calendar#event-form', 'icon' => 'calendar'],
         ]],
         'apps' => ['label' => 'Apps', 'icon' => 'apps', 'links' => [
-            ['label' => 'Wordbase', 'href' => '/wordbase', 'icon' => 'wordbase'],
-            ['label' => 'Spreadsheets', 'href' => '/spreadsheets', 'icon' => 'spreadsheets'],
-            ['label' => 'Codebase', 'href' => '/codebase', 'icon' => 'codebase'],
-            ['label' => 'Notes', 'href' => '/wordbase?view=notes', 'icon' => 'note'],
             ['label' => 'AppZone', 'href' => '/appzone', 'icon' => 'appzone'],
         ]],
         'storage' => ['label' => 'Storage', 'icon' => 'storage', 'links' => [
@@ -138,6 +134,23 @@ if ($navigation !== null) {
         ]],
     ];
     $modulePane = $modulePaneConfig[$moduleKey] ?? $modulePaneConfig['assistant'];
+    if ($moduleKey === 'apps') {
+        $installedLinks = [];
+        $modulePane['label'] = 'Installed';
+        foreach (($apps ?? []) as $app) {
+            $key = (string) ($app['key'] ?? '');
+            $isDefaultApp = in_array($key, ['wordbase', 'spreadsheets', 'notes'], true);
+            $isInstalledAppZoneApp = str_starts_with($key, 'appzone-');
+            if (!empty($app['active']) && ($isDefaultApp || $isInstalledAppZoneApp)) {
+                $installedLinks[] = [
+                    'label' => (string) $app['label'],
+                    'href' => (string) $app['href'],
+                    'icon' => (string) $app['icon'],
+                ];
+            }
+        }
+        $modulePane['links'] = $installedLinks;
+    }
     if ($moduleKey === 'calendar' && ($calendarSetup ?? null) !== null) {
         $modulePane = null;
     }
@@ -317,11 +330,21 @@ if ($navigation !== null) {
                 <?php else: ?>
                     <nav class="module-pane-nav" aria-label="<?= e($modulePane['label']) ?> links">
                         <?php foreach ($modulePane['links'] as $moduleLink): ?>
-                            <a class="module-pane-link" href="<?= e($moduleLink['href']) ?>" title="<?= e($moduleLink['label']) ?>">
-                                <?= icon_tile($moduleLink['icon'], 'sm') ?>
-                                <span><?= e($moduleLink['label']) ?></span>
-                                <?php if (isset($moduleLink['count'])): ?><span class="module-pane-count"><?= e((string) $moduleLink['count']) ?></span><?php endif; ?>
-                            </a>
+                            <?php if ($moduleKey === 'apps'): ?>
+                                <div class="module-pane-app-row">
+                                    <a class="module-pane-link" href="<?= e($moduleLink['href']) ?>" title="<?= e($moduleLink['label']) ?>">
+                                        <?= icon_tile($moduleLink['icon'], 'sm') ?>
+                                        <span><?= e($moduleLink['label']) ?></span>
+                                    </a>
+                                    <a class="button button-small module-pane-open" href="<?= e($moduleLink['href']) ?>">Open</a>
+                                </div>
+                            <?php else: ?>
+                                <a class="module-pane-link" href="<?= e($moduleLink['href']) ?>" title="<?= e($moduleLink['label']) ?>">
+                                    <?= icon_tile($moduleLink['icon'], 'sm') ?>
+                                    <span><?= e($moduleLink['label']) ?></span>
+                                    <?php if (isset($moduleLink['count'])): ?><span class="module-pane-count"><?= e((string) $moduleLink['count']) ?></span><?php endif; ?>
+                                </a>
+                            <?php endif; ?>
                         <?php endforeach; ?>
                         <?php if ($moduleKey === 'team' && isset($teamSummary)): ?>
                             <?php $teamMembers = array_filter($teamSummary['members'], static fn (array $member): bool => $member['role_key'] !== 'host'); ?>

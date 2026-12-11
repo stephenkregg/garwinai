@@ -25,7 +25,22 @@ final class AppsController
             'active' => true,
         ];
 
-        render('apps/index', ['title' => 'Apps', 'user' => $user, 'apps' => $apps]);
+        $search = is_string($_GET['q'] ?? null) ? mb_substr(trim((string) $_GET['q']), 0, 100) : '';
+        $priceFilter = is_string($_GET['price'] ?? null) && in_array($_GET['price'], ['all', 'free', 'paid'], true)
+            ? (string) $_GET['price']
+            : 'all';
+        $sort = is_string($_GET['sort'] ?? null) ? (string) $_GET['sort'] : 'top';
+
+        render('apps/index', [
+            'title' => 'Apps',
+            'user' => $user,
+            'apps' => $apps,
+            'marketplaceApps' => $this->marketplaceApps((int) $user['id'], $search, $priceFilter, $sort),
+            'search' => $search,
+            'priceFilter' => $priceFilter,
+            'sort' => $sort,
+            'flashMessage' => take_flash_message(),
+        ]);
     }
 
     public function toggle(): void
@@ -168,6 +183,45 @@ final class AppsController
         }
 
         render('search/index', ['title' => 'Search', 'user' => $user, 'query' => $query, 'results' => $results]);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function marketplaceApps(int $userId, string $search, string $priceFilter, string $sort): array
+    {
+        $orders = [
+            'top' => 'avg_rating DESC, rating_count DESC, i.name ASC',
+            'viewed' => 'i.view_count DESC, i.name ASC',
+            'purchased' => 'i.purchase_count DESC, i.name ASC',
+            'price-low' => 'i.price_cents ASC, i.name ASC',
+            'price-high' => 'i.price_cents DESC, i.name ASC',
+            'name' => 'i.name ASC',
+        ];
+        $order = $orders[$sort] ?? $orders['top'];
+        $where = ["i.is_published = 1", "i.launch_url NOT IN ('/dashboard', '/settings')"];
+        $params = ['rating_user_id' => $userId, 'install_user_id' => $userId];
+        if ($search !== '') {
+            $where[] = '(i.name LIKE :search_name OR i.description LIKE :search_description)';
+            $params['search_name'] = '%' . $search . '%';
+            $params['search_description'] = '%' . $search . '%';
+        }
+        if ($priceFilter === 'free') {
+            $where[] = 'i.price_cents = 0';
+        } elseif ($priceFilter === 'paid') {
+            $where[] = 'i.price_cents > 0';
+        }
+
+        $statement = app_db()->prepare(
+            'SELECT i.id, i.name, i.description, i.launch_url, i.price_cents, i.view_count, i.purchase_count,
+                    (SELECT COUNT(*) FROM appzone_installs x WHERE x.app_id = i.id) AS install_count,
+                    COALESCE((SELECT AVG(r.rating) FROM appzone_ratings r WHERE r.app_id = i.id), 0) AS avg_rating,
+                    (SELECT COUNT(*) FROM appzone_ratings r WHERE r.app_id = i.id) AS rating_count,
+                    COALESCE((SELECT r.rating FROM appzone_ratings r WHERE r.app_id = i.id AND r.user_id = :rating_user_id), 0) AS user_rating,
+                    (SELECT COUNT(*) FROM appzone_installs x WHERE x.app_id = i.id AND x.user_id = :install_user_id) AS installed
+             FROM appzone_items i WHERE ' . implode(' AND ', $where) . ' ORDER BY ' . $order
+        );
+        $statement->execute($params);
+
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /** Runs one search query; a table that is not set up yet simply has no results. */

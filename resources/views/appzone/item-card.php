@@ -44,7 +44,7 @@
             </form>
         <?php endif; ?>
         <?php if ((int) $item['installed'] > 0 || (int) $item['price_cents'] === 0): ?>
-            <a href="/appzone/open?id=<?= e((string) $item['id']) ?>" target="_blank" rel="noopener noreferrer">Visit app ↗</a>
+            <a class="button button-small" href="/appzone/open?id=<?= e((string) $item['id']) ?>" target="_blank" rel="noopener noreferrer">Open</a>
         <?php else: ?>
             <span class="installed-label">Purchase required</span>
         <?php endif; ?>
