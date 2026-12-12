@@ -129,6 +129,7 @@ assertTrue(
         '018_shared_storage_drives.php',
         '019_pro_plan_one_team_seat.php',
         '020_create_named_calendars.php',
+        '021_calendar_team_access.php',
     ],
     'Foundation, admin, and workspace migrations must apply.'
 );
@@ -353,8 +354,11 @@ assertTrue(
         && str_contains($calendarHtml, 'has-module-pane') && !str_contains($calendarHtml, 'module-pane-right')
         && str_contains($calendarHtml, 'data-pane-side="left"') && str_contains($calendarHtml, 'Create an event')
         && str_contains($calendarHtml, 'Starts (UTC)')
+        && str_contains($calendarHtml, 'data-calendar-context-menu')
+        && str_contains($calendarHtml, 'Team Access')
+        && str_contains($calendarHtml, '2027 All Rights Reserved.')
         && count($calendarCopy['events']) === 1 && $calendarCopy['events'][0]['title'] === 'Workspace planning',
-    'The calendar must render its events and event form, and refresh the Storage snapshot from the database.'
+    'The calendar must render its event form and context menu, and refresh the Storage snapshot from the database.'
 );
 if ($calendarViewRequestUri === null) {
     unset($_SERVER['REQUEST_URI']);
@@ -498,6 +502,43 @@ assertTrue(
     $calendarService->personalCalendarLimit((int) $user['id']) === 5,
     'Active paid accounts must be allowed up to five personal calendars.'
 );
+$archiveCalendarId = $calendarService->createPersonalCalendar((int) $user['id'], 'Archive');
+$calendarService->syncCalendar($archiveCalendarId);
+$calendarService->renamePersonalCalendar((int) $user['id'], $archiveCalendarId, 'Old events');
+assertTrue(
+    $calendarService->calendarForUser((int) $user['id'], $archiveCalendarId)['name'] === 'Old events',
+    'Calendar rename must update the saved calendar name.'
+);
+$duplicatedCalendarId = $calendarService->duplicateCalendar((int) $user['id'], $personalCalendarId);
+$duplicatedEvents = $pdo->prepare('SELECT COUNT(*) FROM calendar_events WHERE calendar_id = :calendar_id');
+$duplicatedEvents->execute(['calendar_id' => $duplicatedCalendarId]);
+assertTrue(
+    (int) $duplicatedEvents->fetchColumn() === 1
+        && $calendarService->calendarForUser((int) $user['id'], $duplicatedCalendarId)['name'] === 'Personal copy',
+    'Duplicate must create a new calendar and copy its events.'
+);
+assertTrue(
+    $calendarService->pasteEvents((int) $user['id'], $personalCalendarId, $archiveCalendarId, false) === 1,
+    'Copy/paste must copy events into the target calendar.'
+);
+assertTrue(
+    $calendarService->pasteEvents((int) $user['id'], $personalCalendarId, $archiveCalendarId, true) === 1,
+    'Cut/paste must move events into the target calendar.'
+);
+$remainingSourceEvents = $pdo->prepare('SELECT COUNT(*) FROM calendar_events WHERE calendar_id = :calendar_id');
+$remainingSourceEvents->execute(['calendar_id' => $personalCalendarId]);
+$pastedTargetEvents = $pdo->prepare('SELECT COUNT(*) FROM calendar_events WHERE calendar_id = :calendar_id');
+$pastedTargetEvents->execute(['calendar_id' => $archiveCalendarId]);
+assertTrue(
+    (int) $remainingSourceEvents->fetchColumn() === 0 && (int) $pastedTargetEvents->fetchColumn() === 2,
+    'Cut/paste must remove the source events only after copying them to the destination.'
+);
+$calendarService->syncCalendar($archiveCalendarId);
+$calendarService->deletePersonalCalendar((int) $user['id'], $archiveCalendarId);
+assertTrue(
+    $calendarService->calendarForUser((int) $user['id'], $archiveCalendarId) === null,
+    'Calendar delete must remove the calendar and its events.'
+);
 $pdo->prepare('UPDATE storage_accounts SET quota_bytes = :quota WHERE user_id = :user_id')
     ->execute(['quota' => 26843545600, 'user_id' => $user['id']]);
 $pdo->prepare('UPDATE storage_drives SET quota_bytes = :quota WHERE owner_user_id = :user_id AND drive_number = 1')
@@ -630,6 +671,19 @@ assertTrue(
         && !$teamService->sameTeam((int) $user['id'], (int) $teamOutsider['id']),
     'Accepted members must share a team while unrelated accounts remain isolated.'
 );
+$calendarService->updateTeamAccess((int) $user['id'], $personalCalendarId, [(int) $teamInvitee['id']]);
+$sharedPersonalCalendar = $calendarService->calendarForUser((int) $teamInvitee['id'], $personalCalendarId);
+assertTrue(
+    $sharedPersonalCalendar !== null && !$sharedPersonalCalendar['can_edit'] && !$sharedPersonalCalendar['is_team'],
+    'Calendar Team Access must expose checked calendars to team members as read-only.'
+);
+$unrelatedShareRejected = false;
+try {
+    $calendarService->updateTeamAccess((int) $user['id'], $personalCalendarId, [(int) $teamOutsider['id']]);
+} catch (InvalidArgumentException) {
+    $unrelatedShareRejected = true;
+}
+assertTrue($unrelatedShareRejected, 'Calendar access must not be shared with users outside the current team.');
 $teamCalendarId = (int) $pdo->query(
     'SELECT id FROM user_calendars WHERE team_id = (SELECT id FROM teams WHERE host_user_id = ' . (int) $user['id'] . ')'
 )->fetchColumn();

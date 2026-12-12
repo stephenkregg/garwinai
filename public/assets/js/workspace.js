@@ -1,3 +1,140 @@
+(() => {
+    const list = document.querySelector('.module-pane-calendar-list');
+    const menu = document.querySelector('[data-calendar-context-menu]');
+    const commandForm = document.querySelector('#calendar-command-form');
+    const properties = document.querySelector('[data-calendar-properties]');
+    if (!(list instanceof HTMLElement) || !(menu instanceof HTMLElement)
+        || !(commandForm instanceof HTMLFormElement) || !(properties instanceof HTMLDialogElement)) {
+        return;
+    }
+
+    document.body.append(menu);
+    let activeItem = null;
+    let clipboard = null;
+    const menuActions = [...menu.querySelectorAll('[data-calendar-action]')];
+    const accessForm = properties.querySelector('.calendar-access-form');
+    const accessReadonly = properties.querySelector('[data-access-readonly]');
+    const teamTab = properties.querySelector('[data-properties-tab="team"]');
+    const title = properties.querySelector('#calendar-properties-title');
+
+    const closeMenu = () => {
+        menu.hidden = true;
+        activeItem = null;
+    };
+    const openMenu = (item, x, y) => {
+        activeItem = item;
+        const canEdit = item.dataset.canEdit === 'true';
+        const canManage = item.dataset.canManage === 'true';
+        menuActions.forEach((action) => {
+            const name = action.dataset.calendarAction;
+            action.disabled = (['cut', 'copy', 'duplicate'].includes(name) && !canEdit)
+                || (['rename', 'delete'].includes(name) && !canManage)
+                || (name === 'paste' && (!clipboard || !canEdit));
+        });
+        menu.hidden = false;
+        const bounds = menu.getBoundingClientRect();
+        menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - bounds.width - 8))}px`;
+        menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - bounds.height - 8))}px`;
+    };
+    const field = (name) => commandForm.elements.namedItem(name);
+    const submitCommand = (action, calendarId, values = {}, confirmMessage = '') => {
+        field('calendar_action').value = action;
+        field('calendar_id').value = String(calendarId);
+        field('source_calendar_id').value = values.sourceId ?? '';
+        field('operation').value = values.operation ?? '';
+        field('name').value = values.name ?? '';
+        if (confirmMessage) commandForm.dataset.confirm = confirmMessage;
+        else delete commandForm.dataset.confirm;
+        commandForm.requestSubmit();
+    };
+    const showProperties = (item) => {
+        const calendarId = item.dataset.calendarId ?? '';
+        const canManage = item.dataset.canManage === 'true';
+        if (title instanceof HTMLElement) title.textContent = `${item.dataset.calendarName ?? 'Calendar'} properties`;
+        const calendarField = accessForm?.elements.namedItem('calendar_id');
+        if (calendarField instanceof HTMLInputElement) calendarField.value = calendarId;
+        if (accessForm instanceof HTMLFormElement) accessForm.hidden = !canManage;
+        if (accessReadonly instanceof HTMLElement) accessReadonly.hidden = canManage;
+        if (teamTab instanceof HTMLButtonElement) teamTab.disabled = !canManage;
+        const sharedUsers = new Set(JSON.parse(item.dataset.sharedUsers ?? '[]').map(String));
+        accessForm?.querySelectorAll('input[name="team_member_ids[]"]').forEach((input) => {
+            if (input instanceof HTMLInputElement) input.checked = sharedUsers.has(input.value);
+        });
+        setPropertiesTab(canManage ? 'team' : 'about');
+        if (!properties.open) properties.showModal();
+    };
+    const setPropertiesTab = (name) => {
+        properties.querySelectorAll('[data-properties-tab]').forEach((tab) => {
+            const selected = tab.dataset.propertiesTab === name;
+            tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+            tab.tabIndex = selected ? 0 : -1;
+        });
+        properties.querySelectorAll('[data-properties-panel]').forEach((panel) => {
+            panel.hidden = panel.dataset.propertiesPanel !== name;
+        });
+    };
+
+    list.addEventListener('contextmenu', (event) => {
+        const item = event.target instanceof Element ? event.target.closest('[data-calendar-item]') : null;
+        if (!(item instanceof HTMLAnchorElement)) return;
+        event.preventDefault();
+        openMenu(item, event.clientX, event.clientY);
+    });
+    list.addEventListener('click', (event) => {
+        const trigger = event.target instanceof Element ? event.target.closest('[data-calendar-menu-trigger]') : null;
+        if (!(trigger instanceof HTMLButtonElement)) return;
+        const item = trigger.closest('.module-pane-calendar-item')?.querySelector('[data-calendar-item]');
+        if (!(item instanceof HTMLAnchorElement)) return;
+        event.preventDefault();
+        const bounds = trigger.getBoundingClientRect();
+        openMenu(item, bounds.left, bounds.bottom);
+    });
+    menu.addEventListener('click', (event) => {
+        const action = event.target instanceof Element ? event.target.closest('[data-calendar-action]') : null;
+        if (!(action instanceof HTMLButtonElement) || action.disabled || !activeItem) return;
+        const item = activeItem;
+        const calendarId = Number(item.dataset.calendarId);
+        const name = item.dataset.calendarName ?? 'Calendar';
+        closeMenu();
+        if (action.dataset.calendarAction === 'copy' || action.dataset.calendarAction === 'cut') {
+            clipboard = { sourceId: calendarId, operation: action.dataset.calendarAction };
+        } else if (action.dataset.calendarAction === 'paste' && clipboard) {
+            submitCommand('paste', calendarId, clipboard);
+        } else if (action.dataset.calendarAction === 'duplicate') {
+            submitCommand('duplicate', calendarId);
+        } else if (action.dataset.calendarAction === 'rename') {
+            const newName = window.prompt('Rename calendar', name);
+            if (newName !== null) submitCommand('rename', calendarId, { name: newName });
+        } else if (action.dataset.calendarAction === 'delete') {
+            submitCommand('delete', calendarId, {}, `Delete "${name}" and all of its events?`);
+        } else if (action.dataset.calendarAction === 'properties') {
+            showProperties(item);
+        }
+    });
+    document.addEventListener('click', (event) => {
+        if (menu.hidden || !(event.target instanceof Element)) return;
+        if (!menu.contains(event.target) && !event.target.closest('[data-calendar-menu-trigger]')) closeMenu();
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeMenu();
+    });
+    menu.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        const enabled = menuActions.filter((action) => !action.disabled);
+        const index = enabled.indexOf(document.activeElement);
+        const next = event.key === 'ArrowDown' ? (index + 1) % enabled.length : (index - 1 + enabled.length) % enabled.length;
+        enabled[next]?.focus();
+        event.preventDefault();
+    });
+    properties.querySelectorAll('[data-properties-tab]').forEach((tab) => {
+        tab.addEventListener('click', () => setPropertiesTab(tab.dataset.propertiesTab ?? 'about'));
+    });
+    properties.querySelector('[data-calendar-properties-close]')?.addEventListener('click', () => properties.close());
+    properties.addEventListener('click', (event) => {
+        if (event.target === properties) properties.close();
+    });
+})();
+
 const widgetGrid = document.querySelector('#dashboard-widgets');
 
 document.addEventListener('submit', (event) => {

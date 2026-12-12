@@ -110,6 +110,8 @@ $router->post('/storage/delete', [$storage, 'deleteFile']);
 $router->get('/calendar', [$calendar, 'index']);
 $router->post('/calendar/calendars', [$calendar, 'createCalendar']);
 $router->post('/calendar/calendars/name', [$calendar, 'nameCalendar']);
+$router->post('/calendar/calendars/manage', [$calendar, 'manageCalendar']);
+$router->post('/calendar/calendars/access', [$calendar, 'updateCalendarAccess']);
 $router->post('/calendar/events', [$calendar, 'save']);
 $router->post('/calendar/events/delete', [$calendar, 'delete']);
 $router->get('/assistant', [$assistant, 'index']);

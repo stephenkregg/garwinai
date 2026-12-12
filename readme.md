@@ -741,6 +741,7 @@ Notifications.
 First-time users name their first personal calendar; legacy events remain available until that calendar is named.
 Free accounts may have one personal calendar; active paid accounts may have up to five.
 Active team members can view the shared Team Calendar; only the Host Member can edit it.
+Calendar names in the sidebar have Cut, Copy, Paste, Duplicate, Rename, Delete, and Properties actions. Personal calendar owners can share read-only access with selected team members in Properties > Team Access; Properties > About shows app information.
 Calendar data is stored in the database, with a JSON snapshot in the owner's Storage System folder. Team Calendar snapshots are stored in the Host Member's shared Storage.
 Projects
 Support:

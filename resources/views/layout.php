@@ -223,13 +223,32 @@ if ($navigation !== null) {
                         </div>
                         <nav class="module-pane-calendar-list" aria-label="Your calendars">
                             <?php foreach ($calendars as $calendar): ?>
-                                <a class="module-pane-link" href="/calendar?calendar=<?= (int) $calendar['id'] ?>&amp;month=<?= e($month) ?>"
-                                   <?= $selectedCalendar['id'] === $calendar['id'] ? 'aria-current="page"' : '' ?>>
-                                    <?= icon_tile($calendar['is_team'] ? 'team' : 'calendar', 'sm') ?>
-                                    <span><?= e($calendar['name']) ?></span>
-                                </a>
+                                <div class="module-pane-calendar-item">
+                                    <a class="module-pane-link" href="/calendar?calendar=<?= (int) $calendar['id'] ?>&amp;month=<?= e($month) ?>"
+                                       data-calendar-item data-calendar-id="<?= (int) $calendar['id'] ?>"
+                                       data-calendar-name="<?= e($calendar['name']) ?>"
+                                       data-can-edit="<?= $calendar['can_edit'] ? 'true' : 'false' ?>"
+                                       data-can-manage="<?= $calendar['can_manage'] ? 'true' : 'false' ?>"
+                                       data-shared-users="<?= e(json_encode($calendar['shared_user_ids'], JSON_THROW_ON_ERROR)) ?>"
+                                       <?= $selectedCalendar['id'] === $calendar['id'] ? 'aria-current="page"' : '' ?>>
+                                        <?= icon_tile($calendar['is_team'] ? 'team' : 'calendar', 'sm') ?>
+                                        <span><?= e($calendar['name']) ?></span>
+                                    </a>
+                                    <button class="calendar-context-trigger" type="button" data-calendar-menu-trigger
+                                            aria-label="Calendar options for <?= e($calendar['name']) ?>" title="Calendar options">···</button>
+                                </div>
                             <?php endforeach; ?>
                         </nav>
+                        <menu class="calendar-context-menu" data-calendar-context-menu aria-label="Calendar actions" hidden>
+                            <li><button type="button" role="menuitem" data-calendar-action="cut">Cut</button></li>
+                            <li><button type="button" role="menuitem" data-calendar-action="copy">Copy</button></li>
+                            <li><button type="button" role="menuitem" data-calendar-action="paste">Paste</button></li>
+                            <li class="calendar-menu-divider" aria-hidden="true"></li>
+                            <li><button type="button" role="menuitem" data-calendar-action="duplicate">Duplicate</button></li>
+                            <li><button type="button" role="menuitem" data-calendar-action="rename">Rename</button></li>
+                            <li><button type="button" role="menuitem" data-calendar-action="delete">Delete</button></li>
+                            <li><button type="button" role="menuitem" data-calendar-action="properties">Properties…</button></li>
+                        </menu>
                         <?php if ($canCreatePersonalCalendar): ?>
                             <form class="settings-form module-pane-calendar-create" method="post" action="/calendar/calendars">
                                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
@@ -278,9 +297,61 @@ if ($navigation !== null) {
                                 </form>
                             <?php endif; ?>
                         <?php else: ?>
-                            <p class="module-pane-calendar-readonly">Only the Host Member can edit the Team Calendar.</p>
+                            <p class="module-pane-calendar-readonly">
+                                <?= $selectedCalendar['is_team']
+                                    ? 'Only the Host Member can edit the Team Calendar.'
+                                    : 'This calendar was shared with you and is read-only.' ?>
+                            </p>
                         <?php endif; ?>
                     </section>
+                    <form id="calendar-command-form" method="post" action="/calendar/calendars/manage" hidden>
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <input type="hidden" name="calendar_action" value="">
+                        <input type="hidden" name="calendar_id" value="">
+                        <input type="hidden" name="return_calendar_id" value="<?= (int) $selectedCalendar['id'] ?>">
+                        <input type="hidden" name="source_calendar_id" value="">
+                        <input type="hidden" name="operation" value="">
+                        <input type="hidden" name="name" value="">
+                        <input type="hidden" name="month" value="<?= e($month) ?>">
+                    </form>
+                    <dialog class="calendar-properties-dialog" data-calendar-properties aria-labelledby="calendar-properties-title">
+                        <div class="calendar-properties-header">
+                            <h2 id="calendar-properties-title">Calendar properties</h2>
+                            <button type="button" class="icon-button" data-calendar-properties-close aria-label="Close properties">×</button>
+                        </div>
+                        <div class="calendar-properties-tabs" role="tablist" aria-label="Calendar properties">
+                            <button type="button" role="tab" id="calendar-team-tab" aria-controls="calendar-team-panel" aria-selected="true" data-properties-tab="team">Team Access</button>
+                            <button type="button" role="tab" id="calendar-about-tab" aria-controls="calendar-about-panel" aria-selected="false" data-properties-tab="about">About</button>
+                        </div>
+                        <section id="calendar-team-panel" role="tabpanel" aria-labelledby="calendar-team-tab" data-properties-panel="team">
+                            <form class="settings-form calendar-access-form" method="post" action="/calendar/calendars/access">
+                                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                                <input type="hidden" name="calendar_id" value="">
+                                <input type="hidden" name="month" value="<?= e($month) ?>">
+                                <p class="field-hint">Select team members who can view this calendar. Shared calendars are read-only.</p>
+                                <div class="calendar-access-members">
+                                    <?php foreach ($teamMembers as $member): ?>
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" name="team_member_ids[]" value="<?= (int) $member['id'] ?>">
+                                            <span><?= e($member['first_name'] . ' ' . $member['last_name']) ?> <small><?= e($member['email']) ?></small></span>
+                                        </label>
+                                    <?php endforeach; ?>
+                                    <?php if ($teamMembers === []): ?>
+                                        <p class="field-hint">There are no eligible team members to share with.</p>
+                                    <?php endif; ?>
+                                </div>
+                                <button class="button button-small" type="submit">Save team access</button>
+                            </form>
+                            <p class="field-hint calendar-access-readonly" data-access-readonly hidden>Only the calendar owner can change team access.</p>
+                        </section>
+                        <section id="calendar-about-panel" role="tabpanel" aria-labelledby="calendar-about-tab" data-properties-panel="about" hidden>
+                            <dl class="calendar-about-details">
+                                <div><dt>App Name</dt><dd>Calander</dd></div>
+                                <div><dt>Developer</dt><dd>Garwin AI</dd></div>
+                                <div><dt>Copyright</dt><dd>(c) 2027 All Rights Reserved.</dd></div>
+                            </dl>
+                        </section>
+                    </dialog>
                 <?php elseif ($moduleKey === 'assistant' && isset($conversations, $projectFolders)): ?>
                     <div class="module-pane-assistant">
                         <a class="assistant-new-chat" href="/assistant"><span aria-hidden="true">+</span> New chat</a>

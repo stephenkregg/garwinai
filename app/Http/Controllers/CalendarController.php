@@ -31,10 +31,16 @@ final class CalendarController
         $calendars = $calendarService->calendarsForUser((int) $user['id']);
         $personalCalendars = array_values(array_filter(
             $calendars,
-            static fn (array $calendar): bool => !$calendar['is_team']
+            static fn (array $calendar): bool => $calendar['owner_user_id'] === (int) $user['id']
+        ));
+        $sharedPersonalCalendars = array_values(array_filter(
+            $calendars,
+            static fn (array $calendar): bool => !$calendar['is_team'] && !$calendar['can_manage']
         ));
         $pendingCalendar = $calendarService->pendingCalendarName((int) $user['id']);
-        $calendarSetup = $pendingCalendar !== null ? 'name' : ($personalCalendars === [] ? 'create' : null);
+        $calendarSetup = $pendingCalendar !== null
+            ? 'name'
+            : ($personalCalendars === [] && $sharedPersonalCalendars === [] ? 'create' : null);
         $calendarLimit = $calendarService->personalCalendarLimit((int) $user['id']);
         if ($calendarSetup !== null) {
             render('calendar/index', [
@@ -56,7 +62,7 @@ final class CalendarController
 
         $calendarInput = $_GET['calendar'] ?? null;
         if ($calendarInput === null) {
-            $selectedCalendar = $personalCalendars[0];
+            $selectedCalendar = $personalCalendars[0] ?? $sharedPersonalCalendars[0] ?? $calendars[0];
         } else {
             $calendarId = filter_var($calendarInput, FILTER_VALIDATE_INT);
             $selectedCalendar = $calendarId === false || $calendarId < 1
@@ -68,6 +74,12 @@ final class CalendarController
             redirect('/calendar');
         }
         $calendarId = $selectedCalendar['id'];
+        foreach ($calendars as &$calendar) {
+            $calendar['shared_user_ids'] = $calendar['can_manage']
+                ? $calendarService->sharedUserIds((int) $user['id'], $calendar['id'])
+                : [];
+        }
+        unset($calendar);
         try {
             $calendarService->syncCalendar($calendarId);
         } catch (\RuntimeException $exception) {
@@ -130,6 +142,7 @@ final class CalendarController
             'title' => 'Calendar',
             'user' => $user,
             'calendars' => $calendars,
+            'teamMembers' => (new \App\Services\TeamService(app_db()))->membersForUser((int) $user['id']),
             'personalCalendarCount' => count($personalCalendars),
             'calendarLimit' => $calendarLimit,
             'canCreatePersonalCalendar' => count($personalCalendars) < $calendarLimit,
@@ -202,6 +215,118 @@ final class CalendarController
         }
         set_flash_message('success', 'Calendar named.');
         redirect($this->calendarUrl($calendarId, gmdate('Y-m')));
+    }
+
+    public function manageCalendar(): void
+    {
+        $user = $this->requireWorkspaceUser();
+        if (!$this->validateCsrf()) {
+            return;
+        }
+
+        $month = $this->month($_POST['month'] ?? gmdate('Y-m')) ?? gmdate('Y-m');
+        $calendarId = filter_var($_POST['calendar_id'] ?? '', FILTER_VALIDATE_INT);
+        $returnCalendarId = filter_var($_POST['return_calendar_id'] ?? '', FILTER_VALIDATE_INT);
+        $action = $_POST['calendar_action'] ?? '';
+        if ($calendarId === false || $calendarId < 1 || !is_string($action)) {
+            set_flash_message('error', 'Choose a valid calendar.');
+            redirect('/calendar');
+        }
+        $returnCalendarId = $returnCalendarId !== false && $returnCalendarId > 0
+            ? $returnCalendarId
+            : $calendarId;
+        $service = new \App\Services\CalendarService(app_db());
+
+        try {
+            if ($action === 'rename') {
+                $name = $_POST['name'] ?? '';
+                if (!is_string($name)) {
+                    throw new \InvalidArgumentException('Enter a calendar name of up to 80 characters.');
+                }
+                $service->renamePersonalCalendar((int) $user['id'], $calendarId, $name);
+                $service->syncCalendar($calendarId);
+                set_flash_message('success', 'Calendar renamed.');
+            } elseif ($action === 'duplicate') {
+                $newCalendarId = $service->duplicateCalendar((int) $user['id'], $calendarId);
+                $service->syncCalendar($newCalendarId);
+                set_flash_message('success', 'Calendar duplicated.');
+                redirect($this->calendarUrl($newCalendarId, $month));
+            } elseif ($action === 'delete') {
+                $service->deletePersonalCalendar((int) $user['id'], $calendarId);
+                set_flash_message('success', 'Calendar deleted.');
+            } elseif ($action === 'paste') {
+                $sourceCalendarId = filter_var($_POST['source_calendar_id'] ?? '', FILTER_VALIDATE_INT);
+                $operation = $_POST['operation'] ?? '';
+                if ($sourceCalendarId === false || $sourceCalendarId < 1
+                    || !is_string($operation) || !in_array($operation, ['copy', 'cut'], true)) {
+                    throw new \InvalidArgumentException('Choose a valid calendar clipboard action.');
+                }
+                $copiedCount = $service->pasteEvents(
+                    (int) $user['id'],
+                    $sourceCalendarId,
+                    $calendarId,
+                    $operation === 'cut'
+                );
+                $service->syncCalendar($calendarId);
+                if ($operation === 'cut') {
+                    $service->syncCalendar($sourceCalendarId);
+                }
+                set_flash_message(
+                    'success',
+                    $copiedCount === 1 ? '1 event pasted.' : $copiedCount . ' events pasted.'
+                );
+            } else {
+                throw new \InvalidArgumentException('That calendar action is not available.');
+            }
+        } catch (\InvalidArgumentException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        } catch (\RuntimeException $exception) {
+            set_flash_message('error', 'Calendar changes could not be fully synchronized with Storage: ' . $exception->getMessage());
+        }
+
+        redirect($this->calendarUrl($returnCalendarId, $month));
+    }
+
+    public function updateCalendarAccess(): void
+    {
+        $user = $this->requireWorkspaceUser();
+        if (!$this->validateCsrf()) {
+            return;
+        }
+
+        $calendarId = filter_var($_POST['calendar_id'] ?? '', FILTER_VALIDATE_INT);
+        $month = $this->month($_POST['month'] ?? gmdate('Y-m')) ?? gmdate('Y-m');
+        if ($calendarId === false || $calendarId < 1) {
+            set_flash_message('error', 'Choose a valid calendar.');
+            redirect('/calendar');
+        }
+
+        $memberIds = $_POST['team_member_ids'] ?? [];
+        if (!is_array($memberIds)) {
+            set_flash_message('error', 'Choose valid team members.');
+            redirect($this->calendarUrl($calendarId, $month));
+        }
+        $validatedMemberIds = [];
+        foreach ($memberIds as $memberId) {
+            $validatedId = filter_var($memberId, FILTER_VALIDATE_INT);
+            if ($validatedId === false || $validatedId < 1) {
+                set_flash_message('error', 'Choose valid team members.');
+                redirect($this->calendarUrl($calendarId, $month));
+            }
+            $validatedMemberIds[] = $validatedId;
+        }
+
+        try {
+            (new \App\Services\CalendarService(app_db()))->updateTeamAccess(
+                (int) $user['id'],
+                $calendarId,
+                $validatedMemberIds
+            );
+            set_flash_message('success', 'Team access updated.');
+        } catch (\InvalidArgumentException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect($this->calendarUrl($calendarId, $month));
     }
 
     public function save(): void
