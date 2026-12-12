@@ -334,14 +334,14 @@ if ($navigation !== null) {
                                 <div class="module-pane-app-row">
                                     <a class="module-pane-link" href="<?= e($moduleLink['href']) ?>" title="<?= e($moduleLink['label']) ?>">
                                         <?= icon_tile($moduleLink['icon'], 'sm') ?>
-                                        <span><?= e($moduleLink['label']) ?></span>
+                                        <span class="module-pane-link-label"><?= e($moduleLink['label']) ?></span>
                                     </a>
                                     <a class="button button-small module-pane-open" href="<?= e($moduleLink['href']) ?>">Open</a>
                                 </div>
                             <?php else: ?>
-                                <a class="module-pane-link" href="<?= e($moduleLink['href']) ?>" title="<?= e($moduleLink['label']) ?>">
+                                <a class="module-pane-link<?= $moduleKey === 'team' ? ' module-pane-team-link' : '' ?>" href="<?= e($moduleLink['href']) ?>" title="<?= e($moduleLink['label']) ?>">
                                     <?= icon_tile($moduleLink['icon'], 'sm') ?>
-                                    <span><?= e($moduleLink['label']) ?></span>
+                                    <span class="module-pane-link-label"><?= e($moduleLink['label']) ?></span>
                                     <?php if (isset($moduleLink['count'])): ?><span class="module-pane-count"><?= e((string) $moduleLink['count']) ?></span><?php endif; ?>
                                 </a>
                             <?php endif; ?>
