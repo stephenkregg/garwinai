@@ -437,7 +437,7 @@ assertTrue(
     str_contains($appZoneHtml, 'Premium Apps') && str_contains($appZoneHtml, 'appzone-premium-section')
         && str_contains($appZoneHtml, 'Top Items') && str_contains($appZoneHtml, 'Most Viewed')
         && str_contains($appZoneHtml, 'Most purchased') && str_contains($appZoneHtml, 'Fixture app')
-        && str_contains($appZoneHtml, 'Onslo Developer') && str_contains($appZoneHtml, 'Research Desk')
+        && str_contains($appZoneHtml, 'ONSLO Developer') && str_contains($appZoneHtml, 'Research Desk')
         && str_contains($appZoneHtml, 'Design Studio') && str_contains($appZoneHtml, 'Project Flow')
         && str_contains($appZoneHtml, 'Insight Pro') && str_contains($appZoneHtml, 'Subscribe $9.99/mo')
         && str_contains($appZoneHtml, 'Subscribe $6.99/mo') && str_contains($appZoneHtml, 'Subscribe $14.99/mo')
@@ -445,7 +445,7 @@ assertTrue(
         && str_contains($appZoneHtml, 'appzone-store-header') && str_contains($appZoneHtml, 'appzone-search-form')
         && str_contains($appZoneHtml, 'appzone-category-tabs') && str_contains($appZoneHtml, '>AppZone</h1>')
         && str_contains($appZoneHtml, 'class="appzone-app-image"')
-        && str_contains($appZoneHtml, 'alt="Preview image for Onslo Developer"')
+        && str_contains($appZoneHtml, 'alt="Preview image for ONSLO Developer"')
         && str_contains($appZoneHtml, 'src="/assets/images/appzone/developer.svg"')
         && str_contains($appZoneHtml, 'src="/assets/images/appzone/default.svg"')
         && !str_contains($appZoneHtml, 'Focus Timer') && !str_contains($appZoneHtml, 'Night Pulse')
@@ -494,7 +494,7 @@ ob_start();
 (new $appZonePriceFilter())->index();
 $filteredAppZoneHtml = (string) ob_get_clean();
 assertTrue(
-    str_contains($filteredAppZoneHtml, 'Research Desk') && !str_contains($filteredAppZoneHtml, 'Onslo Developer')
+    str_contains($filteredAppZoneHtml, 'Research Desk') && !str_contains($filteredAppZoneHtml, 'ONSLO Developer')
         && str_contains($filteredAppZoneHtml, 'name="q"') && str_contains($filteredAppZoneHtml, 'value="paid"'),
     'AppZone keyword and free/paid filters must constrain the app catalog.'
 );
@@ -1123,7 +1123,7 @@ assertTrue($newId !== $existingId && hasBalancedUserIdCharacters($newId), 'Publi
 
 $testKey = 'base64:' . base64_encode(random_bytes(32));
 putenv('APP_KEY=' . $testKey);
-putenv('APP_URL=https://www.garwinai.com');
+putenv('APP_URL=https://onsloai.com');
 putenv('SESSION_SECURE_COOKIE=true');
 putenv('APP_DEBUG=false');
 $_SERVER['DOCUMENT_ROOT'] = dirname(__DIR__) . '/public';
@@ -1908,7 +1908,7 @@ $assistantService = new App\Services\OpenAiChatService(
         assertTrue($apiKey === 'sk-local-openai-fixture', 'The assistant must use the encrypted OpenAI credential.');
         assertTrue($payload['model'] === 'gpt-4o-mini', 'The assistant must use the configured supported model.');
         assertTrue(
-            $payload['messages'][1] === ['role' => 'user', 'content' => 'Hello, Onslo AI.'],
+            $payload['messages'][1] === ['role' => 'user', 'content' => 'Hello, ONSLO AI.'],
             'The assistant must send the current user message to OpenAI.'
         );
 
@@ -1921,7 +1921,7 @@ $assistantService = new App\Services\OpenAiChatService(
     }
 );
 assertTrue(
-    $assistantService->reply([], 'Hello, Onslo AI.') === 'Hello!',
+    $assistantService->reply([], 'Hello, ONSLO AI.') === 'Hello!',
     'The assistant must return the provider response text.'
 );
 $purchasedBeforeAssistant = $tokenBudget->status($user['id'])['purchased_tokens'];

@@ -1,6 +1,6 @@
 {
   "name": "garwinai/platform",
-  "description": "Onslo AI platform foundation",
+  "description": "ONSLO AI platform foundation",
   "license": "proprietary",
   "type": "project",
   "require": {

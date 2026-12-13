@@ -163,7 +163,7 @@ if ($navigation !== null) {
     <div class="app-shell<?= $modulePane !== null ? ' has-module-pane' : '' ?>" data-app-shell>
         <aside class="sidebar" id="app-sidebar" aria-label="Main navigation">
             <div class="sidebar-head">
-                <a class="brand sidebar-brand" href="<?= $user['is_admin'] ? '/admin' : '/assistant' ?>" aria-label="Onslo AI home"><img src="/assets/images/logo.png?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/images/logo.png') ?>" alt=""></a>
+                <a class="brand sidebar-brand" href="<?= $user['is_admin'] ? '/admin' : '/assistant' ?>" aria-label="ONSLO AI home"><img src="/assets/images/logo.png?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/images/logo.png') ?>" alt=""></a>
                 <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse the sidebar to icons" title="Collapse to icons"><?= $icon('sidebar') ?></button>
             </div>
             <?php if ($navigation !== null): ?>
@@ -348,7 +348,7 @@ if ($navigation !== null) {
                         <section id="calendar-about-panel" role="tabpanel" aria-labelledby="calendar-about-tab" data-properties-panel="about" hidden>
                             <dl class="calendar-about-details">
                                 <div><dt>App Name</dt><dd>Calander</dd></div>
-                                <div><dt>Developer</dt><dd>Onslo AI</dd></div>
+                                <div><dt>Developer</dt><dd>ONSLO AI</dd></div>
                                 <div><dt>Copyright</dt><dd>(c) 2027 All Rights Reserved.</dd></div>
                             </dl>
                         </section>
@@ -456,7 +456,7 @@ if ($navigation !== null) {
     </div>
 <?php else: ?>
     <header class="public-header">
-        <a class="brand" href="/"><img src="/assets/images/logo.png?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/images/logo.png') ?>" alt="Onslo AI"></a>
+        <a class="brand" href="/"><img src="/assets/images/logo.png?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/images/logo.png') ?>" alt="ONSLO AI"></a>
         <nav aria-label="Account navigation">
             <a class="text-link" href="/login">Sign in</a>
             <a class="button button-small" href="/register">Start free</a>
@@ -464,7 +464,7 @@ if ($navigation !== null) {
     </header>
     <main class="public-main"><?= $content ?></main>
     <footer class="public-footer">
-        <span>© <?= gmdate('Y') ?> Onslo AI</span>
+        <span>© <?= gmdate('Y') ?> ONSLO AI</span>
         <a href="mailto:<?= e($supportEmail) ?>"><?= e($supportEmail) ?></a>
     </footer>
 <?php endif; ?>

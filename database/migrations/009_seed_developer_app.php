@@ -5,8 +5,8 @@ declare(strict_types=1);
 return static function (PDO $pdo): void {
     $catalog = [
         [
-            'name' => 'Onslo Developer',
-            'description' => 'Developer documentation and package standards for Onslo apps.',
+            'name' => 'ONSLO Developer',
+            'description' => 'Developer documentation and package standards for ONSLO AI apps.',
             'launch_url' => '/developer',
             'price_cents' => 0,
         ],

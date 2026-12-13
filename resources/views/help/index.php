@@ -1,7 +1,7 @@
 <section class="page-heading">
     <div>
         <p class="eyebrow">HELP</p>
-        <h1>Getting around Onslo AI</h1>
+        <h1>Getting around ONSLO AI</h1>
         <p class="page-subtitle">Quick answers about your workspace.</p>
     </div>
 </section>

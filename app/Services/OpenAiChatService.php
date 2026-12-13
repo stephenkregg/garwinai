@@ -28,7 +28,7 @@ final class OpenAiChatService
     {
         $credentials = $this->integrationConfigs->requiredCredentials('openai');
         $messages = [
-            ['role' => 'system', 'content' => 'You are Onslo AI Assistant. Be helpful, accurate, and concise.'],
+            ['role' => 'system', 'content' => 'You are ONSLO AI Assistant. Be helpful, accurate, and concise.'],
         ];
         foreach ($history as $message) {
             if (!in_array($message['role'] ?? null, ['user', 'assistant'], true)

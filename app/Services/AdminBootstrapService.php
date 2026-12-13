@@ -26,7 +26,7 @@ final class AdminBootstrapService
         $find->execute(['email' => $email]);
         $user = $find->fetch(PDO::FETCH_ASSOC);
         if ($user === false) {
-            $user = $this->registration->register($email, $password, 'Garwin', 'Admin', true);
+            $user = $this->registration->register($email, $password, 'ONSLO', 'Admin', true);
         } elseif (!password_verify($password, $user['password_hash'])) {
             throw new RuntimeException('The existing account password does not match the bootstrap configuration.');
         }

@@ -33,7 +33,7 @@ final class PlatformLaunchService
         $parsedUrl = is_string($appUrl) ? parse_url($appUrl) : false;
         $urlReady = is_array($parsedUrl)
             && ($parsedUrl['scheme'] ?? '') === 'https'
-            && ($parsedUrl['host'] ?? '') === 'www.garwinai.com';
+            && in_array($parsedUrl['host'] ?? '', ['onsloai.com', 'www.onsloai.com'], true);
         $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
         $driverExtension = match ($driver) {
             'mysql' => 'pdo_mysql',
@@ -120,8 +120,8 @@ final class PlatformLaunchService
                 'key' => 'app_url',
                 'label' => 'Production URL',
                 'ready' => $urlReady,
-                'detail' => $urlReady ? 'HTTPS production URL configured' : 'Set APP_URL to https://www.garwinai.com.',
-                'fix' => 'Set APP_URL=https://www.garwinai.com in the server environment and restart the application.',
+                'detail' => $urlReady ? 'HTTPS production URL configured' : 'Set APP_URL to https://onsloai.com.',
+                'fix' => 'Set APP_URL=https://onsloai.com in the server environment and restart the application.',
                 'required' => true,
             ],
             [

@@ -28,7 +28,7 @@ final class TwilioSmsService
 
         $accountSid = $credentials['account_sid'];
         $endpoint = 'https://api.twilio.com/2010-04-01/Accounts/' . rawurlencode($accountSid) . '/Messages.json';
-        $body = 'Join my Onslo AI team: ' . rtrim($appUrl, '/')
+        $body = 'Join my ONSLO AI team: ' . rtrim($appUrl, '/')
             . '/team/invitations/phone?token=' . rawurlencode($token);
         $request = curl_init($endpoint);
         if ($request === false) {

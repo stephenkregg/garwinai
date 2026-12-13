@@ -151,7 +151,7 @@
                 <li>Private deployment options</li>
                 <li>Custom integrations</li>
             </ul>
-            <a class="button button-ghost" href="mailto:support@garwinai.com">Contact sales</a>
+            <a class="button button-ghost" href="mailto:<?= e($supportEmail) ?>">Contact sales</a>
         </article>
     </div>
 </section>

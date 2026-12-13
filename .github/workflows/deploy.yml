@@ -1,4 +1,4 @@
-# Deploys GarwinAI to GoDaddy cPanel hosting over FTPS.
+# Deploys ONSLO AI to GoDaddy cPanel hosting over FTPS.
 #
 # Runs on every push to main (and can be started by hand from the Actions tab).
 # It installs Composer packages on GitHub's servers, then uploads only the files

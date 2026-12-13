@@ -2,7 +2,7 @@
     <div>
         <p class="eyebrow">DEVELOPER PROGRAM</p>
         <h1>Developer</h1>
-        <p class="page-subtitle">Build apps, dashboard widgets, and themes for Onslo AI.</p>
+        <p class="page-subtitle">Build apps, dashboard widgets, and themes for ONSLO AI.</p>
     </div>
     <a class="button button-secondary" href="/appzone">Back to AppZone</a>
 </section>

@@ -159,7 +159,7 @@ final class DeveloperController
             redirect('/admin');
         }
         if (!NavigationService::developerIsInstalled(app_db(), (int) $user['id'])) {
-            set_flash_message('error', 'Install Onslo Developer from AppZone to open it.');
+            set_flash_message('error', 'Install ONSLO Developer from AppZone to open it.');
             redirect('/appzone');
         }
 

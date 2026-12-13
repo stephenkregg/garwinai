@@ -8,7 +8,7 @@ use App\Services\TeamService;
 use App\Support\Csrf;
 use PDO;
 
-/** Internal messages between Onslo AI members. */
+/** Internal messages between ONSLO AI members. */
 final class MessengerController
 {
     private const VIEWS = [
@@ -149,7 +149,7 @@ final class MessengerController
         $error = null;
         $recipientId = null;
         if (filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
-            $error = 'Enter the email address of an Onslo AI member.';
+            $error = 'Enter the email address of an ONSLO AI member.';
         } elseif ($subject === '' || mb_strlen($subject) > 200) {
             $error = 'Add a subject of up to 200 characters.';
         } elseif ($body === '' || mb_strlen($body) > 10000) {
@@ -162,7 +162,7 @@ final class MessengerController
             $lookup->execute(['email' => $to]);
             $recipientId = $lookup->fetchColumn();
             if ($recipientId === false) {
-                $error = 'No Onslo AI member uses that email address.';
+                $error = 'No ONSLO AI member uses that email address.';
             } elseif ((int) $recipientId === (int) $user['id']) {
                 $error = 'You cannot message yourself.';
             } elseif (!(new TeamService(app_db()))->sameTeam((int) $user['id'], (int) $recipientId)) {

@@ -151,7 +151,7 @@ final class AdminController
             $this->launchService($this->integrationConfigs())->markLaunchReady();
             set_flash_message(
                 'success',
-                'Onslo AI is marked launch-ready in this application. This action does not deploy code or activate unfinished product modules.'
+                'ONSLO AI is marked launch-ready in this application. This action does not deploy code or activate unfinished product modules.'
             );
         } catch (RuntimeException $exception) {
             set_flash_message('error', $exception->getMessage());

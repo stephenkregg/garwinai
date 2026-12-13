@@ -64,7 +64,7 @@ function render(string $template, array $data = [], int $status = 200): void
 
     $data['user'] ??= current_user();
     $data['csrfToken'] = Csrf::token();
-    $data['appName'] = Env::get('APP_NAME', 'Onslo AI');
+    $data['appName'] = Env::get('APP_NAME', 'ONSLO AI');
     $data['supportEmail'] = Env::get('SUPPORT_EMAIL', 'support@onslo.ai');
     extract($data, EXTR_SKIP);
 
