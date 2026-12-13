@@ -24,15 +24,30 @@ final class StorageDriveService
     /** @return list<array<string, mixed>> */
     public function drivesForUser(int $userId): array
     {
-        $owners = $this->accessibleOwnerIds($userId);
-        $placeholders = implode(',', array_fill(0, count($owners), '?'));
-        $statement = $this->pdo->prepare(
-            'SELECT d.*, u.user_id AS owner_public_id, u.first_name AS owner_first_name, u.last_name AS owner_last_name
-             FROM storage_drives d JOIN users u ON u.id = d.owner_user_id
-             WHERE d.owner_user_id IN (' . $placeholders . ')
-             ORDER BY d.owner_user_id, d.drive_number'
-        );
-        $statement->execute($owners);
+        $activeHostId = $this->teams->activeTeamHostIdForUser($userId);
+        if ($this->isTeamMember($userId)) {
+            if ($activeHostId === null) {
+                return [];
+            }
+            $statement = $this->pdo->prepare(
+                'SELECT d.*, u.user_id AS owner_public_id, u.first_name AS owner_first_name,
+                        u.last_name AS owner_last_name, a.permission_key AS access_permission
+                 FROM storage_drives d JOIN users u ON u.id = d.owner_user_id
+                 JOIN storage_drive_access a ON a.drive_id = d.id AND a.user_id = :user_id
+                 WHERE d.owner_user_id = :host_user_id
+                 ORDER BY d.drive_number'
+            );
+            $statement->execute(['user_id' => $userId, 'host_user_id' => $activeHostId]);
+        } else {
+            $statement = $this->pdo->prepare(
+                'SELECT d.*, u.user_id AS owner_public_id, u.first_name AS owner_first_name,
+                        u.last_name AS owner_last_name, :owner_permission AS access_permission
+                 FROM storage_drives d JOIN users u ON u.id = d.owner_user_id
+                 WHERE d.owner_user_id = :user_id
+                 ORDER BY d.drive_number'
+            );
+            $statement->execute(['owner_permission' => 'owner', 'user_id' => $userId]);
+        }
         $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
         foreach ($rows as &$row) {
             $row['is_shared'] = (int) $row['owner_user_id'] !== $userId;
@@ -51,12 +66,120 @@ final class StorageDriveService
         );
         $statement->execute(['drive_id' => $driveId]);
         $drive = $statement->fetch(PDO::FETCH_ASSOC);
-        if ($drive === false || !in_array((int) $drive['owner_user_id'], $this->accessibleOwnerIds($userId), true)) {
+        if ($drive === false) {
             throw new \InvalidArgumentException('That drive is not available to your account.');
         }
-        $drive['is_shared'] = (int) $drive['owner_user_id'] !== $userId;
+        $ownerId = (int) $drive['owner_user_id'];
+        if ($ownerId === $userId && !$this->isTeamMember($userId)) {
+            $drive['access_permission'] = 'owner';
+        } else {
+            $activeHostId = $this->teams->activeTeamHostIdForUser($userId);
+            $permission = null;
+            if ($activeHostId !== null && $ownerId === $activeHostId) {
+                $access = $this->pdo->prepare(
+                    'SELECT permission_key FROM storage_drive_access
+                     WHERE drive_id = :drive_id AND user_id = :user_id'
+                );
+                $access->execute(['drive_id' => $driveId, 'user_id' => $userId]);
+                $permission = $access->fetchColumn();
+            }
+            if (!is_string($permission)) {
+                throw new \InvalidArgumentException('That drive is not available to your account.');
+            }
+            $drive['access_permission'] = $permission;
+        }
+        $drive['is_shared'] = $ownerId !== $userId;
 
         return $drive;
+    }
+
+    public function canWriteDrive(array $drive): bool
+    {
+        return in_array((string) ($drive['access_permission'] ?? ''), ['owner', 'write'], true);
+    }
+
+    public function canManageDrive(int $userId, array $drive): bool
+    {
+        return (int) $drive['owner_user_id'] === $userId
+            && $this->teams->isPaidHost($userId);
+    }
+
+    /** @return list<array{id: int, name: string, email: string, permission: string}> */
+    public function teamAccessForDrive(int $hostUserId, int $driveId): array
+    {
+        $this->assertOwnedDrive($hostUserId, $driveId);
+        $statement = $this->pdo->prepare(
+            'SELECT u.id, u.first_name, u.last_name, u.email, a.permission_key
+             FROM teams t
+             JOIN team_members tm ON tm.team_id = t.id AND tm.role_key = :member_role
+             JOIN users u ON u.id = tm.user_id
+             LEFT JOIN storage_drive_access a ON a.drive_id = :drive_id AND a.user_id = u.id
+             WHERE t.host_user_id = :host_user_id
+             ORDER BY u.first_name, u.last_name, u.id'
+        );
+        $statement->execute([
+            'member_role' => 'member',
+            'drive_id' => $driveId,
+            'host_user_id' => $hostUserId,
+        ]);
+
+        return array_map(static fn (array $row): array => [
+            'id' => (int) $row['id'],
+            'name' => trim((string) $row['first_name'] . ' ' . (string) $row['last_name']),
+            'email' => (string) $row['email'],
+            'permission' => is_string($row['permission_key']) ? $row['permission_key'] : 'none',
+        ], $statement->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    public function setDriveAccess(int $hostUserId, int $driveId, int $memberUserId, ?string $permission): void
+    {
+        if ($permission !== null && !in_array($permission, ['read', 'write'], true)) {
+            throw new \InvalidArgumentException('Choose read-only, edit, or no access.');
+        }
+        $this->assertOwnedDrive($hostUserId, $driveId);
+        $member = $this->pdo->prepare(
+            'SELECT 1 FROM teams t
+             JOIN team_members tm ON tm.team_id = t.id AND tm.user_id = :member_user_id AND tm.role_key = :member_role
+             WHERE t.host_user_id = :host_user_id'
+        );
+        $member->execute([
+            'member_user_id' => $memberUserId,
+            'member_role' => 'member',
+            'host_user_id' => $hostUserId,
+        ]);
+        if ($member->fetchColumn() === false) {
+            throw new \InvalidArgumentException('Storage can only be shared with a member of your team.');
+        }
+        if ($permission !== null && !$this->teams->isPaidHost($hostUserId)) {
+            throw new \InvalidArgumentException('An active paid Host Member plan is required to share storage.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->prepare(
+                'DELETE FROM storage_drive_access WHERE drive_id = :drive_id AND user_id = :user_id'
+            )->execute(['drive_id' => $driveId, 'user_id' => $memberUserId]);
+            if ($permission !== null) {
+                $now = gmdate('Y-m-d H:i:s');
+                $this->pdo->prepare(
+                    'INSERT INTO storage_drive_access
+                     (drive_id, user_id, permission_key, created_at, updated_at)
+                     VALUES (:drive_id, :user_id, :permission_key, :created_at, :updated_at)'
+                )->execute([
+                    'drive_id' => $driveId,
+                    'user_id' => $memberUserId,
+                    'permission_key' => $permission,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+            $this->pdo->commit();
+        } catch (\Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
     }
 
     /** @return list<string> */
@@ -77,6 +200,9 @@ final class StorageDriveService
             throw new \InvalidArgumentException('Drive titles must be between 1 and 64 characters.');
         }
         $drive = $this->driveForUser($userId, $driveId);
+        if ((int) $drive['owner_user_id'] !== $userId) {
+            throw new \InvalidArgumentException('Only the drive owner can rename it.');
+        }
         $statement = $this->pdo->prepare(
             'UPDATE storage_drives SET title = :title, updated_at = :updated_at WHERE id = :id'
         );
@@ -90,7 +216,7 @@ final class StorageDriveService
         }
         $source = $this->driveForUser($userId, $sourceDriveId);
         $ownerId = (int) $source['owner_user_id'];
-        if (!$this->teams->isPaidHost($ownerId)) {
+        if ($ownerId !== $userId || !$this->teams->isPaidHost($ownerId)) {
             throw new \InvalidArgumentException('An active paid Host Member plan is required to split storage.');
         }
 
@@ -179,12 +305,24 @@ final class StorageDriveService
         return $driveId;
     }
 
-    /** @return list<int> */
-    private function accessibleOwnerIds(int $userId): array
+    private function assertOwnedDrive(int $userId, int $driveId): void
     {
-        $teamHostId = $this->teams->activeTeamHostIdForUser($userId);
-        $owners = $teamHostId === null ? [$userId] : [$teamHostId, $userId];
+        $statement = $this->pdo->prepare(
+            'SELECT 1 FROM storage_drives WHERE id = :drive_id AND owner_user_id = :user_id'
+        );
+        $statement->execute(['drive_id' => $driveId, 'user_id' => $userId]);
+        if ($statement->fetchColumn() === false) {
+            throw new \InvalidArgumentException('Only the drive owner can manage its access.');
+        }
+    }
 
-        return array_values(array_unique(array_map('intval', $owners)));
+    private function isTeamMember(int $userId): bool
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT 1 FROM team_members WHERE user_id = :user_id AND role_key = :role_key'
+        );
+        $statement->execute(['user_id' => $userId, 'role_key' => 'member']);
+
+        return $statement->fetchColumn() !== false;
     }
 }

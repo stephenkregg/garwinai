@@ -80,7 +80,14 @@ final class StorageController
             'used_bytes' => (int) $drive['used_bytes'],
         ];
         $storagePercent = min(100, (int) round($account['used_bytes'] / max(1, $account['quota_bytes']) * 100));
-        $canSplitDrives = (new \App\Services\TeamService($pdo))->isPaidHost((int) $drive['owner_user_id']);
+        $isDriveOwner = (int) $drive['owner_user_id'] === (int) $user['id'];
+        $canWriteDrive = $driveService->canWriteDrive($drive);
+        $canManageDrive = $driveService->canManageDrive((int) $user['id'], $drive);
+        $teamAccess = $canManageDrive
+            ? $driveService->teamAccessForDrive((int) $user['id'], (int) $drive['id'])
+            : [];
+        $canSplitDrives = $isDriveOwner
+            && (new \App\Services\TeamService($pdo))->isPaidHost((int) $drive['owner_user_id']);
         render('storage/index', [
             'title' => 'Storage',
             'user' => $user,
@@ -97,6 +104,10 @@ final class StorageController
             'flashMessage' => take_flash_message(),
             'folderIsEmpty' => $folderIsEmpty,
             'canSplitDrives' => $canSplitDrives,
+            'canWriteDrive' => $canWriteDrive,
+            'canManageDrive' => $canManageDrive,
+            'isDriveOwner' => $isDriveOwner,
+            'teamAccess' => $teamAccess,
         ]);
     }
 
@@ -157,6 +168,45 @@ final class StorageController
         redirect('/storage?drive_id=' . $driveId);
     }
 
+    public function updateDriveAccess(): void
+    {
+        $user = $this->requireWorkspaceUser();
+        if (!$this->validateCsrf()) {
+            return;
+        }
+
+        $driveId = $this->postedDriveId();
+        $memberIdInput = $_POST['member_id'] ?? '';
+        $memberId = is_string($memberIdInput) ? filter_var($memberIdInput, FILTER_VALIDATE_INT) : false;
+        $permissionInput = $_POST['permission'] ?? '';
+        if ($memberId === false || $memberId === null || $memberId < 1 || !is_string($permissionInput)) {
+            set_flash_message('error', 'Choose a valid team member and drive permission.');
+            redirect('/storage?drive_id=' . $driveId);
+        }
+
+        $permission = match ($permissionInput) {
+            'read', 'write' => $permissionInput,
+            'none' => null,
+            default => false,
+        };
+        if ($permission === false) {
+            set_flash_message('error', 'Choose read-only, edit, or no access.');
+            redirect('/storage?drive_id=' . $driveId);
+        }
+
+        try {
+            $pdo = app_db();
+            (new \App\Services\StorageDriveService($pdo, $this->storageProvisioner($pdo)))
+                ->setDriveAccess((int) $user['id'], $driveId, (int) $memberId, $permission);
+        } catch (\InvalidArgumentException $exception) {
+            set_flash_message('error', $exception->getMessage());
+            redirect('/storage?drive_id=' . $driveId);
+        }
+
+        set_flash_message('success', 'Drive access updated.');
+        redirect('/storage?drive_id=' . $driveId);
+    }
+
     public function createFolder(): void
     {
         $user = $this->requireWorkspaceUser();
@@ -178,6 +228,10 @@ final class StorageController
         } catch (\InvalidArgumentException) {
             set_flash_message('error', 'Choose a valid drive.');
             redirect('/storage');
+        }
+        if (!$driveService->canWriteDrive($drive)) {
+            set_flash_message('error', 'You have read-only access to this drive.');
+            redirect('/storage?drive_id=' . (int) $drive['id']);
         }
         $existing = $pdo->prepare(
             'SELECT 1 FROM storage_drive_folders WHERE drive_id = :drive_id AND folder_name = :folder_name'
@@ -255,6 +309,10 @@ final class StorageController
             set_flash_message('error', 'Choose a valid drive.');
             redirect('/storage');
         }
+        if (!$driveService->canWriteDrive($drive)) {
+            set_flash_message('error', 'You have read-only access to this drive.');
+            redirect('/storage?drive_id=' . (int) $drive['id']);
+        }
         $folder = $pdo->prepare(
             'SELECT 1 FROM storage_drive_folders WHERE drive_id = :drive_id AND folder_name = :folder_name'
         );
@@ -302,6 +360,10 @@ final class StorageController
         } catch (\InvalidArgumentException) {
             set_flash_message('error', 'Choose a valid drive.');
             redirect('/storage');
+        }
+        if (!$driveService->canWriteDrive($drive)) {
+            set_flash_message('error', 'You have read-only access to this drive.');
+            redirect('/storage?drive_id=' . (int) $drive['id']);
         }
         if (!in_array($folderName, $driveService->folders((int) $drive['id']), true)) {
             set_flash_message('error', 'Choose a valid storage folder.');
@@ -448,6 +510,10 @@ final class StorageController
         } catch (\InvalidArgumentException) {
             set_flash_message('error', 'Choose a valid drive.');
             redirect('/storage');
+        }
+        if (!$driveService->canWriteDrive($drive)) {
+            set_flash_message('error', 'You have read-only access to this drive.');
+            redirect('/storage?drive_id=' . (int) $drive['id']);
         }
         if (!in_array($folderInput, $driveService->folders((int) $drive['id']), true)) {
             set_flash_message('error', 'Choose a valid storage file.');

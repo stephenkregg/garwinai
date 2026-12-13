@@ -37,7 +37,16 @@
                 </span>
             </div>
             <?php if ($providerKey === 'stripe'): ?>
-                <p class="provider-saved">Configure Stripe webhooks to send <code>customer.subscription.created</code>, <code>customer.subscription.updated</code>, <code>customer.subscription.deleted</code>, <code>checkout.session.completed</code>, and <code>checkout.session.async_payment_succeeded</code> to <code><?= e(rtrim((string) \App\Support\Env::get('APP_URL', ''), '/') . '/webhooks/stripe') ?></code>.</p>
+                <p class="provider-saved">Configure Stripe webhooks to send <code>customer.subscription.created</code>, <code>customer.subscription.updated</code>, <code>customer.subscription.deleted</code>, <code>checkout.session.completed</code>, <code>checkout.session.async_payment_succeeded</code>, and <code>checkout.session.expired</code> to <code><?= e(rtrim((string) \App\Support\Env::get('APP_URL', ''), '/') . '/webhooks/stripe') ?></code>. These credentials enable membership and monthly storage-package billing.</p>
+            <?php endif; ?>
+            <?php if ($providerKey === 'cloudflare_r2'): ?>
+                <p class="provider-saved">Enter the R2 account ID, bucket name, and S3 API token access-key pair. The live test verifies read access to the selected bucket; grant object read and write permissions for User Storage Drives. This check does not switch the storage backend or migrate existing files.</p>
+            <?php endif; ?>
+            <?php if ($providerKey === 'claude'): ?>
+                <p class="provider-saved">Enter an Anthropic API key and run the live connection test to verify Claude provider credentials. The current Assistant runtime still uses OpenAI; this checklist does not switch providers.</p>
+            <?php endif; ?>
+            <?php if ($providerKey === 'openai'): ?>
+                <p class="provider-saved">The current Assistant runtime uses OpenAI. Configure and verify this key until Claude is integrated into the Assistant runtime.</p>
             <?php endif; ?>
             <?php if ($providerKey === 'twilio'): ?>
                 <p class="provider-saved">Create a Twilio Messaging Service, add a sender, and use its Account SID, Auth Token, and Messaging Service SID for verified team phone invitations.</p>

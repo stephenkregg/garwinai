@@ -7,6 +7,7 @@
 <?php endif; ?>
 
 <section class="storage-actions" aria-label="Storage actions">
+    <?php if ($canWriteDrive): ?>
     <form class="storage-create-folder" method="post" action="/storage/folders">
         <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
         <input type="hidden" name="drive_id" value="<?= (int) $drive['id'] ?>">
@@ -34,6 +35,9 @@
             <span>Upload</span>
         </label>
     </form>
+    <?php else: ?>
+        <p class="page-subtitle">You have read-only access to this drive.</p>
+    <?php endif; ?>
 </section>
 
 <section class="storage-drive-panel" aria-label="Storage drives">
@@ -49,6 +53,7 @@
     <div class="storage-drive-details">
         <svg class="storage-drive-icon storage-drive-icon-large" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v10a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V7A1.5 1.5 0 0 1 4 5.5Z"/><path d="M2.5 14.5h19M6 17.5h.01M10 17.5h.01"/></svg>
         <div class="storage-drive-identity">
+            <?php if ($isDriveOwner): ?>
             <form class="storage-drive-rename" method="post" action="/storage/drives/rename">
                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
                 <input type="hidden" name="drive_id" value="<?= (int) $drive['id'] ?>">
@@ -56,6 +61,9 @@
                 <input id="drive-title" type="text" name="title" value="<?= e($drive['title']) ?>" maxlength="64" required aria-label="Drive title, editable">
                 <button class="button button-small button-secondary" type="submit">Rename</button>
             </form>
+            <?php else: ?>
+                <h2 class="storage-drive-title"><?= e($drive['title']) ?></h2>
+            <?php endif; ?>
             <strong class="storage-drive-identifier"><?= e($driveLabel) ?></strong>
             <p class="storage-drive-usage">
                 <?= number_format((int) $account['used_bytes'] / 1073741824, 2) ?> GB of
@@ -76,6 +84,35 @@
         <?php endif; ?>
     </div>
 </section>
+
+<?php if ($canManageDrive && $teamAccess !== []): ?>
+    <section class="settings-card team-section" aria-label="Drive access">
+        <h2>Team drive access</h2>
+        <p class="page-subtitle">Choose which team members can view or edit this drive. The Host Member remains its owner.</p>
+        <div class="team-member-list">
+            <?php foreach ($teamAccess as $memberAccess): ?>
+                <form class="team-member-row" method="post" action="/storage/drives/access">
+                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                    <input type="hidden" name="drive_id" value="<?= (int) $drive['id'] ?>">
+                    <input type="hidden" name="member_id" value="<?= (int) $memberAccess['id'] ?>">
+                    <div class="team-member-details">
+                        <strong><?= e($memberAccess['name']) ?></strong>
+                        <span><?= e($memberAccess['email']) ?></span>
+                    </div>
+                    <label>
+                        <span class="visually-hidden">Drive permission for <?= e($memberAccess['name']) ?></span>
+                        <select name="permission">
+                            <option value="none" <?= $memberAccess['permission'] === 'none' ? 'selected' : '' ?>>No access</option>
+                            <option value="read" <?= $memberAccess['permission'] === 'read' ? 'selected' : '' ?>>Read only</option>
+                            <option value="write" <?= $memberAccess['permission'] === 'write' ? 'selected' : '' ?>>Can edit</option>
+                        </select>
+                    </label>
+                    <button class="button button-small button-secondary" type="submit">Save access</button>
+                </form>
+            <?php endforeach; ?>
+        </div>
+    </section>
+<?php endif; ?>
 
 <?php if ($storagePercent >= 85): ?>
     <dialog class="storage-warning" open aria-labelledby="storage-warning-title">
@@ -132,7 +169,7 @@
         <?php else: ?>
             <div class="storage-folder-actions">
                 <span>Upload to <?= e($selectedFolder) ?></span>
-                <?php if (!in_array($selectedFolder, \App\Services\StorageProvisioner::DEFAULT_FOLDERS, true) && $folderIsEmpty): ?>
+                <?php if ($canWriteDrive && !in_array($selectedFolder, \App\Services\StorageProvisioner::DEFAULT_FOLDERS, true) && $folderIsEmpty): ?>
                     <form method="post" action="/storage/folders/delete">
                         <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
                         <input type="hidden" name="drive_id" value="<?= (int) $drive['id'] ?>">
@@ -157,6 +194,7 @@
                                 <span class="storage-item-icon" aria-hidden="true">▤</span>
                                 <a class="storage-item-name" href="/storage/download?folder=<?= rawurlencode($selectedFolder) ?>&amp;drive_id=<?= (int) $drive['id'] ?>&amp;file=<?= rawurlencode($entry['name']) ?>"><?= e($entry['name']) ?></a>
                                 <span class="storage-item-meta"><?= number_format((int) $entry['size']) ?> bytes · <?= e(gmdate('M j, Y', (int) $entry['modified_at'])) ?></span>
+                                <?php if ($canWriteDrive): ?>
                                 <form method="post" action="/storage/delete" data-confirm="Delete this file?">
                                     <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
                                     <input type="hidden" name="drive_id" value="<?= (int) $drive['id'] ?>">
@@ -164,6 +202,7 @@
                                     <input type="hidden" name="file" value="<?= e($entry['name']) ?>">
                                     <button class="icon-button storage-delete-button" type="submit" aria-label="Delete <?= e($entry['name']) ?>" title="Delete file">×</button>
                                 </form>
+                                <?php endif; ?>
                             </div>
                         <?php endif; ?>
                     <?php endforeach; ?>

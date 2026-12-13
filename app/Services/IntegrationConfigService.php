@@ -31,6 +31,21 @@ final class IntegrationConfigService
                 'api_key' => ['label' => 'API key', 'type' => 'password'],
             ],
         ],
+        'claude' => [
+            'label' => 'Claude (Anthropic)',
+            'fields' => [
+                'api_key' => ['label' => 'API key', 'type' => 'password'],
+            ],
+        ],
+        'cloudflare_r2' => [
+            'label' => 'Cloudflare R2',
+            'fields' => [
+                'account_id' => ['label' => 'Account ID', 'type' => 'text'],
+                'access_key_id' => ['label' => 'Access key ID', 'type' => 'text'],
+                'secret_access_key' => ['label' => 'Secret access key', 'type' => 'password'],
+                'bucket_name' => ['label' => 'Bucket name', 'type' => 'text'],
+            ],
+        ],
         'twilio' => [
             'label' => 'Twilio',
             'fields' => [
@@ -113,6 +128,14 @@ final class IntegrationConfigService
             if ($provider === 'twilio' && $field === 'messaging_service_sid'
                 && preg_match('/\AMG[0-9a-fA-F]{32}\z/', $value) !== 1) {
                 throw new \InvalidArgumentException('Enter a valid Twilio Messaging Service SID.');
+            }
+            if ($provider === 'cloudflare_r2' && $field === 'account_id'
+                && preg_match('/\A[a-f0-9]{32}\z/i', $value) !== 1) {
+                throw new \InvalidArgumentException('Enter a valid Cloudflare account ID.');
+            }
+            if ($provider === 'cloudflare_r2' && $field === 'bucket_name'
+                && preg_match('/\A[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]\z/', $value) !== 1) {
+                throw new \InvalidArgumentException('Enter a valid Cloudflare R2 bucket name.');
             }
             if (($existing[$field] ?? null) !== $value) {
                 $changed = true;

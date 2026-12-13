@@ -19,6 +19,10 @@
     <div class="admin-alert success" role="status">Payment completed or is processing. AI tokens are added after Stripe confirms the payment.</div>
 <?php elseif ($checkoutState === 'ai-cancel'): ?>
     <div class="admin-alert" role="status">Token package checkout was canceled. No tokens were added.</div>
+<?php elseif ($checkoutState === 'storage-success'): ?>
+    <div class="admin-alert success" role="status">Storage checkout completed or is processing. Your quota updates after Stripe confirms the subscription.</div>
+<?php elseif ($checkoutState === 'storage-cancel'): ?>
+    <div class="admin-alert" role="status">Storage checkout was canceled. Your storage quota has not changed.</div>
 <?php endif; ?>
 
 <section class="admin-panel">
@@ -60,6 +64,47 @@
             <?php endif; ?>
         </article>
     <?php endforeach; ?>
+</section>
+
+<section class="admin-panel" id="storage-packages">
+    <div>
+        <p class="eyebrow">MONTHLY STORAGE ADD-ONS</p>
+        <h2>More room for your files</h2>
+        <p>Current total storage: <?= e(number_format($storageQuotaBytes / 1073741824, 0)) ?> GB. Add-on storage is billed monthly and shared across your drives.</p>
+    </div>
+    <?php if ($storageAddons !== []): ?>
+        <div class="team-member-list">
+            <?php foreach ($storageAddons as $storageAddon): ?>
+                <div class="team-member-row">
+                    <div class="team-member-details">
+                        <strong><?= e(number_format((int) $storageAddon['storage_gigabytes'])) ?> GB storage add-on</strong>
+                        <span>$<?= e(number_format((int) $storageAddon['amount_cents'] / 100, 2)) ?> / month · <?= e(ucfirst(str_replace('_', ' ', (string) $storageAddon['status']))) ?></span>
+                    </div>
+                    <?php if ($storageAddon['current_period_end'] !== null): ?>
+                        <span>Renews/ends <?= e(gmdate('M j, Y', strtotime((string) $storageAddon['current_period_end']))) ?></span>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+    <?php if ($canPurchaseStorage): ?>
+        <div class="admin-summary-grid billing-plans">
+            <?php foreach ($storagePackages as $storagePackage): ?>
+                <article class="admin-summary-card billing-plan-card">
+                    <span class="detail-label"><?= e($storagePackage['label']) ?> storage</span>
+                    <strong>$<?= e(number_format($storagePackage['price_cents'] / 100, 2)) ?> / month</strong>
+                    <form method="post" action="/billing/storage/checkout">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <input type="hidden" name="package_key" value="<?= e($storagePackage['package_key']) ?>">
+                        <button class="button" type="submit">Add storage</button>
+                    </form>
+                </article>
+            <?php endforeach; ?>
+        </div>
+    <?php else: ?>
+        <p class="field-hint">Upgrade to an active Host Member subscription to purchase additional storage.</p>
+    <?php endif; ?>
+    <p class="field-hint">Manage or cancel storage subscriptions in the Stripe billing portal.</p>
 </section>
 
 <section class="admin-panel" aria-label="AI token balance">

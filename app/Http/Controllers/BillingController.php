@@ -8,6 +8,7 @@ use App\Services\AiBudgetService;
 use App\Services\AiTokenPackageService;
 use App\Services\IntegrationConfigService;
 use App\Services\MembershipPlanService;
+use App\Services\StoragePackageService;
 use App\Services\StripeBillingService;
 use App\Support\Csrf;
 use PDO;
@@ -23,6 +24,10 @@ final class BillingController
         $membership = $billing->membership((int) $user['id']);
         $plans = (new MembershipPlanService($pdo))->all();
         $tokenStatus = (new AiBudgetService($pdo))->status((int) $user['id']);
+        $storageQuota = $pdo->prepare('SELECT quota_bytes FROM storage_accounts WHERE user_id = :user_id');
+        $storageQuota->execute(['user_id' => $user['id']]);
+        $canPurchaseStorage = $membership['plan_key'] === 'pro'
+            && in_array($membership['status'], ['active', 'trialing'], true);
 
         render('billing/index', [
             'title' => 'Billing & membership',
@@ -31,6 +36,10 @@ final class BillingController
             'plans' => $plans,
             'tokenStatus' => $tokenStatus,
             'tokenPackages' => AiTokenPackageService::all(),
+            'storagePackages' => StoragePackageService::all(),
+            'storageAddons' => (new StoragePackageService($pdo))->subscriptionsForUser((int) $user['id']),
+            'storageQuotaBytes' => (int) $storageQuota->fetchColumn(),
+            'canPurchaseStorage' => $canPurchaseStorage,
             'checkoutState' => is_string($_GET['checkout'] ?? null) ? $_GET['checkout'] : '',
             'flashMessage' => take_flash_message(),
         ]);
@@ -95,6 +104,31 @@ final class BillingController
         } catch (\InvalidArgumentException|RuntimeException $exception) {
             set_flash_message('error', $exception->getMessage());
             redirect('/billing#ai-token-packages');
+        }
+    }
+
+    public function purchaseStoragePackage(): void
+    {
+        $user = $this->requireWorkspaceUser();
+        if (!$this->validateCsrf()) {
+            return;
+        }
+
+        $packageKey = $_POST['package_key'] ?? null;
+        if (!is_string($packageKey)) {
+            set_flash_message('error', 'Choose a valid storage package.');
+            redirect('/billing#storage-packages');
+        }
+
+        try {
+            $url = $this->billingService(app_db())->createStorageAddonCheckoutSession(
+                (int) $user['id'],
+                $packageKey
+            );
+            redirect($url);
+        } catch (\InvalidArgumentException|RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+            redirect('/billing#storage-packages');
         }
     }
 

@@ -164,7 +164,9 @@ final class PlatformLaunchService
                 'key' => $provider['key'],
                 'label' => match ($provider['key']) {
                     'openai' => 'Assistant API (OpenAI) connection',
-                    'stripe' => 'Stripe merchant account for subscriptions',
+                    'claude' => 'Claude API credentials for Assistant',
+                    'cloudflare_r2' => 'Cloudflare R2 credentials for User Storage Drives',
+                    'stripe' => 'Stripe credentials for subscription billing',
                     'twilio' => 'Twilio SMS for phone invitations',
                     default => $provider['label'] . ' connection',
                 },

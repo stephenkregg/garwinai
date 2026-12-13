@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Services\ApiSecretCipher;
 use App\Services\IntegrationConfigService;
+use App\Services\NavigationService;
 use App\Services\StripeBillingService;
 use App\Support\Csrf;
 use PDO;
@@ -13,6 +14,8 @@ use RuntimeException;
 
 final class AppZoneController
 {
+    private const NON_MARKETPLACE_TARGETS = ['/dashboard', '/settings', '/wordbase', '/spreadsheets', '/wordbase?view=notes'];
+
     public function index(): void
     {
         $user = current_user();
@@ -30,17 +33,26 @@ final class AppZoneController
         $priceInput = $_GET['price'] ?? 'all';
         $priceFilter = is_string($priceInput) && in_array($priceInput, ['all', 'free', 'paid'], true) ? $priceInput : 'all';
         $apps = $this->apps($user['id'], $sort, 0, $search, $priceFilter);
+        $premiumApps = $this->apps($user['id'], 'random', 2, '', 'premium');
         $topItems = $this->apps($user['id'], 'top', 4);
         $mostViewed = $this->apps($user['id'], 'viewed', 4);
         $mostPurchased = $this->apps($user['id'], 'purchased', 4);
+        $installedApps = array_values(array_filter(
+            (new NavigationService(app_db()))->myApps((int) $user['id']),
+            static fn (array $app): bool => in_array($app['key'], ['wordbase', 'spreadsheets', 'notes'], true)
+                || $app['key'] === 'developer'
+                || str_starts_with($app['key'], 'appzone-')
+        ));
 
         render('appzone/index', [
             'title' => 'AppZone',
             'user' => $user,
             'apps' => $apps,
+            'premiumApps' => $premiumApps,
             'topItems' => $topItems,
             'mostViewed' => $mostViewed,
             'mostPurchased' => $mostPurchased,
+            'installedApps' => $installedApps,
             'sort' => $sort,
             'search' => $search,
             'priceFilter' => $priceFilter,
@@ -75,7 +87,7 @@ final class AppZoneController
 
         $price = (int) ($row['price_cents'] ?? 0);
         if ($price !== 0 && !$this->userHasInstalled($pdo, $appId, (int) $user['id'])) {
-            set_flash_message('error', 'This AppZone item requires purchase before it can be opened.');
+            set_flash_message('error', 'An active AppZone subscription or existing purchase is required to open this item.');
             redirect('/appzone');
         }
 
@@ -99,9 +111,10 @@ final class AppZoneController
         }
 
         $pdo = app_db();
-        $item = $pdo->prepare('SELECT 1 FROM appzone_items WHERE id = :id AND is_published = 1');
+        $item = $pdo->prepare('SELECT launch_url FROM appzone_items WHERE id = :id AND is_published = 1');
         $item->execute(['id' => $appId]);
-        if ($item->fetchColumn() === false) {
+        $launchUrl = $item->fetchColumn();
+        if (!is_string($launchUrl) || !$this->isAppLaunchUrl($launchUrl)) {
             set_flash_message('error', 'That AppZone item is not available.');
             redirect('/appzone');
         }
@@ -217,7 +230,7 @@ final class AppZoneController
             return;
         }
         $statement = app_db()->query(
-            'SELECT i.id, i.name, i.description, i.launch_url, i.price_cents, i.is_published,
+            'SELECT i.id, i.name, i.description, i.launch_url, i.image_path, i.price_cents, i.is_published,
                     i.view_count, i.purchase_count,
                     (SELECT COUNT(*) FROM appzone_installs x WHERE x.app_id = i.id) AS install_count,
                     (SELECT COUNT(*) FROM appzone_ratings r WHERE r.app_id = i.id) AS rating_count
@@ -240,31 +253,36 @@ final class AppZoneController
         $nameInput = $_POST['name'] ?? '';
         $descriptionInput = $_POST['description'] ?? '';
         $launchUrlInput = $_POST['launch_url'] ?? '';
+        $imagePathInput = $_POST['image_path'] ?? '';
         $priceValue = $_POST['price'] ?? '0';
-        if (!is_string($nameInput) || !is_string($descriptionInput) || !is_string($launchUrlInput) || !is_string($priceValue)) {
-            set_flash_message('error', 'Enter a name, valid web destination, and price from $0 to $99,999.99.');
+        if (!is_string($nameInput) || !is_string($descriptionInput) || !is_string($launchUrlInput)
+            || !is_string($imagePathInput) || !is_string($priceValue)) {
+            set_flash_message('error', 'Enter a name, valid destination, optional local SVG image, and price from $0 to $99,999.99.');
             redirect('/admin/appzone');
         }
         $name = trim($nameInput);
         $description = trim($descriptionInput);
         $launchUrl = trim($launchUrlInput);
+        $imagePath = trim($imagePathInput);
         $priceInput = trim($priceValue);
         $price = preg_match('/\A\d{1,5}(?:\.\d{1,2})?\z/', $priceInput) ? (int) round((float) $priceInput * 100) : false;
         if (mb_strlen($name) < 2 || mb_strlen($name) > 120 || mb_strlen($description) > 2000
-            || !$this->isValidLaunchUrl($launchUrl) || $price === false) {
-            set_flash_message('error', 'Enter a name, valid web destination, and price from $0 to $99,999.99.');
+            || !$this->isValidLaunchUrl($launchUrl) || !$this->isAppLaunchUrl($launchUrl)
+            || !$this->isValidImagePath($imagePath) || $price === false) {
+            set_flash_message('error', 'Enter a name, valid destination, optional local SVG image, and price from $0 to $99,999.99.');
             redirect('/admin/appzone');
         }
 
         $now = gmdate('Y-m-d H:i:s');
         $statement = app_db()->prepare(
-            'INSERT INTO appzone_items (name, description, launch_url, price_cents, is_published, created_at, updated_at)
-             VALUES (:name, :description, :launch_url, :price_cents, :is_published, :created_at, :updated_at)'
+            'INSERT INTO appzone_items (name, description, launch_url, image_path, price_cents, is_published, created_at, updated_at)
+             VALUES (:name, :description, :launch_url, :image_path, :price_cents, :is_published, :created_at, :updated_at)'
         );
         $statement->execute([
             'name' => $name,
             'description' => $description,
             'launch_url' => $launchUrl,
+            'image_path' => $imagePath === '' ? null : $imagePath,
             'price_cents' => $price,
             'is_published' => isset($_POST['is_published']) ? 1 : 0,
             'created_at' => $now,
@@ -308,10 +326,11 @@ final class AppZoneController
             'price-low' => 'price_cents ASC, name ASC',
             'price-high' => 'price_cents DESC, name ASC',
             'name' => 'name ASC',
+            'random' => $this->randomOrderBy(),
         ];
         $order = $orders[$sort] ?? $orders['top'];
         $limitSql = $limit > 0 ? ' LIMIT ' . min($limit, 20) : '';
-        $where = ["i.is_published = 1", "i.launch_url NOT IN ('/dashboard', '/settings')"];
+        $where = ["i.is_published = 1", "i.launch_url NOT IN ('/dashboard', '/settings', '/wordbase', '/spreadsheets', '/wordbase?view=notes')"];
         $params = ['rating_user_id' => $userId, 'install_user_id' => $userId];
         if ($search !== '') {
             $where[] = '(i.name LIKE :search_name OR i.description LIKE :search_description)';
@@ -322,9 +341,11 @@ final class AppZoneController
             $where[] = 'i.price_cents = 0';
         } elseif ($priceFilter === 'paid') {
             $where[] = 'i.price_cents > 0';
+        } elseif ($priceFilter === 'premium') {
+            $where[] = 'i.is_premium = TRUE';
         }
         $statement = app_db()->prepare(
-            'SELECT i.id, i.name, i.description, i.launch_url, i.price_cents, i.view_count, i.purchase_count,
+            'SELECT i.id, i.name, i.description, i.launch_url, i.image_path, i.price_cents, i.view_count, i.purchase_count,
                     (SELECT COUNT(*) FROM appzone_installs x WHERE x.app_id = i.id) AS install_count,
                     COALESCE((SELECT AVG(r.rating) FROM appzone_ratings r WHERE r.app_id = i.id), 0) AS avg_rating,
                     (SELECT COUNT(*) FROM appzone_ratings r WHERE r.app_id = i.id) AS rating_count,
@@ -335,6 +356,15 @@ final class AppZoneController
         $statement->execute($params);
 
         return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    private function randomOrderBy(): string
+    {
+        return match (app_db()->getAttribute(PDO::ATTR_DRIVER_NAME)) {
+            'mysql' => 'RAND()',
+            'sqlite', 'pgsql' => 'RANDOM()',
+            default => throw new RuntimeException('The configured database driver does not support AppZone sorting.'),
+        };
     }
 
     private function userHasInstalled(PDO $pdo, int $appId, int $userId): bool
@@ -368,9 +398,22 @@ final class AppZoneController
         return is_string($host) && $host !== '' && filter_var($trimmed, FILTER_VALIDATE_URL) !== false;
     }
 
+    private function isValidImagePath(string $imagePath): bool
+    {
+        if ($imagePath === '') {
+            return true;
+        }
+        if (preg_match('#\A/assets/images/appzone/[A-Za-z0-9][A-Za-z0-9._/-]*\.svg\z#', $imagePath) !== 1
+            || preg_match('#(?:^|/)\.\.(?:/|$)#', $imagePath) === 1) {
+            return false;
+        }
+
+        return is_file(dirname(__DIR__, 3) . '/public' . $imagePath);
+    }
+
     private function isAppLaunchUrl(string $launchUrl): bool
     {
-        return !in_array($launchUrl, ['/dashboard', '/settings'], true);
+        return !in_array($launchUrl, self::NON_MARKETPLACE_TARGETS, true);
     }
 
     private function billingService(): StripeBillingService

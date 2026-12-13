@@ -2,7 +2,7 @@
 
 ## Status
 
-This guide defines the minimum package contract for Garwin apps, widgets, and themes. The Developer App currently provides documentation only. Package upload, automated validation, review, installation, updates, and the isolated runtime are not enabled yet. Do not treat a package as installable until those services are released.
+This guide defines the minimum package contract for Garwin apps, widgets, and themes. Developers can publish AppZone listings that point to an existing app URL; uploading and running third-party packages, automated package validation, installation, updates, and the isolated runtime are not enabled yet. A listing is not a package install.
 
 ## Product types
 
@@ -138,7 +138,7 @@ The release pipeline is designed to work in this order:
 
 Published versions are immutable. Updates are new versions and must pass validation and review again. Show the changelog and permission changes before updating. Rollback is permitted only to a previously approved version. Uninstalling removes package files but must preserve user-created data unless the user confirms its deletion.
 
-Paid AppZone items use Stripe Checkout; a product is not owned until a verified payment webhook records the purchase. Version 1 package pricing is a free or one-time price. Subscription products, developer payouts, and automatic marketplace revenue sharing are future work and must not be represented as active.
+Paid AppZone listings are billed monthly through Stripe Checkout. A developer may purchase Premium placement for a paid listing at an additional monthly fee equal to 20% of the listing's monthly user price. Premium placement is enabled only after a verified Stripe webhook and is removed when its subscription is canceled. Developer payouts and automatic marketplace revenue sharing are not enabled. Host storage add-ons are a separate monthly subscription product.
 
 ## Security rules
 
@@ -152,4 +152,4 @@ Paid AppZone items use Stripe Checkout; a product is not owned until a verified 
 
 ## Current Developer App
 
-Open **Developer App** from the workspace navigation or install **Garwin Developer** from AppZone. The page is the package guide and contract; it does not yet accept applications or ZIP uploads. Publishing, package execution, installation, product analytics, and developer payouts remain disabled until their review, storage, and sandbox services are implemented.
+Open **Developer App** from the workspace navigation or install **Garwin Developer** from AppZone. Developers can publish URL-based AppZone listings and optionally purchase Premium placement. ZIP package uploads, package execution, isolated installation, product analytics, and developer payouts remain disabled until their review, storage, and sandbox services are implemented.

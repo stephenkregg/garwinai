@@ -232,9 +232,9 @@ Storage.
 AI Assistant.
 Free AppZone products.
 Zero included team seats.
-PRO membership
+HOST membership
 $49.99 monthly.
-25GB cloud storage.
+20GB cloud storage.
 $8 monthly AI API spending budget.
 Calendar.
 Storage.
@@ -242,16 +242,16 @@ AI Assistant.
 Wordbase.
 Spreadsheets.
 Codebase.
-One included team seat.
+One included team seat. Drive access can be granted to a team member as read-only or edit access.
+
+HOST STORAGE ADD-ONS
+50GB for $69.99/month.
+100GB for $129.99/month.
+250GB for $249.99/month.
+500GB for $469.99/month.
+Each active add-on increases the Host's total storage allocation. Manage or cancel add-on subscriptions through the Stripe billing portal.
 Access to eligible PRO marketplace products.
 Paid AppZone products must still be purchased unless specifically included in a bundle or promotion.
-Storage upgrades
-$2 per additional GB per month.
-Suggested packages:
-5GB: $9.50/month.
-10GB: $19/month.
-25GB: $47.50/month.
-50GB: $90/month.
 Additional team seats
 $9.99 per additional seat per month.
 Suggested packages:
@@ -259,7 +259,7 @@ Suggested packages:
 10 seats: $94.91/month.
 25 seats: $237.26/month.
 50 seats: $449.55/month.
-Team packages are available to PRO members unless changed by Super Admin.
+Team packages are available to Host Members unless changed by Super Admin.
 All prices, billing periods, discounts, plan limits, and eligibility rules must be configurable through Super Admin settings.
 Use a real payment provider integration with verified webhooks. Do not store raw card numbers.
 6. DASHBOARD DESIGN
@@ -1345,7 +1345,7 @@ Local development defaults to SQLite. MySQL/MariaDB configuration is available t
 
 ### Scope and integrations
 
-Email verification/password recovery, 2FA, paid subscriptions/payment webhooks, AI provider calls, and all later phase modules are not implemented or represented as operational. Registration currently creates a usable account immediately; configure a transactional email provider before requiring email verification. No payment or AI provider credentials are bundled. The registration checkbox records acknowledgement of the current foundation phase, not acceptance of a legally reviewed Terms of Service; approved legal and privacy documents must be supplied before production. The interface uses the locally bundled Bootstrap 5 stylesheet and responsive theme CSS; it does not rely on an external CDN. Run `npm ci && npm run build` after updating frontend dependencies. Use a TLS-enabled web server, set secure session cookies, and protect `.env`, `var/`, and other non-public files at deployment.
+Email verification/password recovery, 2FA, AppZone subscription products, developer payouts, and other later-phase modules are not implemented or represented as operational. Pro memberships and Host storage add-ons use verified Stripe webhooks; AI provider features require separately configured credentials. Registration currently creates a usable account immediately; configure a transactional email provider before requiring email verification. No payment or AI provider credentials are bundled. The registration checkbox records acknowledgement of the current foundation phase, not acceptance of a legally reviewed Terms of Service; approved legal and privacy documents must be supplied before production. The interface uses the locally bundled Bootstrap 5 stylesheet and responsive theme CSS; it does not rely on an external CDN. Run `npm ci && npm run build` after updating frontend dependencies. Use a TLS-enabled web server, set secure session cookies, and protect `.env`, `var/`, and other non-public files at deployment.
 
 ### Tests
 

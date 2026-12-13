@@ -29,6 +29,7 @@ final class NavigationService
         'messenger' => ['label' => 'Messenger', 'href' => '/messenger', 'icon' => 'messenger'],
         'wordbase' => ['label' => 'Wordbase', 'href' => '/wordbase', 'icon' => 'wordbase'],
         'spreadsheets' => ['label' => 'Spreadsheets', 'href' => '/spreadsheets', 'icon' => 'spreadsheets'],
+        'notes' => ['label' => 'Notes', 'href' => '/wordbase?view=notes', 'icon' => 'note'],
         'codebase' => ['label' => 'Codebase', 'href' => '/codebase', 'icon' => 'codebase'],
         'appzone' => ['label' => 'AppZone', 'href' => '/appzone', 'icon' => 'appzone'],
         'team' => ['label' => 'Team', 'href' => '/team', 'icon' => 'team'],
@@ -43,6 +44,7 @@ final class NavigationService
         'assistant' => 'Chat with Assistant.',
         'wordbase' => 'Write docs, notes and plans.',
         'spreadsheets' => 'Tables, budgets and formulas.',
+        'notes' => 'Keep quick notes in Wordbase.',
         'codebase' => 'Write and organize code.',
         'messenger' => 'Messages with other users.',
         'calendar' => 'Events and your schedule.',
@@ -50,8 +52,8 @@ final class NavigationService
         'developer' => 'Build apps, widgets and themes.',
     ];
 
-    /** AppZone launch targets that are widgets or themes rather than apps with their own page. */
-    private const NON_APP_LAUNCH_TARGETS = ['/dashboard', '/settings'];
+    /** Destinations supplied as workspace defaults or widgets rather than separate installs. */
+    private const NON_APP_LAUNCH_TARGETS = ['/dashboard', '/settings', '/wordbase', '/spreadsheets', '/wordbase?view=notes'];
 
     public function __construct(private readonly PDO $pdo)
     {
@@ -173,7 +175,7 @@ final class NavigationService
     /**
      * Every app the user has: the base apps plus anything installed from AppZone.
      *
-     * @return list<array{key: string, label: string, icon: string, href: string, description: string, active: bool, pinned: bool, pinnable: bool}>
+     * @return list<array{key: string, label: string, icon: string, href: string, description: string, active: bool, pinned: bool, pinnable: bool, launchHref?: string}>
      */
     public function myApps(int $userId): array
     {
@@ -207,6 +209,7 @@ final class NavigationService
                 'label' => (string) $app['name'],
                 'icon' => 'app',
                 'href' => (string) $app['launch_url'],
+                'launchHref' => '/appzone/open?id=' . rawurlencode((string) $app['id']),
                 'description' => (string) $app['description'],
                 'active' => !in_array($key, $inactive, true),
                 'pinned' => false,

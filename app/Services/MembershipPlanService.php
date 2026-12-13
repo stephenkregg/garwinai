@@ -9,6 +9,8 @@ use RuntimeException;
 
 final class MembershipPlanService
 {
+    private const BYTES_PER_GIGABYTE = 1073741824;
+
     public function __construct(private readonly PDO $pdo)
     {
     }
@@ -111,6 +113,22 @@ final class MembershipPlanService
         if ($userId < 1 || $quotaBytes < 0) {
             throw new \InvalidArgumentException('A valid user and storage quota are required.');
         }
+
+        $addOn = $this->pdo->prepare(
+            'SELECT COALESCE(SUM(storage_gigabytes), 0)
+             FROM storage_addon_subscriptions
+             WHERE user_id = :user_id
+               AND (status IN (:active, :trialing)
+                    OR (status = :past_due AND current_period_end > :now))'
+        );
+        $addOn->execute([
+            'user_id' => $userId,
+            'active' => 'active',
+            'trialing' => 'trialing',
+            'past_due' => 'past_due',
+            'now' => gmdate('Y-m-d H:i:s'),
+        ]);
+        $quotaBytes += (int) $addOn->fetchColumn() * self::BYTES_PER_GIGABYTE;
 
         $ownsTransaction = !$this->pdo->inTransaction();
         if ($ownsTransaction) {

@@ -130,6 +130,12 @@ assertTrue(
         '019_pro_plan_one_team_seat.php',
         '020_create_named_calendars.php',
         '021_calendar_team_access.php',
+        '022_storage_drive_access_and_host_quota.php',
+        '023_create_storage_addon_subscriptions.php',
+        '024_add_appzone_images.php',
+        '025_appzone_monthly_subscriptions.php',
+        '026_seed_premium_appzone_demos.php',
+        '027_appzone_developer_premium.php',
     ],
     'Foundation, admin, and workspace migrations must apply.'
 );
@@ -428,12 +434,60 @@ ob_start();
 (new App\Http\Controllers\AppZoneController())->index();
 $appZoneHtml = (string) ob_get_clean();
 assertTrue(
-    str_contains($appZoneHtml, 'Top Items') && str_contains($appZoneHtml, 'Most Viewed')
+    str_contains($appZoneHtml, 'Premium Apps') && str_contains($appZoneHtml, 'appzone-premium-section')
+        && str_contains($appZoneHtml, 'Top Items') && str_contains($appZoneHtml, 'Most Viewed')
         && str_contains($appZoneHtml, 'Most purchased') && str_contains($appZoneHtml, 'Fixture app')
         && str_contains($appZoneHtml, 'Garwin Developer') && str_contains($appZoneHtml, 'Research Desk')
-        && !str_contains($appZoneHtml, 'Focus Timer') && !str_contains($appZoneHtml, 'Night Pulse'),
-    'AppZone must show demo apps while keeping dashboard widgets and themes out of the store.'
+        && str_contains($appZoneHtml, 'Design Studio') && str_contains($appZoneHtml, 'Project Flow')
+        && str_contains($appZoneHtml, 'Insight Pro') && str_contains($appZoneHtml, 'Subscribe $9.99/mo')
+        && str_contains($appZoneHtml, 'Subscribe $6.99/mo') && str_contains($appZoneHtml, 'Subscribe $14.99/mo')
+        && str_contains($appZoneHtml, 'src="/assets/images/appzone/design-studio.svg"')
+        && str_contains($appZoneHtml, 'appzone-store-header') && str_contains($appZoneHtml, 'appzone-search-form')
+        && str_contains($appZoneHtml, 'appzone-category-tabs') && str_contains($appZoneHtml, '>AppZone</h1>')
+        && str_contains($appZoneHtml, 'class="appzone-app-image"')
+        && str_contains($appZoneHtml, 'alt="Preview image for Garwin Developer"')
+        && str_contains($appZoneHtml, 'src="/assets/images/appzone/developer.svg"')
+        && str_contains($appZoneHtml, 'src="/assets/images/appzone/default.svg"')
+        && !str_contains($appZoneHtml, 'Focus Timer') && !str_contains($appZoneHtml, 'Night Pulse')
+        && !str_contains($appZoneHtml, '>Wordbase</h3>') && !str_contains($appZoneHtml, '>Spreadsheets</h3>'),
+    'AppZone must show a modern app catalog while keeping workspace defaults and widgets out of the store.'
 );
+$premiumRowStart = strpos($appZoneHtml, 'appzone-premium-grid');
+$topItemsStart = strpos($appZoneHtml, '<h2>Top Items</h2>');
+$premiumRowHtml = $premiumRowStart !== false && $topItemsStart !== false
+    ? substr($appZoneHtml, $premiumRowStart, $topItemsStart - $premiumRowStart)
+    : '';
+assertTrue(
+    substr_count($premiumRowHtml, 'class="appzone-item appzone-item-feature"') === 2,
+    'The Premium Apps showcase must display exactly two randomly selected paid premium listings.'
+);
+$originalAppsRequestUri = $_SERVER['REQUEST_URI'] ?? null;
+$_SERVER['REQUEST_URI'] = '/apps';
+ob_start();
+(new App\Http\Controllers\AppZoneController())->index();
+$appsWorkspaceHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($appsWorkspaceHtml, 'My Apps') && str_contains($appsWorkspaceHtml, '>AppZone</h1>')
+        && !str_contains($appsWorkspaceHtml, '>Installed</h2>')
+        && str_contains($appsWorkspaceHtml, 'Wordbase') && str_contains($appsWorkspaceHtml, 'Spreadsheets')
+        && str_contains($appsWorkspaceHtml, 'Notes') && str_contains($appsWorkspaceHtml, 'Fixture app')
+        && str_contains($appsWorkspaceHtml, '/apps/settings?app=notes')
+        && str_contains($appsWorkspaceHtml, '/appzone/open?id=' . $appId)
+        && str_contains($appsWorkspaceHtml, 'module-pane-app-launch')
+        && str_contains($appsWorkspaceHtml, 'Subscribe FREE')
+        && str_contains($appsWorkspaceHtml, 'Subscribe $4.99/mo'),
+    'The Apps workspace must show AppZone beside the My Apps pane, with free and paid demos.'
+);
+$notesApp = (new App\Services\NavigationService($pdo))->findApp((int) $user['id'], 'notes');
+assertTrue(
+    $notesApp !== null && $notesApp['href'] === '/wordbase?view=notes',
+    'Notes must be a first-class default app with its own settings entry.'
+);
+if ($originalAppsRequestUri === null) {
+    unset($_SERVER['REQUEST_URI']);
+} else {
+    $_SERVER['REQUEST_URI'] = $originalAppsRequestUri;
+}
 $appZonePriceFilter = App\Http\Controllers\AppZoneController::class;
 $_GET = ['q' => 'Research', 'price' => 'paid'];
 ob_start();
@@ -456,8 +510,10 @@ $developerHtml = (string) ob_get_clean();
 assertTrue(
     str_contains($developerHtml, '<h1>Developer</h1>') && str_contains($developerHtml, 'manifest.json')
         && str_contains($developerHtml, 'Never execute developer-supplied PHP')
-        && str_contains($developerHtml, '<pre><code>'),
-    'The Developer app must render the package guide, examples, and server-code safety rules.'
+        && str_contains($developerHtml, '<pre><code>')
+        && str_contains($developerHtml, 'action="/developer/apps/create"')
+        && str_contains($developerHtml, 'Premium placement costs an additional 20%'),
+    'The Developer app must show safe package guidance and AppZone listing and premium placement controls.'
 );
 
 $navigationService = new App\Services\NavigationService($pdo);
@@ -702,10 +758,65 @@ assertTrue(
 );
 $teamInviteeDrives = $driveService->drivesForUser((int) $teamInvitee['id']);
 assertTrue(
-    count(array_filter($teamInviteeDrives, static fn (array $drive): bool => $drive['is_shared'])) === 5
-        && count($teamInviteeDrives) === 6,
-    'Team Members must be able to access the Host Member’s shared storage drives.'
+    $teamInviteeDrives === [],
+    'Team Members must not get independent storage or unassigned access to Host drives.'
 );
+$readDriveId = $createdDriveIds[0];
+$writeDriveId = $createdDriveIds[1];
+$driveService->setDriveAccess((int) $user['id'], $readDriveId, (int) $teamInvitee['id'], 'read');
+$driveService->setDriveAccess((int) $user['id'], $writeDriveId, (int) $teamInvitee['id'], 'write');
+$teamInviteeDrives = $driveService->drivesForUser((int) $teamInvitee['id']);
+$readDrive = $driveService->driveForUser((int) $teamInvitee['id'], $readDriveId);
+$writeDrive = $driveService->driveForUser((int) $teamInvitee['id'], $writeDriveId);
+assertTrue(
+    count($teamInviteeDrives) === 2
+        && count(array_filter($teamInviteeDrives, static fn (array $drive): bool => $drive['is_shared'])) === 2
+        && $readDrive['access_permission'] === 'read'
+        && !$driveService->canWriteDrive($readDrive)
+        && $writeDrive['access_permission'] === 'write'
+        && $driveService->canWriteDrive($writeDrive),
+    'Hosts must grant per-drive read or write access, with write access reflected in authorization.'
+);
+$_GET = ['drive_id' => (string) $readDriveId];
+ob_start();
+(new App\Http\Controllers\StorageController())->index();
+$hostStorageHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($hostStorageHtml, 'Team drive access')
+        && str_contains($hostStorageHtml, 'Read only')
+        && str_contains($hostStorageHtml, 'Can edit'),
+    'Host Members must be able to manage read-only and edit access from Storage.'
+);
+$_GET = [];
+$unassignedDriveRejected = false;
+try {
+    $driveService->driveForUser((int) $teamInvitee['id'], (int) $createdDriveIds[2]);
+} catch (InvalidArgumentException) {
+    $unassignedDriveRejected = true;
+}
+$teamMemberCannotSplitDrive = false;
+try {
+    $driveService->createDrive((int) $teamInvitee['id'], $writeDriveId, 1);
+} catch (InvalidArgumentException) {
+    $teamMemberCannotSplitDrive = true;
+}
+$teamMemberCannotRenameDrive = false;
+try {
+    $driveService->renameDrive((int) $teamInvitee['id'], $writeDriveId, 'Not owned');
+} catch (InvalidArgumentException) {
+    $teamMemberCannotRenameDrive = true;
+}
+assertTrue(
+    $unassignedDriveRejected && $teamMemberCannotSplitDrive && $teamMemberCannotRenameDrive,
+    'Team Members cannot access unassigned drives or manage Host-owned drives.'
+);
+$unrelatedDriveGrantRejected = false;
+try {
+    $driveService->setDriveAccess((int) $user['id'], $readDriveId, (int) $teamOutsider['id'], 'read');
+} catch (InvalidArgumentException) {
+    $unrelatedDriveGrantRejected = true;
+}
+assertTrue($unrelatedDriveGrantRejected, 'Hosts cannot grant storage access to accounts outside their team.');
 $teamSummary = $teamService->summaryForUser((int) $user['id']);
 assertTrue($teamSummary['memberCount'] === 1 && $teamSummary['seatLimit'] === 1, 'Team counts must reflect joined members and the host plan limit.');
 $originalTeamRosterRequestUri = $_SERVER['REQUEST_URI'] ?? null;
@@ -735,12 +846,8 @@ assertTrue(
     'An inactive host plan must suspend shared features while retaining team membership records.'
 );
 assertTrue(
-    count($driveService->drivesForUser((int) $teamInvitee['id'])) === 1
-        && count(array_filter(
-            $driveService->drivesForUser((int) $teamInvitee['id']),
-            static fn (array $drive): bool => $drive['is_shared']
-        )) === 0,
-    'Suspended Team Members must not see the host’s shared drives.'
+    $driveService->drivesForUser((int) $teamInvitee['id']) === [],
+    'Suspended Team Members must not access Host drives or receive independent storage.'
 );
 $pdo->prepare('UPDATE memberships SET plan_key = :plan_key WHERE user_id = :user_id')
     ->execute(['plan_key' => 'team-test', 'user_id' => $user['id']]);
@@ -788,9 +895,9 @@ ob_start();
 (new App\Http\Controllers\TeamController())->index();
 $teamHtml = (string) ob_get_clean();
 assertTrue(
-    str_contains($teamHtml, 'Team members') && str_contains($teamHtml, 'Team Host')
+    str_contains($teamHtml, 'Team members') && str_contains($teamHtml, 'Host Member')
         && str_contains($teamHtml, 'team.member@example.com') && str_contains($teamHtml, 'user-avatar'),
-    'The Team page must list members with distinct avatar icons and identify the host.'
+    'The Team page must list members with distinct avatar icons and identify the Host Member.'
 );
 ob_start();
 (new App\Http\Controllers\MessengerController())->compose();
@@ -1041,15 +1148,73 @@ $integrationConfigs->save('resend', [
     'from_email' => 'noreply@example.com',
 ]);
 $integrationConfigs->save('openai', ['api_key' => 'sk-local-openai-fixture']);
-foreach (['stripe', 'resend', 'openai'] as $provider) {
+$integrationConfigs->save('claude', ['api_key' => 'sk-ant-local-fixture']);
+$integrationConfigs->save('cloudflare_r2', [
+    'account_id' => str_repeat('a', 32),
+    'access_key_id' => 'r2-local-access-key',
+    'secret_access_key' => 'r2-local-secret-key',
+    'bucket_name' => 'garwinai-user-storage',
+]);
+$integrationConfigs->save('twilio', [
+    'account_sid' => 'AC' . str_repeat('a', 32),
+    'auth_token' => 'twilio-local-secret',
+    'messaging_service_sid' => 'MG' . str_repeat('b', 32),
+]);
+assertTrue(
+    array_keys(IntegrationConfigService::definitions()['cloudflare_r2']['fields'])
+        === ['account_id', 'access_key_id', 'secret_access_key', 'bucket_name']
+        && array_keys(IntegrationConfigService::definitions()['claude']['fields']) === ['api_key'],
+    'The admin integration form must collect the required Cloudflare R2 and Claude credentials.'
+);
+$invalidR2AccountRejected = false;
+try {
+    $integrationConfigs->save('cloudflare_r2', ['account_id' => 'invalid']);
+} catch (InvalidArgumentException) {
+    $invalidR2AccountRejected = true;
+}
+assertTrue($invalidR2AccountRejected, 'Cloudflare R2 account IDs must be validated before saving.');
+foreach (['stripe', 'resend', 'openai', 'claude', 'cloudflare_r2', 'twilio'] as $provider) {
     $integrationConfigs->recordTest($provider, true, 'Provider credentials verified successfully.');
 }
+$launchIntegrationRequirements = (new App\Services\PlatformLaunchService($pdo, $integrationConfigs, $cipher, $storage))
+    ->requirements();
+$launchIntegrationChecks = [];
+foreach ($launchIntegrationRequirements as $requirement) {
+    if (in_array($requirement['key'], ['stripe', 'claude', 'cloudflare_r2'], true)) {
+        $launchIntegrationChecks[$requirement['key']] = $requirement;
+    }
+}
+assertTrue(
+    count($launchIntegrationChecks) === 3
+        && $launchIntegrationChecks['stripe']['ready']
+        && $launchIntegrationChecks['claude']['ready']
+        && $launchIntegrationChecks['cloudflare_r2']['ready']
+        && str_contains($launchIntegrationChecks['stripe']['label'], 'subscription billing')
+        && str_contains($launchIntegrationChecks['claude']['label'], 'Assistant')
+        && str_contains($launchIntegrationChecks['cloudflare_r2']['label'], 'User Storage Drives'),
+    'The admin launch checklist must expose verified Stripe, Claude, and Cloudflare R2 requirements with clear purposes.'
+);
 $plans = new MembershipPlanService($pdo);
 $proPlan = $plans->get('pro');
 assertTrue(
-    $proPlan['price_cents'] === 4999 && $proPlan['storage_quota_bytes'] === 26843545600
+    $proPlan['price_cents'] === 4999 && $proPlan['storage_quota_bytes'] === 21474836480
         && $proPlan['ai_budget_tokens'] === 8000 && $proPlan['team_seats'] === 1,
     'Billing must initialize the documented Pro price and entitlements.'
+);
+$storagePackages = App\Services\StoragePackageService::all();
+assertTrue(
+    array_column($storagePackages, 'price_cents', 'package_key') === [
+        'storage_50gb' => 6999,
+        'storage_100gb' => 12999,
+        'storage_250gb' => 24999,
+        'storage_500gb' => 46999,
+    ] && array_column($storagePackages, 'storage_gigabytes', 'package_key') === [
+        'storage_50gb' => 50,
+        'storage_100gb' => 100,
+        'storage_250gb' => 250,
+        'storage_500gb' => 500,
+    ],
+    'Storage packages must use the exact requested monthly prices and quotas.'
 );
 $plans->update('pro', 5999, 30, 9000, 5, true);
 $aiPackages = App\Services\AiTokenPackageService::all();
@@ -1084,6 +1249,58 @@ $billingRequester = static function (
             'body' => json_encode(['id' => 'cus_local_fixture'], JSON_THROW_ON_ERROR),
         ],
         'checkout/sessions' => (static function () use ($parameters): array {
+            if (isset($parameters['metadata']['storage_addon_purchase_id'])) {
+                assertTrue(
+                    $parameters['line_items'][0]['price_data']['unit_amount'] === 12999
+                        && $parameters['line_items'][0]['price_data']['recurring']['interval'] === 'month',
+                    'Storage package checkout must use the selected monthly price.'
+                );
+
+                return [
+                    'status' => 200,
+                    'body' => json_encode([
+                        'id' => 'cs_storage_addon_local_fixture',
+                        'url' => 'https://checkout.stripe.com/cs_storage_addon_local_fixture',
+                        'expires_at' => time() + 3600,
+                    ], JSON_THROW_ON_ERROR),
+                ];
+            }
+            if ($parameters['mode'] === 'subscription'
+                && isset($parameters['metadata']['appzone_purchase_id'])) {
+                assertTrue(
+                    $parameters['line_items'][0]['price_data']['unit_amount'] === 2500
+                        && $parameters['line_items'][0]['price_data']['recurring']['interval'] === 'month'
+                        && isset($parameters['subscription_data']['metadata']['appzone_purchase_id']),
+                    'AppZone checkout must create a monthly subscription at the current published price.'
+                );
+
+                return [
+                    'status' => 200,
+                    'body' => json_encode([
+                        'id' => 'cs_appzone_local_fixture',
+                        'url' => 'https://checkout.stripe.com/cs_appzone_local_fixture',
+                        'expires_at' => time() + 3600,
+                    ], JSON_THROW_ON_ERROR),
+                ];
+            }
+            if ($parameters['mode'] === 'subscription'
+                && isset($parameters['metadata']['appzone_premium_purchase_id'])) {
+                assertTrue(
+                    $parameters['line_items'][0]['price_data']['unit_amount'] === 500
+                        && $parameters['line_items'][0]['price_data']['recurring']['interval'] === 'month'
+                        && isset($parameters['subscription_data']['metadata']['appzone_premium_purchase_id']),
+                    'Premium placement checkout must bill 20% of the app monthly price.'
+                );
+
+                return [
+                    'status' => 200,
+                    'body' => json_encode([
+                        'id' => 'cs_appzone_premium_local_fixture',
+                        'url' => 'https://checkout.stripe.com/cs_appzone_premium_local_fixture',
+                        'expires_at' => time() + 3600,
+                    ], JSON_THROW_ON_ERROR),
+                ];
+            }
             if ($parameters['mode'] === 'payment') {
                 if (isset($parameters['metadata']['ai_token_purchase_id'])) {
                     assertTrue(
@@ -1137,6 +1354,172 @@ assertTrue(
         === 'https://checkout.stripe.com/c/pay_local_fixture',
     'Pro membership checkout must use the Stripe-hosted checkout URL.'
 );
+$priorMembership = $pdo->prepare('SELECT plan_key, status FROM memberships WHERE user_id = :user_id');
+$priorMembership->execute(['user_id' => $user['id']]);
+$priorMembership = $priorMembership->fetch(PDO::FETCH_ASSOC);
+$priorStorageQuota = (int) $pdo->query(
+    'SELECT quota_bytes FROM storage_accounts WHERE user_id = ' . (int) $user['id']
+)->fetchColumn();
+$priorPrimaryQuota = (int) $pdo->query(
+    'SELECT quota_bytes FROM storage_drives WHERE owner_user_id = ' . (int) $user['id'] . ' AND drive_number = 1'
+)->fetchColumn();
+$pdo->prepare(
+    'UPDATE memberships SET plan_key = :plan_key, status = :status WHERE user_id = :user_id'
+)->execute(['plan_key' => 'pro', 'status' => 'active', 'user_id' => $user['id']]);
+assertTrue(
+    $billing->createStorageAddonCheckoutSession($user['id'], 'storage_100gb')
+        === 'https://checkout.stripe.com/cs_storage_addon_local_fixture',
+    'Hosts must be able to start Stripe Checkout for a monthly storage package.'
+);
+$storageCheckoutRequestCount = count($billingRequests);
+assertTrue(
+    $billing->createStorageAddonCheckoutSession($user['id'], 'storage_100gb')
+        === 'https://checkout.stripe.com/cs_storage_addon_local_fixture'
+        && count($billingRequests) === $storageCheckoutRequestCount,
+    'Repeated storage checkout requests must reuse the pending Stripe session.'
+);
+$storageAddonPurchase = $pdo->query(
+    'SELECT purchase_id, status FROM storage_addon_subscriptions WHERE user_id = ' . (int) $user['id']
+        . " AND package_key = 'storage_100gb'"
+)->fetch();
+assertTrue(
+    $storageAddonPurchase !== false && $storageAddonPurchase['status'] === 'pending',
+    'Storage quota must not increase before Stripe confirms the subscription.'
+);
+$_GET = [];
+ob_start();
+(new App\Http\Controllers\BillingController())->index();
+$storageBillingHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($storageBillingHtml, '50 GB storage')
+        && str_contains($storageBillingHtml, '$69.99 / month')
+        && str_contains($storageBillingHtml, '100 GB storage')
+        && str_contains($storageBillingHtml, '$129.99 / month')
+        && str_contains($storageBillingHtml, '250 GB storage')
+        && str_contains($storageBillingHtml, '$249.99 / month')
+        && str_contains($storageBillingHtml, '500 GB storage')
+        && str_contains($storageBillingHtml, '$469.99 / month'),
+    'Host billing must display all four monthly storage packages at their configured prices.'
+);
+$storageAddonEventTimestamp = time();
+$storageAddonSubscriptionEvent = [
+    'id' => 'evt_storage_addon_subscription_fixture',
+    'type' => 'customer.subscription.created',
+    'created' => $storageAddonEventTimestamp,
+    'data' => ['object' => [
+        'id' => 'sub_storage_addon_local_fixture',
+        'customer' => 'cus_local_fixture',
+        'status' => 'active',
+        'current_period_end' => time() + 30 * 86400,
+        'cancel_at_period_end' => false,
+        'metadata' => [
+            'garwin_user_id' => (string) $user['id'],
+            'storage_addon_purchase_id' => $storageAddonPurchase['purchase_id'],
+            'storage_package_key' => 'storage_100gb',
+        ],
+        'items' => ['data' => [[
+            'quantity' => 1,
+            'price' => [
+                'unit_amount' => 12999,
+                'currency' => 'usd',
+                'recurring' => ['interval' => 'month'],
+            ],
+        ]]],
+    ]],
+];
+$storageAddonSubscriptionPayload = json_encode($storageAddonSubscriptionEvent, JSON_THROW_ON_ERROR);
+$storageAddonSubscriptionSignature = hash_hmac(
+    'sha256',
+    $storageAddonEventTimestamp . '.' . $storageAddonSubscriptionPayload,
+    $stripeCredentials['webhook_secret']
+);
+$storageAddonSubscriptionProcessed = $billing->processWebhook(
+    $storageAddonSubscriptionPayload,
+    't=' . $storageAddonEventTimestamp . ',v1=' . $storageAddonSubscriptionSignature
+);
+$storageQuotaAfterAddon = (int) $pdo->query(
+    'SELECT quota_bytes FROM storage_accounts WHERE user_id = ' . (int) $user['id']
+)->fetchColumn();
+assertTrue(
+    $storageAddonSubscriptionProcessed && $storageQuotaAfterAddon === 130 * 1073741824,
+    'A verified storage subscription must grant its package quota on top of the Host plan allocation.'
+);
+$storageAddonCheckoutEvent = [
+    'id' => 'evt_storage_addon_checkout_completed_fixture',
+    'type' => 'checkout.session.completed',
+    'created' => $storageAddonEventTimestamp + 1,
+    'data' => ['object' => [
+        'id' => 'cs_storage_addon_local_fixture',
+        'mode' => 'subscription',
+        'payment_status' => 'paid',
+        'amount_total' => 12999,
+        'currency' => 'usd',
+        'client_reference_id' => (string) $user['id'],
+        'customer' => 'cus_local_fixture',
+        'subscription' => 'sub_storage_addon_local_fixture',
+        'metadata' => [
+            'storage_addon_purchase_id' => $storageAddonPurchase['purchase_id'],
+            'storage_package_key' => 'storage_100gb',
+        ],
+    ]],
+];
+$storageAddonCheckoutPayload = json_encode($storageAddonCheckoutEvent, JSON_THROW_ON_ERROR);
+$storageAddonCheckoutSignature = hash_hmac(
+    'sha256',
+    ($storageAddonEventTimestamp + 1) . '.' . $storageAddonCheckoutPayload,
+    $stripeCredentials['webhook_secret']
+);
+assertTrue(
+    $billing->processWebhook(
+        $storageAddonCheckoutPayload,
+        't=' . ($storageAddonEventTimestamp + 1) . ',v1=' . $storageAddonCheckoutSignature
+    )
+        && (string) $pdo->query(
+            "SELECT stripe_checkout_session_id FROM storage_addon_subscriptions WHERE purchase_id = '"
+                . $storageAddonPurchase['purchase_id'] . "'"
+        )->fetchColumn() === 'cs_storage_addon_local_fixture',
+    'A completed storage checkout must be linked to its verified subscription purchase.'
+);
+$storageAddonCancellationEvent = $storageAddonSubscriptionEvent;
+$storageAddonCancellationEvent['id'] = 'evt_storage_addon_subscription_deleted_fixture';
+$storageAddonCancellationEvent['type'] = 'customer.subscription.deleted';
+$storageAddonCancellationEvent['created'] = $storageAddonEventTimestamp + 1;
+$storageAddonCancellationPayload = json_encode($storageAddonCancellationEvent, JSON_THROW_ON_ERROR);
+$storageAddonCancellationSignature = hash_hmac(
+    'sha256',
+    ($storageAddonEventTimestamp + 1) . '.' . $storageAddonCancellationPayload,
+    $stripeCredentials['webhook_secret']
+);
+assertTrue(
+    $billing->processWebhook(
+        $storageAddonCancellationPayload,
+        't=' . ($storageAddonEventTimestamp + 1) . ',v1=' . $storageAddonCancellationSignature
+    )
+        && (int) $pdo->query(
+            'SELECT quota_bytes FROM storage_accounts WHERE user_id = ' . (int) $user['id']
+        )->fetchColumn() === 30 * 1073741824,
+    'A canceled storage subscription must remove the package quota.'
+);
+$pdo->prepare(
+    'UPDATE memberships SET plan_key = :plan_key, status = :status WHERE user_id = :user_id'
+)->execute([
+    'plan_key' => $priorMembership['plan_key'],
+    'status' => $priorMembership['status'],
+    'user_id' => $user['id'],
+]);
+$pdo->prepare(
+    'UPDATE storage_accounts SET quota_bytes = :quota_bytes WHERE user_id = :user_id'
+)->execute(['quota_bytes' => $priorStorageQuota, 'user_id' => $user['id']]);
+$pdo->prepare(
+    'UPDATE storage_drives SET quota_bytes = :quota_bytes WHERE owner_user_id = :user_id AND drive_number = 1'
+)->execute(['quota_bytes' => $priorPrimaryQuota, 'user_id' => $user['id']]);
+$nonHostStoragePackageRejected = false;
+try {
+    $billing->createStorageAddonCheckoutSession($user['id'], 'storage_50gb');
+} catch (RuntimeException) {
+    $nonHostStoragePackageRejected = true;
+}
+assertTrue($nonHostStoragePackageRejected, 'Only active Host Members may purchase additional storage.');
 assertTrue(
     $billing->createPortalSession($user['id']) === 'https://billing.stripe.com/p/session_local_fixture',
     'Customers must be able to manage their Stripe subscription through the hosted portal.'
@@ -1227,10 +1610,12 @@ $appZonePurchaseEvent = [
     'created' => time(),
     'data' => ['object' => [
         'id' => 'cs_appzone_local_fixture',
-        'mode' => 'payment',
+        'mode' => 'subscription',
         'payment_status' => 'paid',
         'amount_total' => 2500,
         'currency' => 'usd',
+        'subscription' => 'sub_appzone_local_fixture',
+        'client_reference_id' => (string) $user['id'],
         'metadata' => ['appzone_purchase_id' => $pendingPurchase['purchase_id']],
     ]],
 ];
@@ -1249,8 +1634,11 @@ assertTrue(
 );
 assertTrue(
     (int) $pdo->query('SELECT COUNT(*) FROM appzone_installs WHERE app_id = ' . $paidAppId)->fetchColumn() === 1
-        && (int) $pdo->query('SELECT purchase_count FROM appzone_items WHERE id = ' . $paidAppId)->fetchColumn() === 1,
-    'A confirmed AppZone payment must grant one install and increment purchase rankings.'
+        && (int) $pdo->query('SELECT purchase_count FROM appzone_items WHERE id = ' . $paidAppId)->fetchColumn() === 1
+        && $pdo->query(
+            'SELECT status FROM appzone_checkout_sessions WHERE app_id = ' . $paidAppId
+        )->fetchColumn() === 'active',
+    'A confirmed AppZone subscription must grant access and increment subscription rankings.'
 );
 assertTrue(
     !$billing->processWebhook(
@@ -1258,6 +1646,122 @@ assertTrue(
         't=' . $appZoneSignatureTimestamp . ',v1=' . $appZonePurchaseSignature
     ),
     'AppZone purchase webhook delivery must be idempotent.'
+);
+$appZoneSubscriptionDeletedEvent = [
+    'id' => 'evt_appzone_subscription_deleted_fixture',
+    'type' => 'customer.subscription.deleted',
+    'created' => time() + 1,
+    'data' => ['object' => [
+        'id' => 'sub_appzone_local_fixture',
+        'status' => 'canceled',
+        'metadata' => ['appzone_purchase_id' => $pendingPurchase['purchase_id']],
+        'items' => ['data' => [[
+            'price' => [
+                'unit_amount' => 2500,
+                'currency' => 'usd',
+                'recurring' => ['interval' => 'month'],
+            ],
+        ]]],
+    ]],
+];
+$appZoneSubscriptionDeletedPayload = json_encode($appZoneSubscriptionDeletedEvent, JSON_THROW_ON_ERROR);
+$appZoneSubscriptionDeletedSignature = hash_hmac(
+    'sha256',
+    $appZoneSignatureTimestamp . '.' . $appZoneSubscriptionDeletedPayload,
+    $stripeCredentials['webhook_secret']
+);
+assertTrue(
+    $billing->processWebhook(
+        $appZoneSubscriptionDeletedPayload,
+        't=' . $appZoneSignatureTimestamp . ',v1=' . $appZoneSubscriptionDeletedSignature
+    )
+        && (int) $pdo->query('SELECT COUNT(*) FROM appzone_installs WHERE app_id = ' . $paidAppId)->fetchColumn() === 0
+        && $pdo->query(
+            'SELECT status FROM appzone_checkout_sessions WHERE app_id = ' . $paidAppId
+        )->fetchColumn() === 'canceled',
+    'Canceling an AppZone subscription must revoke app access.'
+);
+$pdo->prepare(
+    'UPDATE appzone_items SET owner_user_id = :user_id, is_premium = FALSE WHERE id = :app_id'
+)->execute(['user_id' => $user['id'], 'app_id' => $paidAppId]);
+assertTrue(
+    StripeBillingService::appZonePremiumPrice(2500) === 500
+        && $billing->createAppZonePremiumCheckoutSession($user['id'], $user['email'], 'Test User', $paidAppId)
+            === 'https://checkout.stripe.com/cs_appzone_premium_local_fixture',
+    'A developer must be able to start a monthly Premium placement subscription priced at 20% of the app price.'
+);
+$premiumCheckoutRequestCount = count($billingRequests);
+assertTrue(
+    $billing->createAppZonePremiumCheckoutSession($user['id'], $user['email'], 'Test User', $paidAppId)
+        === 'https://checkout.stripe.com/cs_appzone_premium_local_fixture'
+        && count($billingRequests) === $premiumCheckoutRequestCount,
+    'Repeated Premium placement requests must reuse the pending Stripe session.'
+);
+$pendingPremiumPurchase = $pdo->query(
+    'SELECT purchase_id, status FROM appzone_premium_subscriptions WHERE app_id = ' . $paidAppId
+)->fetch();
+assertTrue(
+    $pendingPremiumPurchase !== false && $pendingPremiumPurchase['status'] === 'pending'
+        && (int) $pdo->query('SELECT is_premium FROM appzone_items WHERE id = ' . $paidAppId)->fetchColumn() === 0,
+    'Starting a Premium placement checkout must not feature the listing before Stripe confirms it.'
+);
+$appZonePremiumEvent = [
+    'id' => 'evt_appzone_premium_fixture',
+    'type' => 'checkout.session.completed',
+    'created' => time(),
+    'data' => ['object' => [
+        'id' => 'cs_appzone_premium_local_fixture',
+        'mode' => 'subscription',
+        'payment_status' => 'paid',
+        'amount_total' => 500,
+        'currency' => 'usd',
+        'subscription' => 'sub_appzone_premium_local_fixture',
+        'client_reference_id' => (string) $user['id'],
+        'metadata' => ['appzone_premium_purchase_id' => $pendingPremiumPurchase['purchase_id']],
+    ]],
+];
+$appZonePremiumPayload = json_encode($appZonePremiumEvent, JSON_THROW_ON_ERROR);
+$appZonePremiumSignature = hash_hmac(
+    'sha256',
+    $appZoneSignatureTimestamp . '.' . $appZonePremiumPayload,
+    $stripeCredentials['webhook_secret']
+);
+assertTrue(
+    $billing->processWebhook(
+        $appZonePremiumPayload,
+        't=' . $appZoneSignatureTimestamp . ',v1=' . $appZonePremiumSignature
+    ) && (int) $pdo->query('SELECT is_premium FROM appzone_items WHERE id = ' . $paidAppId)->fetchColumn() === 1,
+    'A confirmed developer Premium subscription must feature the app.'
+);
+$appZonePremiumDeletedEvent = [
+    'id' => 'evt_appzone_premium_deleted_fixture',
+    'type' => 'customer.subscription.deleted',
+    'created' => time() + 1,
+    'data' => ['object' => [
+        'id' => 'sub_appzone_premium_local_fixture',
+        'status' => 'canceled',
+        'metadata' => ['appzone_premium_purchase_id' => $pendingPremiumPurchase['purchase_id']],
+        'items' => ['data' => [[
+            'price' => [
+                'unit_amount' => 500,
+                'currency' => 'usd',
+                'recurring' => ['interval' => 'month'],
+            ],
+        ]]],
+    ]],
+];
+$appZonePremiumDeletedPayload = json_encode($appZonePremiumDeletedEvent, JSON_THROW_ON_ERROR);
+$appZonePremiumDeletedSignature = hash_hmac(
+    'sha256',
+    $appZoneSignatureTimestamp . '.' . $appZonePremiumDeletedPayload,
+    $stripeCredentials['webhook_secret']
+);
+assertTrue(
+    $billing->processWebhook(
+        $appZonePremiumDeletedPayload,
+        't=' . $appZoneSignatureTimestamp . ',v1=' . $appZonePremiumDeletedSignature
+    ) && (int) $pdo->query('SELECT is_premium FROM appzone_items WHERE id = ' . $paidAppId)->fetchColumn() === 0,
+    'Canceling Premium placement billing must remove the listing from the featured row.'
 );
 $aiTokenEvent = [
     'id' => 'evt_ai_token_purchase_fixture',
@@ -1515,6 +2019,10 @@ $requirements = $launch->requirements();
 assertTrue(
     array_diff(['php_runtime', 'database', 'migrations', 'web_root', 'private_storage'], array_column($requirements, 'key')) === [],
     'Launch checklist must cover runtime, database, migration, web-root, and storage requirements.'
+);
+assertTrue(
+    array_diff(['claude', 'cloudflare_r2', 'stripe'], array_column($requirements, 'key')) === [],
+    'Launch checklist must require Claude for Assistant, Cloudflare R2 for User Storage Drives, and Stripe for subscriptions.'
 );
 assertTrue(
     count(array_filter($requirements, static fn (array $requirement): bool => $requirement['fix'] === '')) === 0,

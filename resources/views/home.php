@@ -131,9 +131,11 @@
         </article>
         <article class="price-card featured">
             <span class="plan-name">Pro</span>
-            <strong>$29<span>/mo</span></strong>
-            <p>For growing teams that need more speed and flexibility.</p>
+            <strong>$49.99<span>/mo</span></strong>
+            <p>For Hosts who need shared storage and team access.</p>
             <ul>
+                <li>20 GB storage across multiple drives</li>
+                <li>Invite a Team Member</li>
                 <li>Unlimited projects</li>
                 <li>Advanced AI usage</li>
                 <li>Priority support</li>

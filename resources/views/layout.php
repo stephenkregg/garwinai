@@ -62,11 +62,10 @@ if ($navigation !== null) {
         str_starts_with($currentPath, '/messenger') => 'messenger',
         $currentPath === '/calendar' => 'calendar',
         $currentPath === '/storage' => 'storage',
-        $currentPath === '/apps' => 'apps',
+        in_array($currentPath, ['/apps', '/appzone'], true) => 'apps',
         $currentPath === '/help' => 'help',
         in_array($currentPath, ['/settings', '/billing', '/profile'], true) => 'settings',
         $currentPath === '/team' => 'team',
-        $currentPath === '/appzone' => 'appzone',
         $currentPath === '/wordbase' => 'wordbase',
         $currentPath === '/spreadsheets' => 'spreadsheets',
         $currentPath === '/codebase' => 'codebase',
@@ -136,16 +135,18 @@ if ($navigation !== null) {
     $modulePane = $modulePaneConfig[$moduleKey] ?? $modulePaneConfig['assistant'];
     if ($moduleKey === 'apps') {
         $installedLinks = [];
-        $modulePane['label'] = 'Installed';
-        foreach (($apps ?? []) as $app) {
+        $modulePane['label'] = 'My Apps';
+        foreach (($installedApps ?? []) as $app) {
             $key = (string) ($app['key'] ?? '');
             $isDefaultApp = in_array($key, ['wordbase', 'spreadsheets', 'notes'], true);
-            $isInstalledAppZoneApp = str_starts_with($key, 'appzone-');
+            $isInstalledAppZoneApp = $key === 'developer' || str_starts_with($key, 'appzone-');
             if (!empty($app['active']) && ($isDefaultApp || $isInstalledAppZoneApp)) {
                 $installedLinks[] = [
                     'label' => (string) $app['label'],
                     'href' => (string) $app['href'],
+                    'launchHref' => (string) ($app['launchHref'] ?? $app['href']),
                     'icon' => (string) $app['icon'],
+                    'key' => $key,
                 ];
             }
         }
@@ -403,11 +404,14 @@ if ($navigation !== null) {
                         <?php foreach ($modulePane['links'] as $moduleLink): ?>
                             <?php if ($moduleKey === 'apps'): ?>
                                 <div class="module-pane-app-row">
-                                    <a class="module-pane-link" href="<?= e($moduleLink['href']) ?>" title="<?= e($moduleLink['label']) ?>">
+                                    <a class="module-pane-link" href="<?= e($moduleLink['launchHref']) ?>" title="Launch <?= e($moduleLink['label']) ?>">
                                         <?= icon_tile($moduleLink['icon'], 'sm') ?>
                                         <span class="module-pane-link-label"><?= e($moduleLink['label']) ?></span>
                                     </a>
-                                    <a class="button button-small module-pane-open" href="<?= e($moduleLink['href']) ?>">Open</a>
+                                    <a class="module-pane-app-action" href="/apps/settings?app=<?= e(rawurlencode($moduleLink['key'])) ?>"
+                                       title="<?= e($moduleLink['label']) ?> settings" aria-label="<?= e($moduleLink['label']) ?> settings"><?= $icon('gear') ?></a>
+                                    <a class="module-pane-app-action module-pane-app-launch" href="<?= e($moduleLink['launchHref']) ?>"
+                                       title="Launch <?= e($moduleLink['label']) ?>" aria-label="Launch <?= e($moduleLink['label']) ?>"><?= $icon('play') ?></a>
                                 </div>
                             <?php else: ?>
                                 <a class="module-pane-link<?= $moduleKey === 'team' ? ' module-pane-team-link' : '' ?>" href="<?= e($moduleLink['href']) ?>" title="<?= e($moduleLink['label']) ?>">
@@ -417,6 +421,9 @@ if ($navigation !== null) {
                                 </a>
                             <?php endif; ?>
                         <?php endforeach; ?>
+                        <?php if ($moduleKey === 'apps'): ?>
+                            <a class="module-pane-appzone-link" href="/appzone"><?= $icon('appzone') ?><span>Explore AppZone</span><span aria-hidden="true">→</span></a>
+                        <?php endif; ?>
                         <?php if ($moduleKey === 'team' && isset($teamSummary)): ?>
                             <?php $teamMembers = array_filter($teamSummary['members'], static fn (array $member): bool => $member['role_key'] !== 'host'); ?>
                             <?php if ($teamMembers !== []): ?>

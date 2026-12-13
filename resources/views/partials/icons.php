@@ -41,6 +41,7 @@ return [
     'copy' => '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
     'trash' => '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     'pencil' => '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+    'play' => '<path d="m8 5 11 7-11 7z"/>',
     'close' => '<path d="M6 6l12 12M18 6 6 18"/>',
     'pages' => '<path d="M8 3h8l4 4v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M16 3v4h4"/><path d="M4 7v12a2 2 0 0 0 2 2"/>',
     'overview' => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
