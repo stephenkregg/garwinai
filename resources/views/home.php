@@ -4,8 +4,8 @@
         <h1>Everything you need, <span>working as one.</span></h1>
         <p>Connect projects, conversations, files, and AI tools in one secure workspace built for real work.</p>
         <div class="hero-actions">
-            <a class="button" href="/register">Get started free <span aria-hidden="true">→</span></a>
-            <a class="text-link" href="/login">Already have an account? Sign in</a>
+            <a class="button hero-cta" href="/register">Get Started <span aria-hidden="true">→</span></a>
+            <a class="button hero-outline" href="#features">Learn More</a>
         </div>
         <div class="hero-footnote"><span class="check-mark">✓</span> Free to get started <span class="footnote-divider"></span> Your account, your workspace</div>
     </div>
@@ -99,7 +99,7 @@
     </div>
 </section>
 
-<section class="feature-showcase">
+<section class="feature-showcase" id="features">
     <div class="section-heading">
         <p class="eyebrow">THE PLATFORM</p>
         <h2>One platform for every part of your workflow.</h2>
