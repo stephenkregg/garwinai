@@ -1,0 +1,66 @@
+# Deploys GarwinAI to GoDaddy cPanel hosting over FTPS.
+#
+# Runs on every push to main (and can be started by hand from the Actions tab).
+# It installs Composer packages on GitHub's servers, then uploads only the files
+# that changed since the last deploy.
+#
+# One-time setup (repo Settings -> Secrets and variables -> Actions):
+#   Secrets:   FTP_SERVER     e.g. ftp.yourdomain.com or the server name cPanel shows
+#              FTP_USERNAME   your cPanel FTP username
+#              FTP_PASSWORD   that FTP account's password
+#   Variable (optional): FTP_SERVER_DIR   folder to upload into; defaults to public_html/
+#
+# Never uploaded or deleted on the server: .env, var/ (database + private storage),
+# public/uploads/, and dev-only folders.
+
+name: Deploy to GoDaddy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-godaddy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo, mbstring, curl, openssl, simplexml
+          tools: composer:v2
+
+      - name: Install Composer packages (vendor folder)
+        run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+
+      - name: Check PHP files for syntax errors
+        run: find app bin public bootstrap.php index.php database -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - name: Upload to GoDaddy
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          server-dir: ${{ vars.FTP_SERVER_DIR || 'public_html/' }}
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            .devcontainer/**
+            .vscode/**
+            node_modules/**
+            tests/**
+            docs/**
+            .env
+            var/**
+            public/uploads/**
