@@ -7,7 +7,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="manifest" href="/site.webmanifest">
     <title><?= e(($title ?? 'Workspace') . ' · ' . $appName) ?></title>
-    <link rel="stylesheet" href="/assets/css/app.css">
+    <link rel="stylesheet" href="/assets/css/app.css?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/css/app.css') ?>">
 </head>
 <body>
 <?php if ($user !== null): ?>
@@ -163,7 +163,7 @@ if ($navigation !== null) {
     <div class="app-shell<?= $modulePane !== null ? ' has-module-pane' : '' ?>" data-app-shell>
         <aside class="sidebar" id="app-sidebar" aria-label="Main navigation">
             <div class="sidebar-head">
-                <a class="brand sidebar-brand" href="<?= $user['is_admin'] ? '/admin' : '/assistant' ?>" aria-label="Onslo AI home"><img src="/assets/images/logo.png" alt=""></a>
+                <a class="brand sidebar-brand" href="<?= $user['is_admin'] ? '/admin' : '/assistant' ?>" aria-label="Onslo AI home"><img src="/assets/images/logo.png?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/images/logo.png') ?>" alt=""></a>
                 <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse the sidebar to icons" title="Collapse to icons"><?= $icon('sidebar') ?></button>
             </div>
             <?php if ($navigation !== null): ?>
@@ -456,7 +456,7 @@ if ($navigation !== null) {
     </div>
 <?php else: ?>
     <header class="public-header">
-        <a class="brand" href="/"><img src="/assets/images/logo.png" alt="Onslo AI"></a>
+        <a class="brand" href="/"><img src="/assets/images/logo.png?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/images/logo.png') ?>" alt="Onslo AI"></a>
         <nav aria-label="Account navigation">
             <a class="text-link" href="/login">Sign in</a>
             <a class="button button-small" href="/register">Start free</a>
@@ -469,12 +469,12 @@ if ($navigation !== null) {
     </footer>
 <?php endif; ?>
 <?php if ($user !== null): ?>
-    <script src="/assets/js/shell.js" defer></script>
+    <script src="/assets/js/shell.js?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/js/shell.js') ?>" defer></script>
 <?php endif; ?>
 <?php if ($user !== null && $user['is_admin']): ?>
-    <script src="/assets/js/admin.js" defer></script>
+    <script src="/assets/js/admin.js?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/js/admin.js') ?>" defer></script>
 <?php elseif ($user !== null): ?>
-    <script src="/assets/js/workspace.js" defer></script>
+    <script src="/assets/js/workspace.js?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/js/workspace.js') ?>" defer></script>
 <?php endif; ?>
 </body>
 </html>
