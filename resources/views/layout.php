@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f4f5f7">
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/assets/images/logo.jpg" type="image/jpeg">
     <link rel="manifest" href="/site.webmanifest">
     <title><?= e(($title ?? 'Workspace') . ' · ' . $appName) ?></title>
     <link rel="stylesheet" href="/assets/css/app.css">
@@ -163,7 +163,7 @@ if ($navigation !== null) {
     <div class="app-shell<?= $modulePane !== null ? ' has-module-pane' : '' ?>" data-app-shell>
         <aside class="sidebar" id="app-sidebar" aria-label="Main navigation">
             <div class="sidebar-head">
-                <a class="brand sidebar-brand" href="<?= $user['is_admin'] ? '/admin' : '/assistant' ?>" aria-label="Onslo AI home"><span>Onslo</span><strong>AI</strong></a>
+                <a class="brand sidebar-brand" href="<?= $user['is_admin'] ? '/admin' : '/assistant' ?>" aria-label="Onslo AI home"><img src="/assets/images/logo.jpg" alt=""></a>
                 <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse the sidebar to icons" title="Collapse to icons"><?= $icon('sidebar') ?></button>
             </div>
             <?php if ($navigation !== null): ?>
@@ -456,7 +456,7 @@ if ($navigation !== null) {
     </div>
 <?php else: ?>
     <header class="public-header">
-        <a class="brand" href="/"><span>Onslo</span><strong>AI</strong></a>
+        <a class="brand" href="/"><img src="/assets/images/logo.jpg" alt="Onslo AI"></a>
         <nav aria-label="Account navigation">
             <a class="text-link" href="/login">Sign in</a>
             <a class="button button-small" href="/register">Start free</a>
