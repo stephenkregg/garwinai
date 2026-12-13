@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 200">
+  <filter id="transparent-background" color-interpolation-filters="sRGB">
+    <feColorMatrix values="
+      1 0 0 0 0
+      0 1 0 0 0
+      0 0 1 0 0
+      1.5 1.5 1.5 0 0
+    "/>
+  </filter>
+  <image href="/assets/images/logo.jpg" x="-40" y="-200" width="1200" height="630" filter="url(#transparent-background)"/>
+</svg>
