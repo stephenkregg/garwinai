@@ -23,7 +23,7 @@ body { margin: 0; background: var(--page); color: var(--ink); font-size: 15px; l
 a { color: inherit; }
 button, input { font: inherit; }
 .brand { display: inline-flex; align-items: center; color: #777777; font-size: 23px; font-weight: 600; letter-spacing: -.075em; text-decoration: none; }
-.brand img { width: auto; max-width: 100%; height: 24px; object-fit: contain; display: block; }
+.brand img { width: auto; max-width: 100%; height: 32px; object-fit: contain; display: block; }
 .brand span { color: #777777; }
 .brand strong { color: #333333; font-weight: 680; }
 .public-header { height: 82px; display: flex; align-items: center; justify-content: space-between; max-width: 1240px; margin: auto; padding: 0 42px; }
@@ -243,7 +243,7 @@ button, input { font: inherit; }
 
 .sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin: 2px 0 14px; padding: 0 2px 0 8px; }
 .sidebar-brand { min-width: 0; overflow: hidden; white-space: nowrap; font-size: 24px; }
-.sidebar-brand img { height: 20px; max-width: 100%; object-fit: contain; object-position: left; }
+.sidebar-brand img { height: 26px; max-width: 100%; object-fit: contain; object-position: left; }
 .sidebar-toggle { width: 32px; height: 32px; display: inline-grid; flex: 0 0 auto; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
 .sidebar-toggle:hover { background: #e4e7eb; color: var(--ink); }
 .sidebar-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
@@ -551,7 +551,7 @@ button, input { font: inherit; }
     .calendar-layout .calendar-form-card { position: static; }
     .public-header { height: 68px; padding: 0 19px; }
     .public-header .brand { font-size: 25px; }
-    .public-header .brand img { height: 20px; }
+    .public-header .brand img { height: 26px; }
     .public-header nav { gap: 11px; }
     .public-header nav .button-small { padding: 0 10px; font-size: 12px; }
     .public-main { min-height: calc(100vh - 135px); padding: 22px 18px 42px; }
