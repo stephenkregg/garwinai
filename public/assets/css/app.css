@@ -532,6 +532,7 @@ button, input { font: inherit; }
     .hx-side { grid-column: 2; flex-direction: row; padding: 0 14px 14px; }
     .hx-side .hx-card { flex: 1; min-width: 0; }
     .hx-side .hx-card-head span { display: none; }
+    .hx-toast-4 { right: -16px; }
 }
 @media (max-width: 900px) {
     .hero { gap: 24px; }
