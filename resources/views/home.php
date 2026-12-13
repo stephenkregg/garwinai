@@ -9,19 +9,68 @@
         </div>
         <div class="hero-footnote"><span class="check-mark">✓</span> Free to get started <span class="footnote-divider"></span> Your account, your workspace</div>
     </div>
-    <div class="hero-art" aria-hidden="true">
-        <div class="art-window">
-            <div class="art-window-top"><span></span><span></span><span></span><i></i></div>
-            <div class="art-window-body">
-                <div class="art-rail"><b></b><span></span><span></span><span></span></div>
-                <div class="art-board">
-                    <div class="art-heading"></div><div class="art-subheading"></div>
-                    <div class="art-card-row"><div class="art-card"><i></i><b></b><span></span></div><div class="art-card"><i></i><b></b><span></span></div></div>
-                    <div class="art-chat"><b></b><span></span><span></span></div>
+    <div class="hero-art hx" role="img" aria-label="ONSLO AI workspace: an AI assistant that books meetings in Calendar, saves files to Storage and notifies the team, with installed apps alongside">
+        <div class="hx-window" aria-hidden="true">
+            <div class="hx-top">
+                <span class="hx-dots"><i></i><i></i><i></i></span>
+                <span class="hx-url"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>onsloai.com/workspace</span>
+                <span class="hx-avatars"><b class="hx-av hx-av-a">JM</b><b class="hx-av hx-av-b">SK</b><b class="hx-av hx-av-c">+3</b></span>
+            </div>
+            <div class="hx-body">
+                <nav class="hx-rail">
+                    <span class="hx-rail-logo">O</span>
+                    <span class="hx-app hx-blue is-active"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></span>
+                    <span class="hx-app hx-orange"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
+                    <span class="hx-app hx-green"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+                    <span class="hx-app hx-purple"><svg viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-4 3V6a1 1 0 0 1 1-1z"/></svg></span>
+                    <span class="hx-app hx-slate"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></span>
+                </nav>
+                <div class="hx-main">
+                    <div class="hx-main-head">
+                        <strong>AI Assistant</strong>
+                        <span class="hx-live"><i></i>Connected to 6 apps</span>
+                    </div>
+                    <div class="hx-msg hx-msg-user">Plan next week's product launch and share the deck with the team.</div>
+                    <div class="hx-msg hx-msg-ai">
+                        <span class="hx-ai-badge"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></span>
+                        <div>
+                            <p>Done. Here's your launch week:</p>
+                            <ul class="hx-actions">
+                                <li><span class="hx-chip hx-orange"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16"/></svg></span><span><b>3 meetings</b> added to Calendar</span></li>
+                                <li><span class="hx-chip hx-green"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span><b>Launch-deck.pdf</b> saved to Storage</span></li>
+                                <li><span class="hx-chip hx-purple"><svg viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-4 3V6a1 1 0 0 1 1-1z"/></svg></span><span><b>Team</b> notified in Messenger</span></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="hx-input"><span>Ask ONSLO AI anything…</span><b><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></b></div>
                 </div>
+                <aside class="hx-side">
+                    <div class="hx-card">
+                        <div class="hx-card-head"><strong>This week</strong><span>Dec 14–18</span></div>
+                        <div class="hx-days"><span>M</span><span class="is-today">T</span><span>W</span><span>T</span><span>F</span></div>
+                        <div class="hx-event hx-event-blue"><b>10:00</b>Launch kickoff</div>
+                        <div class="hx-event hx-event-orange"><b>2:30</b>Client demo</div>
+                    </div>
+                    <div class="hx-card">
+                        <div class="hx-card-head"><strong>Storage</strong><span>12.4 / 20 GB</span></div>
+                        <div class="hx-meter"><i></i></div>
+                        <div class="hx-file"><span class="hx-file-icon">PDF</span><span class="hx-file-name">Launch-deck.pdf</span><em>Now</em></div>
+                    </div>
+                    <div class="hx-card">
+                        <div class="hx-card-head"><strong>Your apps</strong><span>AppZone</span></div>
+                        <div class="hx-apps"><i class="hx-blue"><svg viewBox="0 0 24 24"><path d="M7 4h7l4 4v12H7z"/><path d="M14 4v4h4M10 13h5M10 16h5"/></svg></i><i class="hx-green"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/><path d="M5 10h14M5 14h14M10 5v14"/></svg></i><i class="hx-orange"><svg viewBox="0 0 24 24"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg></i><i class="hx-purple"><svg viewBox="0 0 24 24"><path d="M5 19V11M10 19V6M15 19v-5M20 19V9"/></svg></i><i class="hx-pink"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="9.5" cy="10" r="1"/><circle cx="14.5" cy="10" r="1"/><circle cx="12" cy="14.5" r="1"/></svg></i><i class="hx-add">+</i></div>
+                    </div>
+                </aside>
             </div>
         </div>
-        <div class="art-note"><span class="note-icon">✦</span><div><strong>AI, in context</strong><span>Your ideas stay connected</span></div></div>
+        <div class="hx-float hx-float-top" aria-hidden="true">
+            <span class="hx-float-icon hx-orange"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span>
+            <div><strong>Meeting booked</strong><span>Tue · 10:00 AM · 5 guests</span></div>
+        </div>
+        <div class="hx-float hx-float-bottom" aria-hidden="true">
+            <span class="hx-float-icon hx-blue"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-8M15 8h5v5"/></svg></span>
+            <div><strong>6.5 hrs saved</strong><span>this week with AI</span></div>
+        </div>
     </div>
 </section>
 
