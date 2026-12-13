@@ -22,9 +22,9 @@
 body { margin: 0; background: var(--page); color: var(--ink); font-size: 15px; line-height: 1.55; }
 a { color: inherit; }
 button, input { font: inherit; }
-.brand { display: inline-flex; align-items: baseline; gap: .16em; color: #777b82; font-size: 23px; font-weight: 600; letter-spacing: -.075em; text-decoration: none; }
-.brand span { color: #777b82; }
-.brand strong { color: #41444a; font-weight: 680; }
+.brand { display: inline-flex; align-items: baseline; gap: .16em; color: #777777; font-size: 23px; font-weight: 600; letter-spacing: -.075em; text-decoration: none; }
+.brand span { color: #777777; }
+.brand strong { color: #333333; font-weight: 680; }
 .public-header { height: 82px; display: flex; align-items: center; justify-content: space-between; max-width: 1240px; margin: auto; padding: 0 42px; }
 .public-header .brand { font-size: 30px; }
 .public-header nav { display: flex; align-items: center; gap: 27px; }
