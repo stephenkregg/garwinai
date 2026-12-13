@@ -47,7 +47,15 @@ if ($command === 'admin:bootstrap') {
 if ($command === 'storage:copy-to-r2') {
     // Copies every storage drive's files from this server (local folders and database-stored files)
     // into each drive's own area of the Cloudflare R2 bucket. Safe to run again: existing copies are replaced.
+    // --folders-only makes each drive's empty folders in R2 without copying any old files (fresh start).
+    // --reset-usage (with --folders-only) sets each user's "space used" back to the starting amount.
     $dryRun = in_array('--dry-run', $argv, true);
+    $foldersOnly = in_array('--folders-only', $argv, true);
+    $resetUsage = in_array('--reset-usage', $argv, true);
+    if ($resetUsage && !$foldersOnly) {
+        fwrite(STDERR, "--reset-usage only works together with --folders-only.\n");
+        exit(2);
+    }
     $r2 = new App\Services\R2StorageDriver();
     $readiness = $r2->readiness($pdo);
     if (!$dryRun && str_contains($readiness['detail'], 'missing or invalid')) {
@@ -66,8 +74,16 @@ if ($command === 'storage:copy-to-r2') {
     foreach ($pdo->query('SELECT storage_key FROM storage_drives ORDER BY storage_key')->fetchAll(PDO::FETCH_COLUMN) as $storageKey) {
         $storageKey = (string) $storageKey;
         $files = [];
+        $knownFolders = $pdo->prepare(
+            'SELECT f.folder_name FROM storage_drive_folders f JOIN storage_drives d ON d.id = f.drive_id
+             WHERE d.storage_key = :storage_key'
+        );
+        $knownFolders->execute(['storage_key' => $storageKey]);
+        foreach ($knownFolders->fetchAll(PDO::FETCH_COLUMN) as $folder) {
+            $files[(string) $folder] ??= [];
+        }
         $drivePath = $localRoot . '/' . $storageKey;
-        if (is_dir($drivePath) && !is_link($drivePath)) {
+        if (!$foldersOnly && is_dir($drivePath) && !is_link($drivePath)) {
             foreach (scandir($drivePath) ?: [] as $folder) {
                 if ($folder === '.' || $folder === '..' || !is_dir($drivePath . '/' . $folder) || is_link($drivePath . '/' . $folder)) {
                     continue;
@@ -87,14 +103,16 @@ if ($command === 'storage:copy-to-r2') {
             }
         }
 
-        try {
-            $blobs = $pdo->prepare('SELECT folder_name, file_name FROM storage_blobs WHERE storage_key = :storage_key');
-            $blobs->execute(['storage_key' => $storageKey]);
-            foreach ($blobs->fetchAll(PDO::FETCH_ASSOC) as $blob) {
-                $files[(string) $blob['folder_name']][(string) $blob['file_name']] = ['blob' => true];
+        if (!$foldersOnly) {
+            try {
+                $blobs = $pdo->prepare('SELECT folder_name, file_name FROM storage_blobs WHERE storage_key = :storage_key');
+                $blobs->execute(['storage_key' => $storageKey]);
+                foreach ($blobs->fetchAll(PDO::FETCH_ASSOC) as $blob) {
+                    $files[(string) $blob['folder_name']][(string) $blob['file_name']] = ['blob' => true];
+                }
+            } catch (PDOException) {
+                // No database-stored files on this installation.
             }
-        } catch (PDOException) {
-            // No database-stored files on this installation.
         }
 
         $folders = array_values(array_filter(array_keys($files), static fn (string $f): bool => preg_match($folderPattern, $f) === 1));
@@ -105,6 +123,9 @@ if ($command === 'storage:copy-to-r2') {
         }
 
         $r2->ensureDrive($storageKey, $folders);
+        if ($foldersOnly) {
+            continue;
+        }
         foreach ($files as $folder => $folderFiles) {
             foreach ($folderFiles as $file => $source) {
                 $temporary = null;
@@ -136,10 +157,23 @@ if ($command === 'storage:copy-to-r2') {
         fwrite(STDOUT, "Dry run only: nothing was copied.\n");
         exit(0);
     }
+    if ($foldersOnly) {
+        if ($resetUsage) {
+            $now = gmdate('Y-m-d H:i:s');
+            $pdo->prepare('UPDATE storage_drives SET used_bytes = CASE WHEN drive_number = 1 THEN :system ELSE 0 END, updated_at = :now')
+                ->execute(['system' => App\Services\StorageProvisioner::SYSTEM_FILES_BYTES, 'now' => $now]);
+            $pdo->prepare('UPDATE storage_accounts SET used_bytes = :system, updated_at = :now')
+                ->execute(['system' => App\Services\StorageProvisioner::SYSTEM_FILES_BYTES, 'now' => $now]);
+            fwrite(STDOUT, "Space used was reset for every user.\n");
+        }
+        fwrite(STDOUT, "Made empty folders in Cloudflare R2 for every drive. No old files were copied.\n");
+        fwrite(STDOUT, "Set APP_STORAGE_DRIVER=r2 in .env to start using R2.\n");
+        exit(0);
+    }
     fwrite(STDOUT, "Copied {$copied} files (" . number_format($bytes) . " bytes) to Cloudflare R2. Problems: {$skipped}.\n");
     fwrite(STDOUT, "Your original files were left in place. Set APP_STORAGE_DRIVER=r2 in .env to start using R2.\n");
     exit($skipped > 0 ? 1 : 0);
 }
 
-fwrite(STDERR, "Usage: php bin/console migrate|key:generate|admin:bootstrap|storage:copy-to-r2 [--dry-run]\n");
+fwrite(STDERR, "Usage: php bin/console migrate|key:generate|admin:bootstrap|storage:copy-to-r2 [--dry-run] [--folders-only [--reset-usage]]\n");
 exit(2);

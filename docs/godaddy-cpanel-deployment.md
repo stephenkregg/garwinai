@@ -203,6 +203,15 @@ The app only ever reads and writes inside the signed-in user's own folders.
 
    This copies local files and database-stored files for every drive and
    leaves the originals in place. It is safe to run again.
+
+   For a fresh start without old files, make only the empty folders for each
+   existing drive instead. Add `--reset-usage` to also set every user's
+   "space used" back to the starting amount:
+
+   ```bash
+   php bin/console storage:copy-to-r2 --folders-only
+   php bin/console storage:copy-to-r2 --folders-only --reset-usage
+   ```
 6. Switch the app over by setting `APP_STORAGE_DRIVER=r2` in `.env`, then
    check the **Launch checklist** on the admin dashboard: storage should report that every drive
    has its own area. To roll back, set `APP_STORAGE_DRIVER` to its old value.
