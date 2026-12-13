@@ -48,11 +48,11 @@ final class AuthController
         if (!filter_var($input['email'], FILTER_VALIDATE_EMAIL) || strlen($input['email']) > 255) {
             $errors['email'] = 'Enter a valid email address.';
         }
-        if ($input['email'] === strtolower((string) Env::get('GARWIN_ADMIN_EMAIL', 'support@garwinai.com'))) {
+        if ($input['email'] === strtolower((string) Env::get('GARWIN_ADMIN_EMAIL', 'support@onsloai.com'))) {
             $errors['email'] = 'This email is reserved for the Super Admin account.';
         }
-        if (strlen($password) < 12 || strlen($password) > 1024) {
-            $errors['password'] = 'Use a password between 12 and 1024 characters.';
+        if (strlen($password) < 10 || strlen($password) > 1024) {
+            $errors['password'] = 'Use a password between 10 and 1024 characters.';
         }
         if (!hash_equals($password, (string) ($_POST['password_confirmation'] ?? ''))) {
             $errors['password_confirmation'] = 'The passwords do not match.';

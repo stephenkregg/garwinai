@@ -26,7 +26,7 @@ if ($command === 'key:generate') {
 }
 
 if ($command === 'admin:bootstrap') {
-    $email = App\Support\Env::get('GARWIN_ADMIN_EMAIL', 'support@garwinai.com');
+    $email = App\Support\Env::get('GARWIN_ADMIN_EMAIL', 'support@onsloai.com');
     $password = App\Support\Env::get('GARWIN_ADMIN_PASSWORD');
     if ($password === null || $password === '') {
         fwrite(STDERR, "Set GARWIN_ADMIN_PASSWORD in the ignored .env file before bootstrapping.\n");

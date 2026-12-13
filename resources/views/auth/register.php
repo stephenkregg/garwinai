@@ -22,12 +22,12 @@
                 <?php if (isset($errors['email'])): ?><small class="field-error"><?= e($errors['email']) ?></small><?php endif; ?>
             </label>
             <label>Password
-                <input type="password" name="password" autocomplete="new-password" required minlength="12" maxlength="1024" aria-describedby="password-hint" aria-invalid="<?= isset($errors['password']) ? 'true' : 'false' ?>">
-                <small id="password-hint" class="field-hint">Use at least 12 characters.</small>
+                <input type="password" name="password" autocomplete="new-password" required minlength="10" maxlength="1024" aria-describedby="password-hint" aria-invalid="<?= isset($errors['password']) ? 'true' : 'false' ?>">
+                <small id="password-hint" class="field-hint">Use at least 10 characters.</small>
                 <?php if (isset($errors['password'])): ?><small class="field-error"><?= e($errors['password']) ?></small><?php endif; ?>
             </label>
             <label>Confirm password
-                <input type="password" name="password_confirmation" autocomplete="new-password" required minlength="12" maxlength="1024" aria-invalid="<?= isset($errors['password_confirmation']) ? 'true' : 'false' ?>">
+                <input type="password" name="password_confirmation" autocomplete="new-password" required minlength="10" maxlength="1024" aria-invalid="<?= isset($errors['password_confirmation']) ? 'true' : 'false' ?>">
                 <?php if (isset($errors['password_confirmation'])): ?><small class="field-error"><?= e($errors['password_confirmation']) ?></small><?php endif; ?>
             </label>
             <label class="checkbox-label">
