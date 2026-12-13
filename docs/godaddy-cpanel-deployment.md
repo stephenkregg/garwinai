@@ -164,6 +164,52 @@ APP_STORAGE_WEBDAV_ROOT=
 Use the exact WebDAV endpoint and directory shown by GoDaddy cPanel. Do not
 expose the storage directory through the web root.
 
+### Cloudflare R2
+
+R2 keeps user files off the hosting account, in a private Cloudflare bucket.
+Every user gets their own folder in the bucket, with one sub-folder per
+storage drive:
+
+```text
+USD-<user id>/
+    USD-<user id>-001/   (Documents, Media, System, ...)
+    USD-<user id>-002/
+```
+
+The app only ever reads and writes inside the signed-in user's own folders.
+
+1. In the Cloudflare dashboard, open **R2** and create a bucket (for example
+   `onsloai-user-storage`). Leave public access **off**.
+2. Under **R2 > Manage API tokens**, create a token with **Object Read &
+   Write** permission, limited to that bucket only. Copy the Access Key ID and
+   Secret Access Key (the secret is shown once).
+3. Copy your Account ID from the R2 overview page.
+4. Add these to the project-root `.env` on the server, still with the current
+   `APP_STORAGE_DRIVER` value:
+
+   ```dotenv
+   R2_ACCOUNT_ID=<32-character account id>
+   R2_ACCESS_KEY_ID=<access key id>
+   R2_SECRET_ACCESS_KEY=<secret access key>
+   R2_BUCKET=onsloai-user-storage
+   ```
+
+5. Copy existing files into R2 (a dry run first shows what will be copied):
+
+   ```bash
+   php bin/console storage:copy-to-r2 --dry-run
+   php bin/console storage:copy-to-r2
+   ```
+
+   This copies local files and database-stored files for every drive and
+   leaves the originals in place. It is safe to run again.
+6. Switch the app over by setting `APP_STORAGE_DRIVER=r2` in `.env`, then
+   check the **Launch checklist** on the admin dashboard: storage should report that every drive
+   has its own area. To roll back, set `APP_STORAGE_DRIVER` to its old value.
+
+Files uploaded after the switch exist only in R2, so run the copy command
+before switching, not after.
+
 ## 7. Enable SSL and DNS
 
 - In cPanel SSL/TLS or GoDaddy's SSL control, install and verify the domain

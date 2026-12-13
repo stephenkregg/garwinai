@@ -674,16 +674,20 @@ final class StorageController
             $storageKey = $this->storageAccount($pdo, $ownerUserId)['storage_key'];
             $folderName = (string) $row['folder_name'];
             $fileName = (string) $row['file_name'];
-            $path = $this->storageProvisioner()->filePathForUser((string) $storageKey, $folderName, $fileName);
-            if (!is_file($path)) {
+            try {
+                $details = $this->storageProvisioner()->fileDetailsForUser((string) $storageKey, $folderName, $fileName);
+            } catch (RuntimeException) {
+                $details = null;
+            }
+            if ($details === null) {
                 continue;
             }
             $contents[] = [
                 'name' => $fileName,
                 'owner_name' => trim((string) $row['first_name'] . ' ' . $row['last_name']),
                 'owner_email' => '',
-                'size' => (int) filesize($path),
-                'modified_at' => (int) filemtime($path),
+                'size' => $details['size'],
+                'modified_at' => $details['modified_at'],
                 'visibility' => $permission['visibility'],
                 'allowed_users' => $permission['allowed_users'],
                 'locked' => $permission['locked'],

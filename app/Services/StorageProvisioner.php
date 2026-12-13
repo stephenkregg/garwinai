@@ -22,13 +22,14 @@ final class StorageProvisioner
         $this->driver = match ($driver) {
             'local' => new LocalStorageDriver($projectRoot),
             'webdav' => new WebDavStorageDriver(),
+            'r2' => new R2StorageDriver(),
             'database' => new DatabaseStorageDriver(
                 $pdo ?? (function_exists('app_db')
                     ? app_db()
                     : throw new RuntimeException('Database storage requires a PDO connection.')),
                 $projectRoot
             ),
-            default => throw new RuntimeException('Unsupported APP_STORAGE_DRIVER. Use local, webdav, or database.'),
+            default => throw new RuntimeException('Unsupported APP_STORAGE_DRIVER. Use local, webdav, database, or r2.'),
         };
     }
 
@@ -80,10 +81,40 @@ final class StorageProvisioner
     public function filePathForUser(string $directoryName, string $folderName, string $fileName): string
     {
         if (!$this->driver instanceof LocalStorageDriver) {
-            throw new RuntimeException('A WebDAV file has no local filesystem path.');
+            throw new RuntimeException('Files in remote storage have no local filesystem path.');
         }
 
         return $this->driver->filePathForUser($directoryName, $folderName, $fileName);
+    }
+
+    /**
+     * Size and modified time of one file, for any storage driver. Returns null when the file is missing.
+     *
+     * @return array{size: int, modified_at: int}|null
+     */
+    public function fileDetailsForUser(string $directoryName, string $folderName, string $fileName): ?array
+    {
+        if ($this->driver instanceof LocalStorageDriver) {
+            $path = $this->driver->filePathForUser($directoryName, $folderName, $fileName);
+            if (!is_file($path)) {
+                return null;
+            }
+
+            return ['size' => (int) filesize($path), 'modified_at' => (int) filemtime($path)];
+        }
+
+        foreach ($this->driver->listContents($directoryName, $folderName) as $entry) {
+            if ($entry['type'] === 'file' && $entry['name'] === $fileName) {
+                return ['size' => $entry['size'], 'modified_at' => $entry['modified_at']];
+            }
+        }
+
+        return null;
+    }
+
+    public function driver(): StorageDriver
+    {
+        return $this->driver;
     }
 
     public function fileSizeForUser(string $directoryName, string $folderName, string $fileName): int

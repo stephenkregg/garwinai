@@ -160,6 +160,26 @@ assertTrue(
     !$webdavReadiness['ready'] && str_contains($webdavReadiness['detail'], 'HTTPS WebDAV endpoint'),
     'WebDAV must be selected explicitly and reject insecure or incomplete endpoint configuration.'
 );
+putenv('APP_STORAGE_DRIVER=r2');
+putenv('R2_ACCOUNT_ID=not-an-account');
+putenv('R2_ACCESS_KEY_ID=r2-test');
+putenv('R2_SECRET_ACCESS_KEY=not-a-real-secret');
+putenv('R2_BUCKET=onsloai-test');
+$r2Readiness = (new StorageProvisioner(dirname(__DIR__)))->readiness($pdo);
+assertTrue(
+    !$r2Readiness['ready'] && str_contains($r2Readiness['detail'], 'Cloudflare R2'),
+    'R2 storage must be selected explicitly and reject an incomplete account configuration.'
+);
+putenv('R2_ENDPOINT=http://r2.example.test');
+assertTrue(
+    !(new StorageProvisioner(dirname(__DIR__)))->readiness($pdo)['ready'],
+    'R2 storage must refuse an insecure http endpoint.'
+);
+putenv('R2_ENDPOINT');
+putenv('R2_ACCOUNT_ID');
+putenv('R2_ACCESS_KEY_ID');
+putenv('R2_SECRET_ACCESS_KEY');
+putenv('R2_BUCKET');
 putenv('APP_STORAGE_DRIVER');
 putenv('APP_STORAGE_WEBDAV_URL');
 putenv('APP_STORAGE_WEBDAV_USERNAME');

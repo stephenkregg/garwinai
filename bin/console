@@ -44,5 +44,102 @@ if ($command === 'admin:bootstrap') {
     exit(0);
 }
 
-fwrite(STDERR, "Usage: php bin/console migrate|key:generate|admin:bootstrap\n");
+if ($command === 'storage:copy-to-r2') {
+    // Copies every storage drive's files from this server (local folders and database-stored files)
+    // into each drive's own area of the Cloudflare R2 bucket. Safe to run again: existing copies are replaced.
+    $dryRun = in_array('--dry-run', $argv, true);
+    $r2 = new App\Services\R2StorageDriver();
+    $readiness = $r2->readiness($pdo);
+    if (!$dryRun && str_contains($readiness['detail'], 'missing or invalid')) {
+        fwrite(STDERR, $readiness['detail'] . "\n" . $readiness['fix'] . "\n");
+        exit(2);
+    }
+
+    $configured = App\Support\Env::get('GARWIN_STORAGE_PATH', 'var/private-storage');
+    $localRoot = (str_starts_with($configured, '/') ? $configured : dirname(__DIR__) . '/' . $configured)
+        . '/ACSD-73h5ZXp1Q';
+    $folderPattern = '/\A[A-Za-z0-9 _-]{1,64}\z/';
+    $copied = 0;
+    $bytes = 0;
+    $skipped = 0;
+
+    foreach ($pdo->query('SELECT storage_key FROM storage_drives ORDER BY storage_key')->fetchAll(PDO::FETCH_COLUMN) as $storageKey) {
+        $storageKey = (string) $storageKey;
+        $files = [];
+        $drivePath = $localRoot . '/' . $storageKey;
+        if (is_dir($drivePath) && !is_link($drivePath)) {
+            foreach (scandir($drivePath) ?: [] as $folder) {
+                if ($folder === '.' || $folder === '..' || !is_dir($drivePath . '/' . $folder) || is_link($drivePath . '/' . $folder)) {
+                    continue;
+                }
+                if (preg_match($folderPattern, $folder) !== 1) {
+                    fwrite(STDERR, "Skipped folder with unsupported name: {$storageKey}/{$folder}\n");
+                    $skipped++;
+                    continue;
+                }
+                $files[$folder] ??= [];
+                foreach (scandir($drivePath . '/' . $folder) ?: [] as $file) {
+                    $path = $drivePath . '/' . $folder . '/' . $file;
+                    if (is_file($path) && !is_link($path)) {
+                        $files[$folder][$file] = ['path' => $path];
+                    }
+                }
+            }
+        }
+
+        try {
+            $blobs = $pdo->prepare('SELECT folder_name, file_name FROM storage_blobs WHERE storage_key = :storage_key');
+            $blobs->execute(['storage_key' => $storageKey]);
+            foreach ($blobs->fetchAll(PDO::FETCH_ASSOC) as $blob) {
+                $files[(string) $blob['folder_name']][(string) $blob['file_name']] = ['blob' => true];
+            }
+        } catch (PDOException) {
+            // No database-stored files on this installation.
+        }
+
+        $folders = array_values(array_filter(array_keys($files), static fn (string $f): bool => preg_match($folderPattern, $f) === 1));
+        $fileCount = array_sum(array_map('count', $files));
+        fwrite(STDOUT, "{$storageKey}: " . count($folders) . " folders, {$fileCount} files\n");
+        if ($dryRun) {
+            continue;
+        }
+
+        $r2->ensureDrive($storageKey, $folders);
+        foreach ($files as $folder => $folderFiles) {
+            foreach ($folderFiles as $file => $source) {
+                $temporary = null;
+                try {
+                    $path = $source['path'] ?? null;
+                    if ($path === null) {
+                        $temporary = tempnam(sys_get_temp_dir(), 'r2copy');
+                        $stream = fopen($temporary, 'wb');
+                        (new App\Services\DatabaseStorageDriver($pdo, dirname(__DIR__)))
+                            ->streamFileForUser($storageKey, (string) $folder, (string) $file, $stream);
+                        fclose($stream);
+                        $path = $temporary;
+                    }
+                    $bytes += $r2->putLocalFile($storageKey, (string) $folder, (string) $file, $path, true);
+                    $copied++;
+                } catch (Throwable $exception) {
+                    fwrite(STDERR, "Could not copy {$storageKey}/{$folder}/{$file}: {$exception->getMessage()}\n");
+                    $skipped++;
+                } finally {
+                    if ($temporary !== null && is_file($temporary)) {
+                        unlink($temporary);
+                    }
+                }
+            }
+        }
+    }
+
+    if ($dryRun) {
+        fwrite(STDOUT, "Dry run only: nothing was copied.\n");
+        exit(0);
+    }
+    fwrite(STDOUT, "Copied {$copied} files (" . number_format($bytes) . " bytes) to Cloudflare R2. Problems: {$skipped}.\n");
+    fwrite(STDOUT, "Your original files were left in place. Set APP_STORAGE_DRIVER=r2 in .env to start using R2.\n");
+    exit($skipped > 0 ? 1 : 0);
+}
+
+fwrite(STDERR, "Usage: php bin/console migrate|key:generate|admin:bootstrap|storage:copy-to-r2 [--dry-run]\n");
 exit(2);
