@@ -28,7 +28,7 @@ final class TwilioSmsService
 
         $accountSid = $credentials['account_sid'];
         $endpoint = 'https://api.twilio.com/2010-04-01/Accounts/' . rawurlencode($accountSid) . '/Messages.json';
-        $body = 'Join my Garwin AI team: ' . rtrim($appUrl, '/')
+        $body = 'Join my Onslo AI team: ' . rtrim($appUrl, '/')
             . '/team/invitations/phone?token=' . rawurlencode($token);
         $request = curl_init($endpoint);
         if ($request === false) {
@@ -50,7 +50,7 @@ final class TwilioSmsService
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_HTTPHEADER => ['Content-Type: application/x-www-form-urlencoded'],
-            CURLOPT_USERAGENT => 'GarwinAI-Twilio/1.0',
+            CURLOPT_USERAGENT => 'OnsloAI-Twilio/1.0',
         ]);
         $response = curl_exec($request);
         $status = (int) curl_getinfo($request, CURLINFO_RESPONSE_CODE);

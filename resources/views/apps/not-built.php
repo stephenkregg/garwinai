@@ -8,5 +8,5 @@
 
 <section class="settings-card empty-app">
     <h2><?= e($baseAppName) ?> isn't available yet</h2>
-    <p class="page-subtitle">This app is part of the Garwin AI base platform and is still being built. It will open here when it's ready.</p>
+    <p class="page-subtitle">This app is part of the Onslo AI base platform and is still being built. It will open here when it's ready.</p>
 </section>

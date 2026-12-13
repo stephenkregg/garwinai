@@ -2,7 +2,7 @@
     <div>
         <p class="eyebrow">MESSENGER</p>
         <h1><?= e($viewLabel) ?> messages</h1>
-        <p class="page-subtitle">Messages from other Garwin AI members.</p>
+        <p class="page-subtitle">Messages from other Onslo AI members.</p>
     </div>
     <a class="button button-small" href="/messenger/compose">Compose New Message</a>
 </section>

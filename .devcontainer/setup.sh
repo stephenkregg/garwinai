@@ -20,5 +20,5 @@ php bin/console migrate
 php bin/console admin:bootstrap || true
 
 echo
-echo "GarwinAI is set up. Super Admin login: $(grep '^GARWIN_ADMIN_EMAIL=' .env | cut -d= -f2)"
+echo "Onslo AI is set up. Super Admin login: $(grep '^GARWIN_ADMIN_EMAIL=' .env | cut -d= -f2)"
 echo "The password is GARWIN_ADMIN_PASSWORD in the .env file."

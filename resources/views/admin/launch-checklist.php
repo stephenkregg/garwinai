@@ -4,7 +4,7 @@
             <header class="launch-dialog-header">
                 <div>
                     <p class="eyebrow">SUPER ADMIN SETUP</p>
-                    <h2 id="launch-dialog-title">Before Garwin AI is ready</h2>
+                    <h2 id="launch-dialog-title">Before Onslo AI is ready</h2>
                     <p>Verify platform requirements and configure the required APIs. Launch-ready status does not deploy the site.</p>
                 </div>
                 <form method="post" action="/admin/launch/dismiss">

@@ -8,7 +8,7 @@ $quotaGb = rtrim(rtrim(number_format(((int) ($account['quota_bytes'] ?? 0)) / 10
     <div>
         <p class="eyebrow">YOUR ACCOUNT</p>
         <h1>Profile</h1>
-        <p class="page-subtitle">How your account looks across Garwin AI.</p>
+        <p class="page-subtitle">How your account looks across Onslo AI.</p>
     </div>
 </section>
 
@@ -21,7 +21,7 @@ $quotaGb = rtrim(rtrim(number_format(((int) ($account['quota_bytes'] ?? 0)) / 10
 </section>
 
 <section class="account-details">
-    <div><span class="detail-label">GarwinAI ID</span><strong><?= e($user['user_id']) ?></strong></div>
+    <div><span class="detail-label">Onslo AI ID</span><strong><?= e($user['user_id']) ?></strong></div>
     <div><span class="detail-label">Membership</span><strong><?= e((string) ($account['plan_name'] ?? 'Free')) ?></strong></div>
     <div><span class="detail-label">Member since</span><strong><?= e($memberSince) ?></strong></div>
     <div><span class="detail-label">Storage</span><strong><?= e($usedGb) ?> GB of <?= e($quotaGb) ?> GB</strong></div>

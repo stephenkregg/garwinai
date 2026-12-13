@@ -98,7 +98,7 @@ final class StripeApiClient
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
-            CURLOPT_USERAGENT => 'GarwinAI-Billing/1.0',
+            CURLOPT_USERAGENT => 'OnsloAI-Billing/1.0',
         ];
         if ($method !== 'GET') {
             $options[CURLOPT_POSTFIELDS] = http_build_query($parameters);

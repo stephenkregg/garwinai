@@ -19,7 +19,7 @@ final class DashboardController
         'weather' => ['Weather', 'weather', 'Weather for your location, found automatically.'],
         'messages' => ['Messages', 'messenger', 'Your newest unread messages.'],
         'notifications' => ['Notifications', 'bell', 'Updates about your workspace.'],
-        'support' => ['Support', 'help', 'Get help from the Garwin AI team.'],
+        'support' => ['Support', 'help', 'Get help from the Onslo AI team.'],
     ];
     private const DEFAULT_LAYOUT = ['welcome', 'overview', 'notify', 'clock', 'files', 'weather'];
     private const DEFAULT_SIZES = ['welcome' => 'full', 'overview' => 'wide', 'messages' => 'wide'];

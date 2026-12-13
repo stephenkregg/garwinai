@@ -72,7 +72,7 @@ final class StripeBillingService
                     'currency' => 'usd',
                     'unit_amount' => $plan['price_cents'],
                     'recurring' => ['interval' => $plan['billing_interval']],
-                    'product_data' => ['name' => 'GarwinAI Pro membership'],
+                    'product_data' => ['name' => 'Onslo AI Pro membership'],
                 ],
             ]],
             'metadata' => [
@@ -447,7 +447,7 @@ final class StripeBillingService
                     'price_data' => [
                         'currency' => 'usd',
                         'unit_amount' => $package['price_cents'],
-                        'product_data' => ['name' => 'GarwinAI ' . $package['label']],
+                        'product_data' => ['name' => 'Onslo AI ' . $package['label']],
                     ],
                 ]],
                 'metadata' => ['ai_token_purchase_id' => $purchaseId],
@@ -572,7 +572,7 @@ final class StripeBillingService
                         'currency' => 'usd',
                         'unit_amount' => $package['price_cents'],
                         'recurring' => ['interval' => 'month'],
-                        'product_data' => ['name' => 'GarwinAI ' . $package['label'] . ' storage'],
+                        'product_data' => ['name' => 'Onslo AI ' . $package['label'] . ' storage'],
                     ],
                 ]],
                 'metadata' => $metadata,

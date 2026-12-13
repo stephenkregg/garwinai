@@ -33,7 +33,7 @@
     <div>
         <p class="eyebrow">LAUNCH CONTROL</p>
         <h2><?= $isLaunched ? 'Launch-ready state is active' : 'Complete the launch checklist' ?></h2>
-        <p>Provider credentials are tested against their live APIs. Launch-ready only records configuration readiness in Garwin AI; it does not deploy the site or enable unfinished billing, email, or AI features.</p>
+        <p>Provider credentials are tested against their live APIs. Launch-ready only records configuration readiness in Onslo AI; it does not deploy the site or enable unfinished billing, email, or AI features.</p>
     </div>
     <a class="button" href="/admin/settings?tab=launch"><?= $isLaunched ? 'Review launch settings' : 'Configure launch checklist' ?> <span aria-hidden="true">→</span></a>
 </section>

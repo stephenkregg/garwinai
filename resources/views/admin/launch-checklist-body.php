@@ -88,13 +88,13 @@
 <div class="launch-action-panel">
     <div>
         <p class="eyebrow">IN-APP STATUS</p>
-        <h3><?= $isLaunched ? 'Garwin AI is marked launch-ready' : 'Ready to mark the platform launch-ready?' ?></h3>
+        <h3><?= $isLaunched ? 'Onslo AI is marked launch-ready' : 'Ready to mark the platform launch-ready?' ?></h3>
         <p>This does not deploy code, configure DNS, or activate incomplete product integrations.</p>
     </div>
     <form method="post" action="/admin/launch">
         <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
         <button class="button" type="submit" <?= $isLaunched || count(array_filter($requirements, static fn (array $requirement): bool => $requirement['required'] && $requirement['ready'])) !== count(array_filter($requirements, static fn (array $requirement): bool => $requirement['required'])) ? 'disabled' : '' ?>>
-            <?= $isLaunched ? 'Already launch-ready' : 'Launch Garwin AI' ?>
+            <?= $isLaunched ? 'Already launch-ready' : 'Launch Onslo AI' ?>
         </button>
     </form>
 </div>

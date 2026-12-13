@@ -137,4 +137,4 @@
     </div>
 </section>
 
-<p class="field-hint">Payments are handled by Stripe. Card details are never stored by GarwinAI. Membership access is updated only after a verified Stripe webhook.</p>
+<p class="field-hint">Payments are handled by Stripe. Card details are never stored by Onslo AI. Membership access is updated only after a verified Stripe webhook.</p>

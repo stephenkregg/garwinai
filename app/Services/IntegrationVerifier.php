@@ -65,7 +65,7 @@ final class IntegrationVerifier
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
-            CURLOPT_USERAGENT => 'GarwinAI-Integration-Check/1.0',
+            CURLOPT_USERAGENT => 'OnsloAI-Integration-Check/1.0',
         ]);
         if ($username !== null) {
             curl_setopt($request, CURLOPT_USERPWD, $username . ':' . $password);
@@ -193,7 +193,7 @@ final class IntegrationVerifier
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
-            CURLOPT_USERAGENT => 'GarwinAI-Integration-Check/1.0',
+            CURLOPT_USERAGENT => 'OnsloAI-Integration-Check/1.0',
         ]);
         $response = curl_exec($request);
         $status = (int) curl_getinfo($request, CURLINFO_RESPONSE_CODE);
