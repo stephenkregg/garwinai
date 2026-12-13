@@ -458,8 +458,8 @@ if ($navigation !== null) {
     <header class="public-header">
         <a class="brand" href="/"><img src="/assets/images/logo.png?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/images/logo.png') ?>" alt="ONSLO AI"></a>
         <nav aria-label="Account navigation">
-            <a class="text-link" href="/login">Sign in</a>
-            <a class="button button-small" href="/register">Start free</a>
+            <a class="text-link header-login" href="/login">Login</a>
+            <a class="button button-small header-cta" href="/register">Get Started FREE</a>
         </nav>
     </header>
     <main class="public-main"><?= $content ?></main>
