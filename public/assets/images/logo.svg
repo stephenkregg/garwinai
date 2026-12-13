@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 169" role="img" aria-labelledby="title">
+  <title id="title">ONSLO AI</title>
+  <g transform="translate(8 8)">
+    <rect x="2" y="2" width="149" height="149" rx="34" fill="#f4f5f7" stroke="#e1e4e8" stroke-width="5"/>
+    <path d="M91 41c-28-10-59 5-69 33-10 29 5 60 34 70 18 6 38 2 52-10l-18-18c-10 8-24 10-36 6-17-6-26-25-20-42 6-18 24-27 42-21l16-18Z" fill="#17191d"/>
+    <path d="M102 69v20h20v18h-20v20H84v-20H64V89h20V69Z" fill="#246bce"/>
+  </g>
+  <text x="186" y="122" fill="#246bce" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="104" font-weight="680" letter-spacing="-7">ONSLO</text>
+  <text x="578" y="122" fill="#17191d" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="104" font-weight="680" letter-spacing="-7">AI</text>
+</svg>
