@@ -63,9 +63,23 @@
                 </aside>
             </div>
         </div>
-        <div class="hx-float hx-float-top" aria-hidden="true">
-            <span class="hx-float-icon hx-orange"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span>
-            <div><strong>Meeting booked</strong><span>Tue · 10:00 AM · 5 guests</span></div>
+        <div class="hx-toasts" aria-hidden="true">
+            <div class="hx-float hx-toast hx-toast-1">
+                <span class="hx-float-icon hx-orange"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span>
+                <div><strong>Meeting booked</strong><span>Tue · 10:00 AM · 5 guests</span></div>
+            </div>
+            <div class="hx-float hx-toast hx-toast-2">
+                <span class="hx-float-icon hx-amber"><svg viewBox="0 0 24 24"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M11 3v3"/></svg></span>
+                <div><strong>Coffee with James</strong><span>Today · 3:30 PM · Added to Calendar</span></div>
+            </div>
+            <div class="hx-float hx-toast hx-toast-3">
+                <span class="hx-float-icon hx-pink"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg></span>
+                <div><strong>New video uploaded</strong><span>Product-demo.mp4 · Storage</span></div>
+            </div>
+            <div class="hx-float hx-toast hx-toast-4">
+                <span class="hx-float-icon hx-purple"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M18 8v6M15 11h6"/></svg></span>
+                <div><strong>Team member invited</strong><span>Sarah K. · Editor access</span></div>
+            </div>
         </div>
         <div class="hx-float hx-float-bottom" aria-hidden="true">
             <span class="hx-float-icon hx-blue"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-8M15 8h5v5"/></svg></span>
