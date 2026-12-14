@@ -288,6 +288,20 @@ document.addEventListener('change', (event) => {
     });
     markCut();
 
+    // ---------- X out of the Storage middle window ----------
+    const layoutEl = page.querySelector('.gd-layout');
+    const sideOpen = page.querySelector('[data-gd-side-open]');
+    const setSide = (open) => {
+        layoutEl?.classList.toggle('gd-side-hidden', !open);
+        if (sideOpen) { sideOpen.hidden = open; }
+        try { localStorage.setItem('onslo-storage-side', open ? '1' : '0'); } catch { /* ignore */ }
+    };
+    let sideStartsOpen = true;
+    try { sideStartsOpen = localStorage.getItem('onslo-storage-side') !== '0'; } catch { sideStartsOpen = true; }
+    setSide(sideStartsOpen);
+    page.querySelector('[data-gd-side-close]')?.addEventListener('click', () => setSide(false));
+    sideOpen?.addEventListener('click', () => setSide(true));
+
     // ---------- Drive tools: Split, Duplicate, Settings ----------
     page.querySelectorAll('[data-gd-open-dialog]').forEach((button) => {
         button.addEventListener('click', () => page.querySelector(`[data-gd-dialog="${button.dataset.gdOpenDialog}"]`)?.showModal());

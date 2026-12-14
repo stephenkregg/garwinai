@@ -58,6 +58,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
              role="separator" aria-orientation="vertical" aria-label="Resize the Storage window" tabindex="0" title="Drag to resize. Double-click to reset."></div>
         <aside class="gd-side" aria-label="Storage">
             <header class="gd-side-head">
+                <button class="gd-side-close" type="button" data-gd-side-close aria-label="Close the Storage window" title="Close window"><?= $gdIcon('close') ?></button>
                 <span class="gd-side-icon"><?= $gdIcon('storage') ?></span>
                 <h1>Storage</h1>
             </header>
@@ -117,6 +118,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
             <?php endif; ?>
 
             <div class="gd-toolbar">
+                <button class="gd-tool gd-side-open" type="button" data-gd-side-open title="Show Storage window" aria-label="Show the Storage window" hidden><?= $gdIcon('sidebar') ?><span>Show Storage window</span></button>
                 <?php if ($canWriteDrive): ?>
                     <button class="gd-tool" type="button" data-gd-new-folder title="New Folder"><svg class="gd-new-folder-icon" viewBox="0 0 28 24" aria-hidden="true"><path fill="#f6b21b" d="M2 4.5A2.5 2.5 0 0 1 4.5 2h5.2c.7 0 1.3.3 1.8.8L13 4.3h8.5A2.5 2.5 0 0 1 24 6.8v11.7a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 2 18.5z"/><path fill="#fcc934" d="M2 8.5A2.5 2.5 0 0 1 4.5 6h17A2.5 2.5 0 0 1 24 8.5v10a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 2 18.5z"/><circle cx="21.5" cy="17.5" r="5.5" fill="#16a34a" stroke="#fff" stroke-width="1.5"/><path d="M21.5 14.8v5.4M18.8 17.5h5.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg><span>New Folder</span></button>
                 <?php endif; ?>

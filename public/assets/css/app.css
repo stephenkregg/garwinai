@@ -2666,3 +2666,12 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 /* Messenger: orange icon with white symbol */
 .module-pane-messenger .module-pane-identity > .icon-tile { background: #f97316 !important; color: #fff !important; }
 .module-pane-messenger .module-pane-identity > .icon-tile .icon-tile-svg { stroke: #fff !important; }
+
+/* Storage: X out of the middle window */
+.gd-side-head { position: relative; }
+.gd-side-close { position: absolute; top: 2px; right: 0; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #d4d7dc; cursor: pointer; }
+.gd-side-close:hover { background: #eceef1; color: #5f6368; }
+.gd-side-close .nav-icon { width: 16px; height: 16px; }
+.gd-layout.gd-side-hidden { grid-template-columns: minmax(0, 1fr) !important; }
+.gd-layout.gd-side-hidden .gd-side, .gd-layout.gd-side-hidden .gd-side-resizer { display: none; }
+.gd-side-open[hidden] { display: none !important; }
