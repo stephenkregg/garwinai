@@ -2619,3 +2619,9 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .sidebar-toggle svg, .module-pane-toggle svg, .main-pane-toggle svg { color: #d4d7dc !important; }
 .sidebar-toggle:hover, .module-pane-toggle:hover, .main-pane-toggle:hover, .gd-tree-toggle:hover,
 .sidebar-toggle:hover svg, .module-pane-toggle:hover svg, .main-pane-toggle:hover svg { color: #9aa0a6 !important; }
+/* My Apps page: much smaller heading */
+.my-apps-header { gap: 10px; }
+.my-apps-header > .icon-tile { width: 32px !important; height: 32px !important; border-radius: 8px; }
+.my-apps-header > .icon-tile .icon-tile-svg { width: 18px !important; height: 18px !important; }
+.my-apps-header h1 { font-size: 21px !important; }
+.my-apps-header .page-subtitle { font-size: 12.5px; }
