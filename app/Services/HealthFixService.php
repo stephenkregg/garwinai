@@ -103,7 +103,7 @@ final class HealthFixService
                     return [true, 'APP_KEY is already set. Nothing to change.'];
                 }
                 $tried[] = 'Created a new random APP_KEY and saved it in the server .env (a backup copy of .env was made first).';
-                $this->writeAppKey('base64:' . base64_encode(random_bytes(32)));
+                \App\Support\AppKey::write($this->projectRoot, 'base64:' . base64_encode(random_bytes(32)));
 
                 return [true, 'APP_KEY is set. You can now save API keys (Settings → Launch Checklist → Save & verify). Don\'t change or delete it later, or saved keys can\'t be read.'];
 
@@ -327,39 +327,6 @@ final class HealthFixService
                 'Open the page the Fix link points to and follow the message shown: ' . $issue['detail'],
             ],
         };
-    }
-
-    /**
-     * Adds APP_KEY to the server .env. Only ever called when there is no valid key, so nothing
-     * encrypted with an old key can exist. A timestamped backup of .env is written first.
-     */
-    private function writeAppKey(string $value): void
-    {
-        $path = $this->projectRoot . '/.env';
-        $current = is_file($path) ? file_get_contents($path) : '';
-        if ($current === false) {
-            throw new RuntimeException('Could not read the .env file. Check its permissions in cPanel File Manager.');
-        }
-        $backup = $this->projectRoot . '/.env.backup-' . gmdate('Ymd-His');
-        if (is_file($path) && !copy($path, $backup)) {
-            throw new RuntimeException('Could not back up .env before changing it, so nothing was changed.');
-        }
-        if (is_file($backup)) {
-            @chmod($backup, 0600);
-        }
-        $line = 'APP_KEY=' . $value;
-        $updated = preg_match('/^\s*(?:export\s+)?APP_KEY\s*=.*$/m', $current) === 1
-            ? (string) preg_replace('/^\s*(?:export\s+)?APP_KEY\s*=.*$/m', $line, $current, 1)
-            : rtrim($current, "\r\n") . ($current === '' ? '' : "\n") . $line . "\n";
-        if (file_put_contents($path, $updated, LOCK_EX) === false) {
-            throw new RuntimeException('The .env file is not writable by the website. Add the APP_KEY by hand (see the steps).');
-        }
-        @chmod($path, 0600);
-        putenv($line);
-        $_ENV['APP_KEY'] = $value;
-        if (!(new ApiSecretCipher())->isConfigured()) {
-            throw new RuntimeException('APP_KEY was written but is not being picked up. Check the .env file in cPanel.');
-        }
     }
 
     private function recentErrorLines(): string

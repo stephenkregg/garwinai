@@ -11,14 +11,7 @@ final class ApiSecretCipher
 {
     public function isConfigured(): bool
     {
-        $configured = Env::get('APP_KEY');
-        if ($configured === null || !str_starts_with($configured, 'base64:')) {
-            return false;
-        }
-
-        $key = base64_decode(substr($configured, 7), true);
-
-        return is_string($key) && strlen($key) === 32;
+        return \App\Support\AppKey::isValid(Env::get('APP_KEY'));
     }
 
     public function encrypt(string $value): string
@@ -72,9 +65,12 @@ final class ApiSecretCipher
 
     private function key(): string
     {
+        if (!$this->isConfigured()) {
+            \App\Support\AppKey::ensure(dirname(__DIR__, 2));
+        }
         $configured = Env::get('APP_KEY');
         if (!$this->isConfigured() || $configured === null) {
-            throw new RuntimeException('Set a valid APP_KEY before saving provider credentials.');
+            throw new RuntimeException('The website could not create its encryption key (APP_KEY) because .env is not writable. See System Health → Fix for the steps.');
         }
 
         $key = base64_decode(substr($configured, 7), true);
