@@ -136,7 +136,17 @@ final class DemoUserService
         return $stats;
     }
 
-    public function removeAll(): int
+    /** Removes up to $limit demo users (for the progress bar); returns how many were removed. */
+    public function removeBatch(int $limit): int
+    {
+        $ids = $this->pdo->query('SELECT id FROM users WHERE is_demo = 1 ORDER BY id LIMIT ' . max(1, min(100, $limit)))
+            ->fetchAll(PDO::FETCH_COLUMN);
+
+        return $ids === [] ? 0 : $this->removeAll(array_map('intval', $ids));
+    }
+
+    /** @param list<int>|null $onlyIds */
+    public function removeAll(?array $onlyIds = null): int
     {
         $rows = $this->pdo->query(
             'SELECT u.id, u.user_id, s.storage_key
@@ -144,6 +154,9 @@ final class DemoUserService
              JOIN storage_accounts s ON s.user_id = u.id
              WHERE u.is_demo = 1'
         )->fetchAll(PDO::FETCH_ASSOC);
+        if ($onlyIds !== null) {
+            $rows = array_values(array_filter($rows, static fn (array $row): bool => in_array((int) $row['id'], $onlyIds, true)));
+        }
         foreach ($rows as $row) {
             if (preg_match('/\AUCSD-(?:[A-Za-z0-9]{9}|[A-Za-z0-9]{12})-001\z/', (string) $row['storage_key']) !== 1) {
                 throw new RuntimeException('Demo-user storage ownership validation failed; no accounts were removed.');
@@ -153,6 +166,16 @@ final class DemoUserService
             $this->storage->removeForUser((string) $row['storage_key']);
         }
 
+        if ($onlyIds !== null) {
+            $delete = $this->pdo->prepare('DELETE FROM users WHERE is_demo = 1 AND id = :id');
+            $removed = 0;
+            foreach ($onlyIds as $id) {
+                $delete->execute(['id' => $id]);
+                $removed += $delete->rowCount();
+            }
+
+            return $removed;
+        }
         $delete = $this->pdo->prepare('DELETE FROM users WHERE is_demo = 1');
         $delete->execute();
 

@@ -141,6 +141,26 @@
                 </div>
                 <p class="field-hint" data-console-status>Live</p>
             </section>
+            <section class="admin-panel console-panel">
+                <p class="eyebrow">USING THE APP NOW</p>
+                <h2>Online <span class="tab-count" data-online-count><?= e((string) count($consoleOnline)) ?></span></h2>
+                <p class="field-hint">Members active in the last 5 minutes. Updates live.</p>
+                <ul class="online-list" data-online-list>
+                    <?php if ($consoleOnline === []): ?>
+                        <li class="online-empty">Nobody else is using the app right now.</li>
+                    <?php endif; ?>
+                    <?php foreach ($consoleOnline as $person): ?>
+                        <li>
+                            <span class="health-dot health-dark-green"></span>
+                            <a href="/admin?section=members&amp;id=<?= e((string) $person['id']) ?>"><?= e($person['name']) ?></a>
+                            <code><?= e($person['user_id']) ?></code>
+                            <?php if ($person['is_admin']): ?><span class="member-type member-type-admin">Admin</span><?php endif; ?>
+                            <?php if ($person['is_demo']): ?><span class="demo-tag">demo</span><?php endif; ?>
+                            <small>active <?= e($person['last_seen']) ?> UTC</small>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
         <?php elseif ($section === 'terminal'): ?>
             <section class="admin-panel console-panel">
                 <div class="console-head">

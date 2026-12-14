@@ -190,6 +190,7 @@ $router->post('/admin/demo-users/create', [$admin, 'createDemoUsers']);
 $router->post('/admin/demo-users/remove', [$admin, 'removeDemoUsers']);
 $router->post('/admin/demo-apps/create', [$admin, 'createDemoApps']);
 $router->post('/admin/demo-apps/remove', [$admin, 'removeDemoApps']);
+$router->post('/admin/demo/batch', [$admin, 'demoBatch']);
 $router->post('/admin/membership-plans', [$admin, 'saveMembershipPlan']);
 
 $path = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);

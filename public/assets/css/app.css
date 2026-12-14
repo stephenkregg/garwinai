@@ -1802,3 +1802,13 @@ body.offline-page { min-height: 100vh; display: grid; place-items: center; margi
 .notice-card h3 { margin: 2px 0 6px; font-size: 15px; }
 .notice-card p { margin: 0 0 12px; color: #374151; font-size: 13px; white-space: pre-wrap; }
 .members-table th, .member-status { white-space: nowrap; }
+.online-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.online-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.online-list small { color: var(--muted); }
+.online-list .online-empty { color: var(--muted); }
+.demo-progress { display: grid; gap: 6px; }
+.demo-progress[hidden] { display: none; }
+.demo-progress-track { height: 12px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
+.demo-progress-fill { width: 0; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2563eb, #22c55e); transition: width .35s ease; }
+.demo-progress span { color: var(--muted); font-size: 12px; }
+.demo-progress.is-error .demo-progress-fill { background: #dc2626; }

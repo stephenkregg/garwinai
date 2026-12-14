@@ -2,6 +2,58 @@ document.addEventListener('submit', (event) => {
     const message = event.target instanceof HTMLFormElement ? event.target.dataset.confirm : null;
     if (message && !window.confirm(message)) {
         event.preventDefault();
+        event.stopImmediatePropagation();
+    }
+});
+
+// Demo users / apps: add or remove in small batches and show a status bar.
+document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.dataset.demoJob || event.defaultPrevented) {
+        return;
+    }
+    event.preventDefault();
+    const panel = form.closest('.demo-tool');
+    const bar = panel?.querySelector('[data-demo-progress]');
+    const fill = panel?.querySelector('[data-demo-fill]');
+    const text = panel?.querySelector('[data-demo-text]');
+    const job = form.dataset.demoJob;
+    const total = Math.max(1, Number(form.dataset.demoTotal || 1));
+    const size = Math.max(1, Number(form.dataset.demoSize || 10));
+    const label = form.dataset.demoLabel || 'items';
+    const adding = job.endsWith('-add');
+    const token = form.querySelector('input[name="_token"]')?.value || '';
+    document.querySelectorAll('.demo-tool button').forEach((button) => { button.disabled = true; });
+    if (bar) bar.hidden = false;
+    let done = 0;
+    const show = (message) => {
+        if (fill) fill.style.width = Math.min(100, Math.round((done / total) * 100)) + '%';
+        if (text) text.textContent = message;
+    };
+    show((adding ? 'Adding ' : 'Removing ') + label + '… 0 of ' + total);
+    try {
+        while (done < total) {
+            const body = new FormData();
+            body.append('_token', token);
+            body.append('job', job);
+            body.append('size', String(Math.min(size, total - done)));
+            const response = await fetch('/admin/demo/batch', { method: 'POST', body, credentials: 'same-origin', headers: { Accept: 'application/json' } });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.ok) {
+                throw new Error(data.error || 'Something went wrong.');
+            }
+            const step = adding ? Number(data.created || 0) : Number(data.removed || 0);
+            done += step;
+            if (step === 0) break;
+            show((adding ? 'Adding ' : 'Removing ') + label + '… ' + Math.min(done, total) + ' of ' + total);
+        }
+        done = total;
+        show('Done! ' + (adding ? 'Added ' : 'Removed ') + label + '. Refreshing…');
+        window.setTimeout(() => window.location.reload(), 1200);
+    } catch (error) {
+        bar?.classList.add('is-error');
+        show('Stopped: ' + error.message + ' Refresh the page to see what was done.');
+        document.querySelectorAll('.demo-tool button').forEach((button) => { button.disabled = false; });
     }
 });
 
@@ -53,6 +105,48 @@ document.addEventListener('submit', (event) => {
         feed.append(line);
     };
 
+    const onlineList = document.querySelector('[data-online-list]');
+    const onlineCount = document.querySelector('[data-online-count]');
+    const renderOnline = (people) => {
+        if (!onlineList) return;
+        onlineList.replaceChildren();
+        if (onlineCount) onlineCount.textContent = String(people.length);
+        if (people.length === 0) {
+            const empty = document.createElement('li');
+            empty.className = 'online-empty';
+            empty.textContent = 'Nobody else is using the app right now.';
+            onlineList.append(empty);
+            return;
+        }
+        people.forEach((person) => {
+            const item = document.createElement('li');
+            const dot = document.createElement('span');
+            dot.className = 'health-dot health-dark-green';
+            const link = document.createElement('a');
+            link.href = '/admin?section=members&id=' + encodeURIComponent(person.id);
+            link.textContent = person.name;
+            const code = document.createElement('code');
+            code.textContent = person.user_id;
+            item.append(dot, ' ', link, ' ', code, ' ');
+            if (person.is_admin) {
+                const tag = document.createElement('span');
+                tag.className = 'member-type member-type-admin';
+                tag.textContent = 'Admin';
+                item.append(tag, ' ');
+            }
+            if (person.is_demo) {
+                const tag = document.createElement('span');
+                tag.className = 'demo-tag';
+                tag.textContent = 'demo';
+                item.append(tag, ' ');
+            }
+            const when = document.createElement('small');
+            when.textContent = 'active ' + person.last_seen + ' UTC';
+            item.append(when);
+            onlineList.append(item);
+        });
+    };
+
     const poll = async () => {
         if (!paused) {
             try {
@@ -61,6 +155,7 @@ document.addEventListener('submit', (event) => {
                     const data = await response.json();
                     const atBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 40;
                     (data.events || []).forEach(addEvent);
+                    renderOnline(data.online || []);
                     since = data.now || since;
                     if (atBottom) scrollToEnd();
                     if (status) status.textContent = 'Live · last checked ' + new Date().toLocaleTimeString();

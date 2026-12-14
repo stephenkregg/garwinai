@@ -101,6 +101,34 @@ final class ActivityFeedService
         return array_slice($events, -$limit);
     }
 
+    /**
+     * Members active in the last 5 minutes (from "last seen"), newest first.
+     *
+     * @return list<array{id: int, user_id: string, name: string, last_seen: string, is_admin: bool, is_demo: bool}>
+     */
+    public function onlineUsers(): array
+    {
+        try {
+            $statement = $this->pdo->prepare(
+                'SELECT u.id, u.user_id, u.first_name, u.last_name, u.last_seen_at, u.is_demo, a.user_id AS admin_id
+                 FROM users u LEFT JOIN admin_users a ON a.user_id = u.id
+                 WHERE u.last_seen_at >= :since ORDER BY u.last_seen_at DESC LIMIT 200'
+            );
+            $statement->execute(['since' => gmdate('Y-m-d H:i:s', time() - 300)]);
+        } catch (\PDOException) {
+            return [];
+        }
+
+        return array_map(static fn (array $row): array => [
+            'id' => (int) $row['id'],
+            'user_id' => (string) $row['user_id'],
+            'name' => trim($row['first_name'] . ' ' . $row['last_name']),
+            'last_seen' => substr((string) $row['last_seen_at'], 11, 5),
+            'is_admin' => $row['admin_id'] !== null,
+            'is_demo' => (int) $row['is_demo'] === 1,
+        ], $statement->fetchAll(PDO::FETCH_ASSOC));
+    }
+
     /** Rewrites the SQLite-flavoured SQL above for MySQL/PostgreSQL. */
     private function portable(string $sql): string
     {

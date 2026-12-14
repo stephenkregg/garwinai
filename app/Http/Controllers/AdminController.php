@@ -70,6 +70,7 @@ final class AdminController
             'members' => $members,
             'consoleEvents' => $consoleEvents,
             'consoleTypes' => \App\Services\ActivityFeedService::TYPES,
+            'consoleOnline' => $section === 'console' ? (new \App\Services\ActivityFeedService(app_db()))->onlineUsers() : [],
             'terminalHistory' => $section === 'terminal' ? array_reverse((array) ($_SESSION['_admin_terminal'] ?? [])) : [],
             'terminalCommands' => \App\Services\AdminTerminalService::COMMANDS,
             'pinIsSet' => (new \App\Services\AdminPinService(app_db()))->isSet(),
@@ -113,6 +114,7 @@ final class AdminController
         echo json_encode([
             'now' => gmdate('Y-m-d H:i:s'),
             'events' => (new \App\Services\ActivityFeedService(app_db()))->since($since, 100),
+            'online' => (new \App\Services\ActivityFeedService(app_db()))->onlineUsers(),
         ], JSON_THROW_ON_ERROR);
     }
 
@@ -475,6 +477,44 @@ final class AdminController
         }
 
         redirect('/admin/settings?tab=demo-users');
+    }
+
+    /** One step of a demo add/remove, called repeatedly by the progress bar. Returns JSON. */
+    public function demoBatch(): void
+    {
+        header('Content-Type: application/json');
+        header('Cache-Control: no-store');
+        $user = current_user();
+        if ($user === null || !$user['is_admin']) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Admins only.']);
+
+            return;
+        }
+        if (!Csrf::isValid(isset($_POST['_token']) ? (string) $_POST['_token'] : null)) {
+            http_response_code(419);
+            echo json_encode(['error' => 'This page expired. Refresh and try again.']);
+
+            return;
+        }
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(300);
+        }
+        try {
+            $result = match ((string) ($_POST['job'] ?? '')) {
+                'users-add' => $this->demoUsers()->createRealistic(max(1, min(20, (int) ($_POST['size'] ?? 10)))),
+                'users-remove' => ['removed' => $this->demoUsers()->removeBatch(max(1, min(50, (int) ($_POST['size'] ?? 10))))],
+                'apps-add' => (new \App\Services\DemoAppService(app_db()))->create(max(1, min(25, (int) ($_POST['size'] ?? 5)))),
+                'apps-remove' => ['removed' => (new \App\Services\DemoAppService(app_db()))->removeAll()],
+                default => throw new InvalidArgumentException('Unknown demo job.'),
+            };
+            $result['remaining_users'] = $this->demoUsers()->count();
+            $result['remaining_apps'] = (new \App\Services\DemoAppService(app_db()))->count();
+            echo json_encode(['ok' => true] + $result, JSON_THROW_ON_ERROR);
+        } catch (\Throwable $exception) {
+            http_response_code(500);
+            echo json_encode(['error' => $exception->getMessage()]);
+        }
     }
 
     public function createDemoApps(): void
