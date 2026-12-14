@@ -173,8 +173,8 @@ if ($navigation !== null) {
     if ($moduleKey === 'calendar' && ($calendarSetup ?? null) !== null) {
         $modulePane = null;
     }
-    if ($currentPath === '/apps') {
-        // Apps home: My Apps fills the big window, so no narrow pane.
+    if ($currentPath === '/apps' || $currentPath === '/storage') {
+        // Apps home and Storage fill the big window, so no narrow pane.
         $modulePane = null;
     }
     if ($currentPath === '/assistant' && ($conversation ?? null) === null) {
