@@ -2559,3 +2559,7 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-quota progress.meter-warning::-moz-progress-bar { background: #f59e0b; }
 .gd-quota progress.meter-danger::-webkit-progress-value { background: #d93025; }
 .gd-quota progress.meter-danger::-moz-progress-bar { background: #d93025; }
+/* Big window: Trash is a plain black trash icon, no background */
+.gd-item-folder.is-trash .gd-trash-art { background: transparent; width: 52%; }
+.gd-item-folder.is-trash .gd-trash-art .nav-icon { width: 78%; height: 78%; color: #1f1f1f; stroke-width: 1.6; }
+.gd-items[data-view="list"] .gd-item-folder.is-trash .gd-trash-art { width: 26px; }

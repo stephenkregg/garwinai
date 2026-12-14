@@ -181,7 +181,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
                                             <?= $folderSvg ?>
                                         <?php endif; ?>
                                     </span>
-                                    <span class="gd-item-name"><?= e($folder) ?></span>
+                                    <span class="gd-item-name"><?= e($isTrash ? 'Trash' : $folder) ?></span>
                                 </a>
                                 <span class="gd-col"><?= e($formatDate($folderDates[$folder] ?? 0)) ?></span>
                                 <span class="gd-col"><?= e($formatDate((int) ($stats['modified'] ?? ($folderDates[$folder] ?? 0)))) ?></span>
