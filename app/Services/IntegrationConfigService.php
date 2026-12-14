@@ -56,6 +56,18 @@ final class IntegrationConfigService
         ],
     ];
 
+    /**
+     * Credentials that may also come from the environment (.env or .env.deploy).
+     * A value set here overrides the one saved in Admin -> Settings.
+     */
+    private const ENV_FALLBACKS = [
+        'stripe' => [
+            'secret_key' => ['STRIPE_SECRET_KEY', 'STRIPE_SECRET'],
+            'publishable_key' => ['STRIPE_PUBLISHABLE_KEY', 'STRIPE_PUBLIC_KEY', 'STRIPE_KEY'],
+            'webhook_secret' => ['STRIPE_WEBHOOK_SECRET', 'STRIPE_WEBHOOK_SIGNING_SECRET'],
+        ],
+    ];
+
     public function __construct(
         private readonly PDO $pdo,
         private readonly ApiSecretCipher $cipher
@@ -68,10 +80,60 @@ final class IntegrationConfigService
         return self::DEFINITIONS;
     }
 
-    /** @return array<string, string> */
+    /**
+     * Saved credentials with any environment values laid over them.
+     *
+     * @return array<string, string>
+     */
     public function credentials(string $provider): array
     {
         $this->definition($provider);
+        $fromEnvironment = $this->environmentCredentials($provider);
+        $complete = $fromEnvironment !== []
+            && count($fromEnvironment) === count(self::DEFINITIONS[$provider]['fields']);
+
+        try {
+            $stored = $this->storedCredentials($provider);
+        } catch (RuntimeException $exception) {
+            // Saved values can't be read (for example APP_KEY changed), but the
+            // environment supplies everything, so billing can still work.
+            if (!$complete) {
+                throw $exception;
+            }
+            $stored = [];
+        }
+
+        return array_merge($stored, $fromEnvironment);
+    }
+
+    /** True when every field for this provider is set in the environment. */
+    public function usesEnvironment(string $provider): bool
+    {
+        $this->definition($provider);
+
+        return count($this->environmentCredentials($provider)) === count(self::DEFINITIONS[$provider]['fields']);
+    }
+
+    /** @return array<string, string> */
+    private function environmentCredentials(string $provider): array
+    {
+        $values = [];
+        foreach (self::ENV_FALLBACKS[$provider] ?? [] as $field => $names) {
+            foreach ($names as $name) {
+                $value = trim((string) \App\Support\Env::get($name, ''));
+                if ($value !== '') {
+                    $values[$field] = $value;
+                    break;
+                }
+            }
+        }
+
+        return $values;
+    }
+
+    /** @return array<string, string> */
+    private function storedCredentials(string $provider): array
+    {
         $statement = $this->pdo->prepare(
             'SELECT credentials_json FROM integration_configs WHERE provider_key = :provider_key'
         );
@@ -101,7 +163,7 @@ final class IntegrationConfigService
     public function save(string $provider, array $input): void
     {
         $definition = $this->definition($provider);
-        $existing = $this->credentials($provider);
+        $existing = $this->storedCredentials($provider);
         $credentials = $existing;
         $changed = false;
 
@@ -144,7 +206,22 @@ final class IntegrationConfigService
         }
 
         if ($credentials === []) {
-            throw new \InvalidArgumentException('Enter provider credentials before saving.');
+            if (!$this->usesEnvironment($provider)) {
+                throw new \InvalidArgumentException('Enter provider credentials before saving.');
+            }
+            // Keys come from .env: keep a row so "Save & verify" can record the result.
+            if (!$this->hasProvider($provider)) {
+                $this->pdo->prepare(
+                    'INSERT INTO integration_configs (provider_key, credentials_json, updated_at)
+                     VALUES (:provider_key, :credentials_json, :updated_at)'
+                )->execute([
+                    'provider_key' => $provider,
+                    'credentials_json' => '{}',
+                    'updated_at' => gmdate('Y-m-d H:i:s'),
+                ]);
+            }
+
+            return;
         }
 
         $encrypted = [];
@@ -188,7 +265,7 @@ final class IntegrationConfigService
         ]);
     }
 
-    /** @return list<array{key: string, label: string, configured: bool, verified_at: ?string, last_tested_at: ?string, last_test_message: ?string, configured_fields: list<string>}> */
+    /** @return list<array{key: string, label: string, configured: bool, verified_at: ?string, last_tested_at: ?string, last_test_message: ?string, configured_fields: list<string>, from_environment: bool}> */
     public function statuses(): array
     {
         $statuses = [];
@@ -210,6 +287,7 @@ final class IntegrationConfigService
                 'last_tested_at' => $row['last_tested_at'] ?? null,
                 'last_test_message' => $row['last_test_message'] ?? null,
                 'configured_fields' => $configuredFields,
+                'from_environment' => $this->usesEnvironment($provider),
             ];
         }
 
