@@ -2779,3 +2779,19 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .color-code-chart tr.is-current td { background: #f5f8ff; }
 .color-swatch { display: inline-block; width: 14px; height: 14px; margin-right: 7px; border-radius: 4px; vertical-align: -2px; box-shadow: inset 0 0 0 1px #0000001a; }
 .color-now { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 10px; font-weight: 650; }
+
+/* System Health: Fix buttons and fix report */
+.health-fix-form { margin: 0; }
+.health-fix { padding: 5px 12px; border: 1px solid var(--blue); border-radius: 999px; background: #fff; color: var(--blue); font-size: 12px; font-weight: 650; cursor: pointer; }
+.health-fix:hover { background: var(--blue); color: #fff; }
+.health-fix[disabled] { opacity: .6; cursor: progress; }
+.admin-panel.health-fix-report { display: block; border-left: 4px solid #facc15; }
+.admin-panel.health-fix-report.is-fixed { border-left-color: #15803d; }
+.health-fix-report-head { display: flex; align-items: flex-start; gap: 10px; }
+.health-fix-report-head > div { flex: 1; }
+.health-fix-report-head .health-dot { margin-top: 5px; }
+.health-fix-close { color: var(--muted); font-size: 20px; line-height: 1; text-decoration: none; }
+.health-fix-report p:not(.eyebrow) { max-width: none; margin: 8px 0 0; font-size: 12.5px; }
+.health-fix-report h3 { margin: 14px 0 6px; font-size: 14px; }
+.health-fix-report h3 small { color: var(--muted); font-weight: 400; }
+.health-fix-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; line-height: 1.5; }

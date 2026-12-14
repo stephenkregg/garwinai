@@ -42,18 +42,18 @@ final class SystemHealthService
     }
 
     /**
-     * @return array{level: int, color: string, label: string, summary: string, issues: list<array{level: int, title: string, detail: string, fix_url: string}>}
+     * @return array{level: int, color: string, label: string, summary: string, issues: list<array{level: int, title: string, detail: string, fix_url: string, key: string}>}
      */
     public function report(): array
     {
         $issues = [];
-        $add = static function (int $level, string $title, string $detail, string $fixUrl) use (&$issues): void {
-            $issues[] = ['level' => $level, 'title' => $title, 'detail' => $detail, 'fix_url' => $fixUrl];
+        $add = static function (int $level, string $title, string $detail, string $fixUrl, string $key = 'other') use (&$issues): void {
+            $issues[] = ['level' => $level, 'title' => $title, 'detail' => $detail, 'fix_url' => $fixUrl, 'key' => $key];
         };
 
         // Black: the admin has turned the website off.
         if ((new SiteStatusService($this->pdo, $this->projectRoot))->isOffline()) {
-            $add(5, 'Website is offline', 'Visitors see a "back soon" page. Use Go online below to turn it back on.', '/admin?section=overview#website-status');
+            $add(5, 'Website is offline', 'Visitors see a "back soon" page. Use Go online below to turn it back on.', '/admin?section=overview#website-status', 'offline');
         }
 
         // Red: missing files the site needs.
@@ -64,42 +64,42 @@ final class SystemHealthService
             }
         }
         if ($missing !== []) {
-            $add(4, 'Website is missing files', 'Missing: ' . implode(', ', $missing) . '. Redeploy the site.', '/admin?section=overview');
+            $add(4, 'Website is missing files', 'Missing: ' . implode(', ', $missing) . '. Redeploy the site.', '/admin?section=overview', 'missing_files');
         }
 
         // Red: database updates waiting (this is what broke signup before).
         $pending = (new Migrator($this->pdo))->pending($this->projectRoot . '/database/migrations');
         if ($pending !== []) {
-            $add(4, 'Database update needed', count($pending) . ' database update(s) waiting. In Terminal run: php bin/console migrate', '/admin/settings?tab=launch');
+            $add(4, 'Database update needed', count($pending) . ' database update(s) waiting. In Terminal run: php bin/console migrate', '/admin/settings?tab=launch', 'migrations');
         }
 
         // Red: user storage not working.
         if (strtolower(trim((string) Env::get('APP_STORAGE_DRIVER', 'local'))) === 'r2') {
             $storage = $this->storage->readiness($this->pdo);
             if (!$storage['ready']) {
-                $add(4, 'User storage is not working', $storage['detail'], '/admin/settings?tab=launch');
+                $add(4, 'User storage is not working', $storage['detail'], '/admin/settings?tab=launch', 'storage');
             }
         }
 
         // Red: recent critical errors in the PHP error log.
         $fatal = $this->recentFatalErrors();
         if ($fatal > 0) {
-            $add(4, 'Critical errors', $fatal . ' critical error(s) in the last 24 hours. Check the error log in cPanel.', '/admin?section=overview');
+            $add(4, 'Critical errors', $fatal . ' critical error(s) in the last 24 hours. Check the error log in cPanel.', '/admin?section=overview', 'fatal_errors');
         }
 
         // Red / yellow: domain renewal.
         $daysLeft = $this->domainDaysLeft();
         if ($daysLeft !== null && $daysLeft <= 14) {
-            $add(4, 'Domain needs to be paid', self::DOMAIN . ' expires in ' . max(0, $daysLeft) . ' day(s). Renew it at GoDaddy.', 'https://dcc.godaddy.com/control/portfolio');
+            $add(4, 'Domain needs to be paid', self::DOMAIN . ' expires in ' . max(0, $daysLeft) . ' day(s). Renew it at GoDaddy.', 'https://dcc.godaddy.com/control/portfolio', 'domain_expiring');
         } elseif ($daysLeft !== null && $daysLeft <= 30) {
-            $add(2, 'Domain renewal coming up', self::DOMAIN . ' expires in ' . $daysLeft . ' days.', 'https://dcc.godaddy.com/control/portfolio');
+            $add(2, 'Domain renewal coming up', self::DOMAIN . ' expires in ' . $daysLeft . ' days.', 'https://dcc.godaddy.com/control/portfolio', 'domain_renewal');
         }
 
         // Yellow: this page itself took too long.
         $started = (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true));
         $elapsed = microtime(true) - $started;
         if ($elapsed > self::SLOW_SECONDS) {
-            $add(2, 'Website is slow', sprintf('This page took %.1f seconds to prepare.', $elapsed), '/admin?section=overview');
+            $add(2, 'Website is slow', sprintf('This page took %.1f seconds to prepare.', $elapsed), '/admin?section=overview', 'slow');
         }
 
         // Light green: setup not finished.
@@ -108,21 +108,21 @@ final class SystemHealthService
             $providers[$provider['key']] = $provider['configured'] && $provider['verified_at'] !== null;
         }
         if (!($providers['stripe'] ?? false)) {
-            $add(1, 'Stripe payments not set up', 'Members can\'t pay for subscriptions until Stripe is set up.', '/admin/settings?tab=launch');
+            $add(1, 'Stripe payments not set up', 'Members can\'t pay for subscriptions until Stripe is set up.', '/admin/settings?tab=launch', 'stripe');
         }
         if (!($providers['claude'] ?? false)) {
-            $add(1, 'Assistant not set up', 'Add and verify the Claude API key for the Assistant.', '/admin/settings?tab=launch');
+            $add(1, 'Assistant not set up', 'Add and verify the Claude API key for the Assistant.', '/admin/settings?tab=launch', 'assistant');
         }
 
         // Unread messages sent to admins.
         $oldestUnread = $this->oldestUnreadAdminMessageHours();
         if ($oldestUnread !== null) {
             if ($oldestUnread >= 72) {
-                $add(3, 'Messages unread over 72 hours', 'Someone has been waiting more than 3 days for a reply.', '/messenger');
+                $add(3, 'Messages unread over 72 hours', 'Someone has been waiting more than 3 days for a reply.', '/messenger', 'messages_unread');
             } elseif ($oldestUnread >= 48) {
-                $add(2, 'Messages unread over 48 hours', 'Someone has been waiting more than 2 days for a reply.', '/messenger');
+                $add(2, 'Messages unread over 48 hours', 'Someone has been waiting more than 2 days for a reply.', '/messenger', 'messages_unread');
             } elseif ($oldestUnread >= 24) {
-                $add(1, 'Messages unread over 24 hours', 'Someone has been waiting more than a day for a reply.', '/messenger');
+                $add(1, 'Messages unread over 24 hours', 'Someone has been waiting more than a day for a reply.', '/messenger', 'messages_unread');
             }
         }
 
@@ -131,14 +131,14 @@ final class SystemHealthService
             $tickets = (new SupportTicketService($this->pdo))->healthStats();
             $waiting = $tickets['oldest_waiting_hours'];
             if ($waiting !== null && $waiting >= 72) {
-                $add(3, 'Support tickets waiting over 72 hours', 'A member has waited more than 3 days for a reply.', '/admin?section=tickets');
+                $add(3, 'Support tickets waiting over 72 hours', 'A member has waited more than 3 days for a reply.', '/admin?section=tickets', 'tickets_waiting');
             } elseif ($waiting !== null && $waiting >= 48) {
-                $add(2, 'Support tickets waiting over 48 hours', 'A member has waited more than 2 days for a reply.', '/admin?section=tickets');
+                $add(2, 'Support tickets waiting over 48 hours', 'A member has waited more than 2 days for a reply.', '/admin?section=tickets', 'tickets_waiting');
             } elseif ($waiting !== null && $waiting >= 24) {
-                $add(1, 'Support tickets waiting over 24 hours', 'A member has waited more than a day for a reply.', '/admin?section=tickets');
+                $add(1, 'Support tickets waiting over 24 hours', 'A member has waited more than a day for a reply.', '/admin?section=tickets', 'tickets_waiting');
             }
             if ($tickets['today'] >= 5 && $tickets['today'] > 2 * max(1.0, $tickets['daily_average'])) {
-                $add(3, 'More support tickets than usual', $tickets['today'] . ' tickets in the last 24 hours (usually about ' . round($tickets['daily_average'], 1) . ' a day). Something may be wrong.', '/admin?section=tickets');
+                $add(3, 'More support tickets than usual', $tickets['today'] . ' tickets in the last 24 hours (usually about ' . round($tickets['daily_average'], 1) . ' a day). Something may be wrong.', '/admin?section=tickets', 'tickets_spike');
             }
         } catch (\PDOException) {
             // Support tickets arrive with a database update.
