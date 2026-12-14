@@ -2491,3 +2491,9 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-tree-folders[hidden] { display: none !important; }
 .gd-tree > .gd-tree-drive { margin-left: 26px; }
 .gd-main { scroll-margin-top: 0; }
+/* Storage: big window's top row sits at the very top */
+.gd-main { padding-top: 8px; }
+.gd-toolbar .gd-tool, .gd-toolbar .gd-search { height: 40px; }
+.gd-toolbar .gd-views { padding: 2px; }
+@media (max-width: 1000px) { .gd-main { padding-top: 10px; } }
+.gd-toolbar { padding-right: 30px; }
