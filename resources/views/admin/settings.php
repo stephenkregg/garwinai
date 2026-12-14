@@ -68,7 +68,7 @@
                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
                 <input type="hidden" name="amount" value="100">
                 <button class="button" type="submit">Add Demo Users</button>
-                <small class="field-hint">Adds 100 at a time. Can take a minute or two.</small>
+                <small class="field-hint">Can take a minute or two.</small>
             </form>
             <form class="demo-remove-form" method="post" action="/admin/demo-users/remove" data-confirm="Permanently remove every demo user, their teams, and their private files?">
                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
@@ -81,11 +81,11 @@
             <div>
                 <p class="eyebrow">TEST APPS</p>
                 <h2>Demo Apps <span class="tab-count"><?= e((string) $demoAppCount) ?></span></h2>
-                <p>Adds 50 published AppZone apps across 8 categories: about 4 in 10 free, the rest paid ($0.99–$19.99), some premium, with views, sales, ratings, and installs. Most are owned by demo users, so add demo users first for the most realistic result. Real apps are never touched.</p>
+                <p>Adds published AppZone apps across many categories: about 4 in 10 free, the rest paid ($0.99–$19.99), some premium, with views, sales, ratings, and installs. Most are owned by demo users, so add demo users first for the most realistic result. Real apps are never touched.</p>
             </div>
             <form class="demo-create-form" method="post" action="/admin/demo-apps/create">
                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                <button class="button" type="submit">Add 50 Demo Apps</button>
+                <button class="button" type="submit">Add Demo Apps</button>
             </form>
             <form class="demo-remove-form" method="post" action="/admin/demo-apps/remove" data-confirm="Remove every demo app, with its ratings and installs?">
                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
@@ -105,7 +105,7 @@
             <div class="empty-state">
                 <span class="empty-icon">◇</span>
                 <strong>No demo users yet</strong>
-                <span>Use Add 100 above to create test accounts.</span>
+                <span>Use Add Demo Users above to create test accounts.</span>
             </div>
         <?php else: ?>
             <div class="table-wrap">
