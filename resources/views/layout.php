@@ -433,9 +433,6 @@ if ($navigation !== null) {
                                 </a>
                             <?php endif; ?>
                         <?php endforeach; ?>
-                        <?php if ($moduleKey === 'apps'): ?>
-                            <a class="module-pane-appzone-link" href="/apps"><span aria-hidden="true">←</span><span>Back to My Apps</span></a>
-                        <?php endif; ?>
                         <?php if ($moduleKey === 'team' && isset($teamSummary)): ?>
                             <?php $teamMembers = array_filter($teamSummary['members'], static fn (array $member): bool => $member['role_key'] !== 'host'); ?>
                             <?php if ($teamMembers !== []): ?>
