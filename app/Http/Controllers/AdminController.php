@@ -28,6 +28,8 @@ final class AdminController
         'remote' => ['Remote View', 'eye', false],
         'financial' => ['Financial', 'billing', false],
         'storage' => ['USD (User Storage Drives)', 'storage', false],
+        'console' => ['Console', 'activity', true],
+        'terminal' => ['Terminal', 'terminal', true],
         'settings' => ['Settings', 'gear', true],
     ];
 
@@ -52,8 +54,16 @@ final class AdminController
                 dirname(__DIR__, 3)
             ))->report()
             : null;
+        $consoleEvents = $section === 'console'
+            ? (new \App\Services\ActivityFeedService(app_db()))->since(gmdate('Y-m-d H:i:s', time() - 86400))
+            : [];
         render('admin/dashboard', [
             'title' => 'Admin',
+            'consoleEvents' => $consoleEvents,
+            'consoleTypes' => \App\Services\ActivityFeedService::TYPES,
+            'terminalHistory' => $section === 'terminal' ? array_reverse((array) ($_SESSION['_admin_terminal'] ?? [])) : [],
+            'terminalCommands' => \App\Services\AdminTerminalService::COMMANDS,
+            'pinIsSet' => (new \App\Services\AdminPinService(app_db()))->isSet(),
             'user' => $admin,
             'sections' => self::SECTIONS,
             'section' => $section,
@@ -63,6 +73,98 @@ final class AdminController
             'demoUserCount' => $this->demoUsers()->count(),
             'flashMessage' => take_flash_message(),
         ]);
+    }
+
+    /** JSON feed for the live Console: events newer than ?since= (UTC). */
+    public function consoleFeed(): void
+    {
+        header('Content-Type: application/json');
+        header('Cache-Control: no-store');
+        $user = current_user();
+        if ($user === null || !$user['is_admin']) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Admins only.']);
+
+            return;
+        }
+        $since = (string) ($_GET['since'] ?? '');
+        if (preg_match('/\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z/', $since) !== 1) {
+            $since = gmdate('Y-m-d H:i:s', time() - 60);
+        }
+        echo json_encode([
+            'now' => gmdate('Y-m-d H:i:s'),
+            'events' => (new \App\Services\ActivityFeedService(app_db()))->since($since, 100),
+        ], JSON_THROW_ON_ERROR);
+    }
+
+    public function runTerminal(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        $line = (string) ($_POST['command'] ?? '');
+        $terminal = new \App\Services\AdminTerminalService(app_db(), dirname(__DIR__, 3));
+        $entry = ['command' => trim($line), 'time' => gmdate('H:i:s'), 'code' => 1, 'output' => ''];
+        try {
+            $parts = $terminal->parse($line);
+            if ($terminal->needsPin($parts)) {
+                (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
+            }
+            $result = $terminal->run($parts);
+            $entry['code'] = $result['code'];
+            $entry['output'] = $result['output'];
+            $this->auditSafely((int) $admin['id'], 'terminal.run', implode(' ', $parts) . ' (exit ' . $result['code'] . ')');
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            $entry['output'] = $exception->getMessage() . "\n";
+        }
+        $history = (array) ($_SESSION['_admin_terminal'] ?? []);
+        $history[] = $entry;
+        $_SESSION['_admin_terminal'] = array_slice($history, -30);
+        redirect('/admin?section=terminal#terminal-end');
+    }
+
+    public function clearTerminal(): void
+    {
+        if ($this->requireAdmin() === null || !$this->validateCsrf()) {
+            return;
+        }
+        $_SESSION['_admin_terminal'] = [];
+        redirect('/admin?section=terminal');
+    }
+
+    public function setPin(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        $back = (string) ($_POST['return'] ?? 'terminal');
+        $back = array_key_exists($back, self::SECTIONS) ? $back : 'terminal';
+        try {
+            $pin = (string) ($_POST['new_pin'] ?? '');
+            if (!hash_equals($pin, (string) ($_POST['new_pin_confirm'] ?? ''))) {
+                throw new InvalidArgumentException('The two PINs did not match.');
+            }
+            $service = new \App\Services\AdminPinService(app_db());
+            $service->set($pin, isset($_POST['current_pin']) ? (string) $_POST['current_pin'] : null);
+            $this->auditSafely((int) $admin['id'], 'admin.pin', 'Admin PIN set');
+            set_flash_message('success', 'Your Admin PIN is set.');
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin?section=' . $back);
+    }
+
+    private function auditSafely(int $adminId, string $action, string $detail): void
+    {
+        try {
+            app_db()->prepare(
+                'INSERT INTO admin_audit_log (admin_user_id, action, target_user_id, detail, created_at) VALUES (:admin, :action, NULL, :detail, :now)'
+            )->execute(['admin' => $adminId, 'action' => $action, 'detail' => mb_substr($detail, 0, 2000), 'now' => gmdate('Y-m-d H:i:s')]);
+        } catch (\PDOException) {
+            // The admin log table arrives with a later database update.
+        }
     }
 
     public function settings(): void

@@ -73,6 +73,78 @@
                     <a href="/admin/settings?tab=demo-users">Manage demo accounts</a>
                 </article>
             </section>
+        <?php elseif ($section === 'console'): ?>
+            <section class="admin-panel console-panel">
+                <div class="console-head">
+                    <div>
+                        <p class="eyebrow">LIVE ACTIVITY</p>
+                        <h2>Console</h2>
+                        <p>Everything happening on the website, updating every few seconds. Message contents are never shown.</p>
+                    </div>
+                    <button class="button button-secondary" type="button" data-console-pause>Pause</button>
+                </div>
+                <div class="console-filters" data-console-filters>
+                    <?php foreach ($consoleTypes as $typeKey => $typeLabel): ?>
+                        <label class="console-filter console-type-<?= e($typeKey) ?>"><input type="checkbox" value="<?= e($typeKey) ?>" checked> <?= e($typeLabel) ?></label>
+                    <?php endforeach; ?>
+                </div>
+                <div class="admin-term" data-console-feed data-console-since="<?= e(gmdate('Y-m-d H:i:s')) ?>" role="log" aria-live="polite">
+                    <div class="term-line term-muted">Showing the last 24 hours. Times are UTC. Waiting for new activity…</div>
+                    <?php foreach ($consoleEvents as $event): ?>
+                        <div class="term-line" data-type="<?= e($event['type']) ?>"><span class="term-time"><?= e($event['time']) ?></span> <span class="term-tag console-type-<?= e($event['type']) ?>"><?= e(strtoupper($event['type'])) ?></span> <?= e($event['text']) ?></div>
+                    <?php endforeach; ?>
+                </div>
+                <p class="field-hint" data-console-status>Live</p>
+            </section>
+        <?php elseif ($section === 'terminal'): ?>
+            <section class="admin-panel console-panel">
+                <div class="console-head">
+                    <div>
+                        <p class="eyebrow">WEBSITE COMMANDS</p>
+                        <h2>Terminal</h2>
+                        <p>Runs the website's own commands (the same as <code>php bin/console</code>). Commands marked [PIN] change data and need your Admin PIN. For anything else, use Terminal in cPanel.</p>
+                    </div>
+                    <form method="post" action="/admin/terminal/clear">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <button class="button button-secondary" type="submit">Clear</button>
+                    </form>
+                </div>
+                <div class="admin-term">
+                    <div class="term-line term-muted">ONSLO AI terminal. Type help and press Enter.</div>
+                    <?php foreach (array_reverse($terminalHistory) as $entry): ?>
+                        <div class="term-line"><span class="term-prompt">admin@onsloai:~$</span> <?= e($entry['command']) ?></div>
+                        <pre class="term-output<?= (int) $entry['code'] !== 0 ? ' term-error' : '' ?>"><?= e($entry['output']) ?></pre>
+                    <?php endforeach; ?>
+                    <form class="term-input-row" method="post" action="/admin/terminal/run" id="terminal-end">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <span class="term-prompt">admin@onsloai:~$</span>
+                        <input class="term-input" type="text" name="command" autocomplete="off" spellcheck="false" autofocus aria-label="Command" placeholder="help">
+                        <input class="term-pin" type="password" name="pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="PIN" aria-label="Admin PIN (only for [PIN] commands)">
+                        <button class="term-run" type="submit">Run</button>
+                    </form>
+                </div>
+                <div class="term-commands">
+                    <?php foreach ($terminalCommands as $commandName => [$needsPin, $description]): ?>
+                        <span><code><?= e($commandName) ?></code> <?= e($description) ?><?= $needsPin ? ' <strong>[PIN]</strong>' : '' ?></span>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+            <?php if (!$pinIsSet): ?>
+                <section class="admin-panel">
+                    <div>
+                        <p class="eyebrow">ADMIN PIN</p>
+                        <h2>Create your 4-digit Admin PIN</h2>
+                        <p>You'll type it before any major change. Only a scrambled copy is saved, so nobody can read it back.</p>
+                    </div>
+                    <form class="pin-form" method="post" action="/admin/pin">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <input type="hidden" name="return" value="terminal">
+                        <input type="password" name="new_pin" inputmode="numeric" maxlength="4" pattern="\d{4}" required placeholder="PIN" aria-label="New PIN">
+                        <input type="password" name="new_pin_confirm" inputmode="numeric" maxlength="4" pattern="\d{4}" required placeholder="Again" aria-label="New PIN again">
+                        <button class="button" type="submit">Save PIN</button>
+                    </form>
+                </section>
+            <?php endif; ?>
         <?php elseif ($section === 'settings'): ?>
             <section class="admin-panel">
                 <div>
