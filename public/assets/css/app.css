@@ -2580,3 +2580,7 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-quota-free { color: #1a73e8 !important; }
 .gd-quota-title { font-size: 18px; gap: 10px; margin-bottom: 6px; } .gd-quota-title .nav-icon { width: 26px; height: 26px; }
 .gd-quota-title { font-size: 24px; font-weight: 700; gap: 12px; line-height: 1.15; } .gd-quota-title .nav-icon { width: 32px; height: 32px; }
+/* + New button: grey background, black text */
+.sidebar-create .create-menu-trigger { background: #eceef1 !important; color: #111 !important; border-color: #eceef1 !important; box-shadow: none !important; }
+.sidebar-create .create-menu-trigger:hover { background: #e1e4e8 !important; }
+.sidebar-create .create-menu-trigger svg, .sidebar-create .create-menu-trigger .nav-icon { color: #111 !important; stroke: currentColor; }
