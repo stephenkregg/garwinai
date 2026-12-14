@@ -1,0 +1,2107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistant</title>
+<meta name="claude:search" content="Assistant is an AI chat app in the style of a modern chatbot: a sidebar of saved conversations, a large welcome screen, and a message box with attachments, voice typing and web search. Every answer has buttons to copy, cut, paste, read aloud, rate, share and regenerate, and long answers open in a side panel. Dark blue and white, with Markdown, tables, code and math in replies. Administrators get an Admin Developer mode with a protected file workspace, live preview, change history, action log and zip export.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10141d);--side:light-dark(#f4f7fc,#161b27);--ink:light-dark(#121826,#e8ecf4);--mute:light-dark(#525b6e,#a3acbd);--line:light-dark(#e1e6ef,#273042);--soft:light-dark(#eaf0fb,#1e2638);--card:light-dark(#ffffff,#171d2a);--vio:#1e3a8a;--vtx:light-dark(#1e3a8a,#9db8ff);--blue:#2563eb;--hi:light-dark(#fff0b3,#4d3f10);--danger:light-dark(#b42318,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs,16px)/1.55 Inter,system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--vio);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg{flex:none}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:flex;height:100%}
+#side{width:280px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;transition:margin .2s}
+#app.closed #side{margin-left:-280px}
+.brand{display:flex;align-items:center;gap:10px;padding:14px 12px 10px 16px}
+.logo{width:34px;height:34px;border-radius:50%;background:var(--vio);display:grid;place-items:center;flex:none}
+.brand b{font-size:18px;flex:1}
+.ib{width:40px;height:40px;border:0;border-radius:10px;background:transparent;display:grid;place-items:center;color:var(--mute)}
+.ib:hover{background:var(--soft);color:var(--ink)}
+.ib.on{color:var(--vtx);background:var(--soft)}
+.newbtn{margin:4px 12px 8px;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);display:flex;align-items:center;gap:10px;padding:0 14px;font-weight:600}
+.newbtn:hover{border-color:var(--vio)}
+.find{margin:0 12px 6px;position:relative}
+.find input{width:100%;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px 0 36px;font-size:15px}
+.find svg{position:absolute;left:11px;top:11px;color:var(--mute)}
+.scrollside{flex:1;overflow-y:auto;padding:0 8px 12px}
+#convs{padding:0}
+.views{display:flex;flex-direction:column;padding:2px 8px 4px}
+.views button,.sl,.pj>button.t{border:0;background:none;border-radius:10px;min-height:40px;display:flex;align-items:center;gap:10px;padding:0 10px;font-size:14.5px;text-align:left;color:var(--ink)}
+.views button:hover,.sl:hover,.views button.on,.pj:hover,.pj.on{background:var(--soft)}
+.views button.on,.pj.on>button.t{font-weight:600;color:var(--vtx)}
+.views svg,.sl svg{color:var(--mute)}
+.views button.on svg{color:var(--vtx)}
+.row2{display:flex;align-items:center;justify-content:space-between;padding-right:0}
+.ib.sm{width:32px;height:32px}
+.pj{display:flex;align-items:center;border-radius:10px}
+.pj>button.t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pj .ib{width:32px;height:32px;opacity:0}.pj:hover .ib,.pj.on .ib,.pj .ib:focus-visible{opacity:1}
+.sidefoot{border-top:1px solid var(--line);padding:6px 8px;display:flex;flex-direction:column}
+.ci .star{color:var(--vtx);margin-left:6px;flex:none}
+.grp{font-size:12px;font-weight:600;color:var(--mute);padding:14px 8px 4px}
+.ci{display:flex;align-items:center;border-radius:10px}
+.ci:hover,.ci.cur{background:var(--soft)}
+.ci>button.t{flex:1;text-align:left;border:0;background:none;padding:10px 8px;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci.cur>button.t{font-weight:600}
+.ci .ib{width:34px;height:34px;opacity:0}
+.ci:hover .ib,.ci.cur .ib,.ci .ib:focus-visible{opacity:1}
+.ci input{flex:1;margin:4px;height:36px;border:1px solid var(--vio);border-radius:8px;padding:0 8px;background:var(--bg);font-size:14.5px}
+.empty-list{color:var(--mute);font-size:14px;padding:12px 8px}
+.me{border:0;background:none;display:flex;align-items:center;gap:10px;padding:12px 16px;text-align:left}
+.me:hover{background:var(--soft)}
+.av{width:34px;height:34px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
+.me>span:not(.av){flex:1;display:flex;flex-direction:column;line-height:1.25}
+.me small{color:var(--mute);font-size:12.5px}
+#scrim{display:none}
+@media(max-width:899px){#side{position:fixed;z-index:40;inset:0 auto 0 0;box-shadow:0 0 40px rgb(0 0 0/.25)}#app.closed #side{margin-left:-300px}#app:not(.closed) #scrim{display:block;position:fixed;inset:0;z-index:39;background:rgb(10 8 16/.45)}}
+</style>
+<div id="app">
+<aside id="side" aria-label="Conversations">
+<div class="brand"><span class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M10 2.5l1.9 5.6 5.6 1.9-5.6 1.9L10 17.5l-1.9-5.6L2.5 10l5.6-1.9z"/><path d="M18 13.5l.95 2.55 2.55.95-2.55.95L18 20.5l-.95-2.55-2.55-.95 2.55-.95z"/></svg></span><b>Assistant</b><button class="ib" id="closeSide" aria-label="Close sidebar" title="Close sidebar"></button></div>
+<button class="newbtn" id="newChat"><span data-i="edit"></span>New chat</button>
+<div class="find"><span data-i="search"></span><label class="sr" for="q">Search chats</label><input id="q" type="search" placeholder="Search chats"></div>
+<nav class="views" aria-label="Chat lists">
+<button type="button" data-view="recent" class="on"><span data-i="clock"></span>Recent</button>
+<button type="button" data-view="saved"><span data-i="star"></span>Saved</button>
+<button type="button" data-view="archived"><span data-i="archive"></span>Archived</button>
+</nav>
+<div class="scrollside">
+<div class="grp row2"><span>Projects</span><button type="button" class="ib sm" id="newProj" aria-label="New project" title="New project"></button></div>
+<div id="projects"></div>
+<div class="grp" id="listHead">Recent conversations</div>
+<nav id="convs" aria-labelledby="listHead"></nav>
+</div>
+<div class="sidefoot">
+<button type="button" class="sl" id="setBtn"><span data-i="sliders"></span>Settings</button>
+<button type="button" class="sl" id="helpBtn"><span data-i="help"></span>Help and support</button>
+</div>
+<button class="me" id="meBtn"><span class="av" id="avatar">?</span><span><b id="meName">You</b><small id="meSub">Your account</small></span><span data-i="more"></span></button>
+</aside>
+<div id="scrim"></div>
+
+<style>
+#main{flex:1;display:flex;flex-direction:column;height:100%;position:relative}
+#top{height:56px;flex:none;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid var(--line)}
+.badge{font-size:12.5px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--mute);white-space:nowrap}
+#title{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px}
+#app:not(.closed) #openSide{display:none}
+@media(max-width:899px){#app #openSide{display:grid}}
+#body{flex:1;display:flex;min-height:0}
+#chatcol{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+#scroll{flex:1;overflow-y:auto;scroll-behavior:smooth}
+#notice{margin:12px max(12px,calc(50% - 380px)) 0;padding:10px 14px;border-radius:12px;background:var(--soft);font-size:14.5px;display:flex;gap:10px;align-items:center}
+#welcome{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px 24px;text-align:center}
+#welcome .logo{width:64px;height:64px;margin-bottom:18px}
+#hello{margin:0;font-size:clamp(30px,5vw,48px);line-height:1.08;font-weight:700;letter-spacing:-.02em}
+#welcome p{margin:10px 0 28px;color:var(--mute);font-size:18px}
+.starts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;width:100%;max-width:820px}
+.starts button{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px 16px;min-height:84px;display:flex;flex-direction:column;gap:4px}
+.starts button:hover{border-color:var(--vio)}
+.starts b{font-size:15px}.starts span{font-size:14px;color:var(--mute)}
+#thread{max-width:820px;margin:0 auto;padding:24px 20px 40px;display:flex;flex-direction:column;gap:26px}
+#app.compact #thread{gap:16px}
+#app.compact .msg.user{justify-content:flex-start}
+#app.compact .ubox{align-items:flex-start;max-width:100%}
+#app.compact .bubble{background:none;border-radius:0;padding:2px 0 2px 12px;border-left:3px solid var(--vio)}
+#app.compact .files{justify-content:flex-start}
+#jump{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);box-shadow:0 4px 14px rgb(0 0 0/.12);display:grid;place-items:center}
+</style>
+<main id="main">
+<header id="top">
+<button class="ib" id="openSide" aria-label="Open sidebar" title="Open sidebar"></button>
+<div id="title">New chat</div><span id="temp" class="badge" hidden>Temporary chat</span>
+<div class="modesw" id="modeSw" role="group" aria-label="AI mode" hidden><button type="button" data-mode="user" aria-pressed="true">Assistant</button><button type="button" data-mode="admin" aria-pressed="false">Admin Developer</button></div>
+<button class="ib" id="wsBtn" aria-label="Open development workspace" title="Development workspace" hidden></button>
+<button class="ib" id="topShare" aria-label="Share conversation" title="Share conversation" hidden></button>
+<button class="ib" id="topNew" aria-label="New chat" title="New chat"></button>
+<claude-share></claude-share>
+</header>
+<div id="body">
+<div id="chatcol">
+<div id="scroll">
+<div id="notice" hidden></div>
+<section id="welcome">
+<span class="logo" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M10 2.5l1.9 5.6 5.6 1.9-5.6 1.9L10 17.5l-1.9-5.6L2.5 10l5.6-1.9z"/><path d="M18 13.5l.95 2.55 2.55.95-2.55.95L18 20.5l-.95-2.55-2.55-.95 2.55-.95z"/></svg></span>
+<h1 id="hello">How can I help you today?</h1>
+<p id="sub">Ask anything, attach a file, or talk with the mic.</p>
+<div class="starts" id="starts"></div>
+</section>
+<div id="thread" hidden></div>
+</div>
+<button id="jump" aria-label="Jump to latest" hidden></button>
+
+<style>
+.msg{display:flex;gap:14px}
+.msg.user{justify-content:flex-end}
+.ubox{max-width:min(85%,620px);display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.bubble{background:var(--soft);border-radius:20px 20px 6px 20px;padding:11px 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.files{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.fchip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 10px;font-size:13.5px;max-width:260px}
+.fchip img{width:44px;height:44px;object-fit:cover;border-radius:8px}
+.fchip .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fchip small{color:var(--mute);display:block}
+.uacts{display:flex;gap:2px;opacity:0}
+.msg.user:hover .uacts,.uacts:focus-within{opacity:1}
+.bot .logo{width:32px;height:32px;margin-top:2px}
+.bcol{flex:1;display:flex;flex-direction:column;gap:10px}
+.md{display:block;contain:paint;overflow-x:auto}
+.typing{display:inline-flex;gap:5px;padding:10px 0}
+.typing i{width:8px;height:8px;border-radius:50%;background:var(--vio);animation:b 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-4px)}}
+.err{border:1px solid var(--danger);color:var(--danger);border-radius:12px;padding:10px 14px;font-size:14.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.err button{border:1px solid currentColor;background:none;color:inherit;border-radius:8px;padding:4px 10px}
+.stopped{font-size:13.5px;color:var(--mute)}
+.srcs{display:flex;flex-wrap:wrap;gap:6px}
+.srcs a{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--vtx);text-decoration:none;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin-left:-8px}
+.tools .ib{width:36px;height:36px;border-radius:8px}
+.tools .ib.good{color:var(--blue)}.tools .ib.bad{color:var(--danger)}
+.ver{display:inline-flex;align-items:center;font-size:13px;color:var(--mute);margin-right:4px}
+.ver .ib{width:30px;height:36px}
+.mem{font-size:13px;color:var(--vtx);display:flex;gap:6px;align-items:center}
+.follow{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.follow button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;font-size:14.5px;text-align:left;display:flex;gap:8px;align-items:center}
+.follow button:hover{border-color:var(--vio)}
+.bigcard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px;background:var(--card)}
+.bigcard div{flex:1}.bigcard b{display:block}.bigcard span{font-size:13.5px;color:var(--mute)}
+.bigcard button{border:0;background:var(--vio);color:#fff;border-radius:10px;padding:8px 14px;font-weight:600}
+</style>
+
+<style>
+#player{margin:0 auto 8px;width:min(760px,calc(100% - 24px));display:flex;align-items:center;gap:6px;flex-wrap:wrap;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:6px 8px 6px 14px;box-shadow:0 6px 20px rgb(0 0 0/.08)}
+#player .lbl{flex:1;font-size:14px;font-weight:600;display:flex;gap:8px;align-items:center;color:var(--vtx)}
+#player select{height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:14px;padding:0 6px;max-width:150px}
+#composerWrap{flex:none;padding:0 12px 10px}
+#composer{max-width:796px;margin:0 auto;border:1px solid var(--line);border-radius:24px;background:var(--card);box-shadow:0 8px 28px rgb(10 20 50/.08);padding:8px 8px 8px 8px}
+#composer.drag{border-color:var(--vio);box-shadow:0 0 0 3px rgb(30 58 138/.25)}
+#atts{display:flex;flex-wrap:wrap;gap:6px;padding:4px 4px 8px}
+#atts:empty{display:none}
+#atts .fchip{padding-right:2px}
+#atts .fchip .ib{width:30px;height:30px}
+#ta{display:block;width:100%;border:0;background:transparent;resize:none;padding:8px 10px;font-size:max(16px,var(--fs,16px));line-height:1.5;max-height:220px;outline:none}
+.crow{display:flex;align-items:center;gap:6px}
+.crow .sp{flex:1}
+.pill{height:40px;border:1px solid var(--line);border-radius:999px;background:transparent;display:inline-flex;align-items:center;gap:6px;padding:0 12px;font-size:14px;color:var(--mute)}
+.pill.on{border-color:var(--vio);color:var(--vtx);background:var(--soft)}
+.round{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;display:grid;place-items:center;color:var(--ink)}
+.round:hover{background:var(--soft)}
+#mic.on{background:var(--vio);border-color:var(--vio);color:#fff;animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgb(30 58 138/.45)}100%{box-shadow:0 0 0 12px rgb(30 58 138/0)}}
+#send{border:0;background:var(--blue);color:#fff}
+#send:hover{background:#1d4ed8}
+#send:disabled{opacity:.45;cursor:default}
+#send.stop{background:var(--ink);color:var(--bg)}
+.fine{text-align:center;font-size:12.5px;color:var(--mute);margin:8px 0 0}
+#clear[hidden]{display:none}
+</style>
+<div id="player" hidden>
+<span class="lbl"><span data-i="speaker"></span><span id="plTxt">Reading aloud</span></span>
+<button class="ib" id="plPlay" aria-label="Pause" title="Pause"></button>
+<button class="ib" id="plStop" aria-label="Stop" title="Stop"></button>
+<button class="ib" id="plReplay" aria-label="Replay from start" title="Replay"></button>
+<label class="sr" for="plRate">Playback speed</label>
+<select id="plRate"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
+<label class="sr" for="plVoice">Voice</label>
+<select id="plVoice"></select>
+<button class="ib" id="plClose" aria-label="Close player" title="Close"></button>
+</div>
+<div id="composerWrap">
+<form id="composer" autocomplete="off">
+<div id="atts" aria-label="Attachments"></div>
+<label class="sr" for="ta">Message Assistant</label>
+<textarea id="ta" rows="1" maxlength="20000" placeholder="Message Assistant"></textarea>
+<div class="crow">
+<button type="button" class="round" id="plus" aria-label="Add attachment" aria-haspopup="menu" title="Attach"></button>
+<button type="button" class="pill" id="web" aria-pressed="false" hidden><span data-i="globe"></span>Search the web</button>
+<span class="sp"></span>
+<button type="button" class="round" id="clear" aria-label="Clear message" title="Clear" hidden></button>
+<button type="button" class="round" id="mic" aria-label="Voice typing" title="Voice typing"></button>
+<button type="submit" class="round" id="send" aria-label="Send message" title="Send (Enter)"></button>
+</div>
+</form>
+<p class="fine"><span id="usage" title="Estimated from the length of this month's messages and answers"></span><span class="dot"> · </span>AI answers can be wrong. Check important facts.</p>
+<input type="file" id="fImage" accept="image/*,.jpg,.jpeg,.png,.bmp,.gif,.webp,.tif,.tiff" multiple hidden>
+<input type="file" id="fCamera" accept="image/*" capture="environment" hidden>
+<input type="file" id="fVideo" accept="video/mp4,video/quicktime,.mp4,.mov" multiple hidden>
+<input type="file" id="fDoc" accept=".pdf,.doc,.docx,.txt,.md,.csv,.json,.html,.xml,.js,.ts,.py,.java,.c,.cpp,.cs,.go,.rb,.php,.sql,.yaml,.yml,.rtf" multiple hidden>
+<input type="file" id="fApp" accept=".app" multiple hidden>
+</div>
+</div>
+
+<style>
+#panel{width:min(52%,760px);flex:none;border-left:1px solid var(--line);display:flex;flex-direction:column;background:var(--bg)}
+#panel[hidden]{display:none}
+#panel header{height:52px;display:flex;align-items:center;gap:6px;padding:0 8px 0 16px;border-bottom:1px solid var(--line)}
+#panel header b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pBody{flex:1;overflow:auto;padding:20px 24px 40px}
+@media(max-width:899px){#panel{position:fixed;inset:0;z-index:45;width:auto}}
+</style>
+<style>
+.modesw{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px;flex:none}
+.modesw button{border:0;background:none;border-radius:999px;padding:0 12px;height:32px;font-size:13.5px;font-weight:600;color:var(--mute);white-space:nowrap}
+.modesw button[aria-pressed=true]{background:var(--vio);color:#fff}
+@media(max-width:600px){.modesw button{padding:0 8px;font-size:12.5px}#title{display:none}}
+.acts{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:14px}
+.acts b{font-size:13px;color:var(--mute)}
+.acts button{border:0;background:none;text-align:left;display:flex;gap:8px;align-items:center;padding:4px 2px;color:var(--vtx);font:inherit;overflow-wrap:anywhere}
+.acts span.blocked{color:var(--danger);display:flex;gap:8px;align-items:center}
+#ws{width:min(60%,900px);flex:none;border-left:1px solid var(--line);display:flex;flex-direction:column;background:var(--bg)}
+#ws header{height:52px;flex:none;display:flex;align-items:center;gap:4px;padding:0 8px 0 16px;border-bottom:1px solid var(--line)}
+#ws header b{flex:1}
+.wsb{flex:1;display:flex;min-height:0}
+#tree{width:250px;flex:none;overflow:auto;border-right:1px solid var(--line);padding:8px;font-size:14px}
+#tree details{margin-left:8px}#tree>details{margin-left:0}
+#tree summary{cursor:pointer;padding:5px 6px;border-radius:8px;display:flex;align-items:center;gap:6px;list-style:none;font-weight:600}
+#tree summary::-webkit-details-marker{display:none}
+#tree summary:hover,#tree button:hover,#tree button.on{background:var(--soft)}
+#tree button{width:100%;border:0;background:none;text-align:left;padding:5px 6px 5px 20px;border-radius:8px;display:flex;gap:6px;align-items:center;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#tree button.on{color:var(--vtx);font-weight:600}
+#tree .empty{color:var(--mute);font-size:12.5px;padding:2px 6px 4px 22px}
+.edit{flex:1;display:flex;flex-direction:column;min-width:0}
+.etop{display:flex;align-items:center;gap:4px;padding:6px 8px 6px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.etop code{flex:1;font:13px 'JetBrains Mono',monospace;overflow-wrap:anywhere;color:var(--mute)}
+.etop .btn{height:36px;padding:0 12px;font-size:14px}
+#code{flex:1;border:0;resize:none;padding:14px 16px;font:14px/1.55 'JetBrains Mono',ui-monospace,monospace;background:var(--bg);color:var(--ink);outline:none;tab-size:2}
+#wsMsg{padding:20px;color:var(--mute);font-size:15px}
+#prev{position:absolute;inset:52px 0 0;background:var(--bg);display:flex;flex-direction:column;z-index:3}
+#prev .etop{background:var(--card)}
+#prev iframe{flex:1;border:0;background:#fff;width:100%}
+#wsSide{position:absolute;inset:52px 0 0;background:var(--bg);overflow:auto;padding:16px 20px;z-index:3}
+#wsSide h3{margin:0 0 10px;font-size:16px}
+@media(max-width:899px){#ws{position:fixed;inset:0;z-index:46;width:auto}.wsb{flex-direction:column}#tree{width:auto;max-height:38%;border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+<aside id="ws" hidden aria-label="Development workspace" style="position:relative">
+<header><b>Admin workspace</b><button class="ib" id="wsNew" aria-label="New file" title="New file"></button><button class="ib" id="wsExport" aria-label="Export project as a zip" title="Export as zip"></button><button class="ib" id="wsLog" aria-label="Action log" title="Action log"></button><button class="ib" id="wsClose" aria-label="Close workspace" title="Close"></button></header>
+<div class="wsb">
+<nav id="tree" aria-label="Workspace files"></nav>
+<div class="edit">
+<div class="etop" id="etop" hidden><code id="ePath"></code><button class="btn" id="eSave">Save</button><button class="btn" id="ePrev">Preview</button><button class="ib" id="eHist" aria-label="Change history" title="Change history"></button><button class="ib" id="eRen" aria-label="Rename or move" title="Rename or move"></button><button class="ib" id="eDel" aria-label="Delete file" title="Delete"></button></div>
+<label class="sr" for="code">File contents</label>
+<textarea id="code" spellcheck="false" hidden></textarea>
+<p id="wsMsg">Pick a file, or ask Admin Developer to build something. Everything it creates goes in this protected workspace, with a backup before every change.</p>
+</div>
+</div>
+<div id="prev" hidden><div class="etop"><code id="pvPath"></code><button class="btn" id="pvReload">Reload</button><button class="ib" id="pvClose" aria-label="Close preview" title="Close preview"></button></div><iframe id="pvFrame" title="Website preview" sandbox="allow-scripts allow-forms allow-modals"></iframe></div>
+<div id="wsSide" hidden></div>
+</aside>
+<dialog id="dPath"><div class="dh"><h2 id="dpT">New file</h2><button class="ib" data-close aria-label="Close"></button></div>
+<form class="db" id="dpForm"><label for="dpIn">Path inside /Admin-Workspace</label><input id="dpIn" class="txt" required placeholder="/Admin-Workspace/Websites/my-site/index.html"><p class="note">Allowed folders: Projects, Websites, HTML, CSS, JavaScript, Components, Images, Documents, Backups, Builds, Testing, Exports.</p><div class="row end"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Save</button></div></form></dialog>
+<aside id="panel" hidden aria-label="Expanded view">
+<header><b id="pTitle">Full view</b><button class="ib" id="pCopy" aria-label="Copy" title="Copy"></button><button class="ib" id="pClose" aria-label="Close panel" title="Close"></button></header>
+<div id="pBody"><div class="md" id="pMd"></div></div>
+</aside>
+</div>
+</main>
+</div>
+
+<style>
+#shared{position:fixed;inset:0;overflow-y:auto;background:var(--bg);z-index:60}
+#shared .bar{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:10px 16px}
+#shared .bar b{flex:1}
+#shared .bar button{border:0;background:var(--vio);color:#fff;border-radius:10px;padding:9px 14px;font-weight:600}
+#shThread{max-width:820px;margin:0 auto;padding:24px 20px 60px;display:flex;flex-direction:column;gap:24px}
+#shThread h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0}
+#shThread .meta{color:var(--mute);font-size:14px;margin-top:-14px}
+</style>
+<div id="shared" hidden>
+<div class="bar"><span class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M10 2.5l1.9 5.6 5.6 1.9-5.6 1.9L10 17.5l-1.9-5.6L2.5 10l5.6-1.9z"/><path d="M18 13.5l.95 2.55 2.55.95-2.55.95L18 20.5l-.95-2.55-2.55-.95 2.55-.95z"/></svg></span><b>Shared from Assistant</b><button id="shOpen">Start your own chat</button></div>
+<div id="shThread"></div>
+</div>
+
+<style>
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:0;width:min(520px,calc(100% - 24px));max-height:calc(100% - 40px);box-shadow:0 24px 60px rgb(0 0 0/.25)}
+dialog::backdrop{background:rgb(10 8 16/.5)}
+.dh{display:flex;align-items:center;padding:16px 12px 8px 20px}
+.dh h2{flex:1;margin:0;font-size:19px}
+.db{padding:4px 20px 20px;display:flex;flex-direction:column;gap:14px}
+.db p{margin:0}
+.note{font-size:13.5px;color:var(--mute)}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg label{flex:1;text-align:center;border-radius:9px;padding:8px;font-size:14.5px;cursor:pointer}
+.seg input{position:absolute;opacity:0}
+.seg label:has(input:checked){background:var(--vio);color:#fff}
+.seg label:has(input:focus-visible){outline:2px solid var(--vio)}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.chk input{width:20px;height:20px;margin-top:2px;accent-color:var(--vio)}
+.btn{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600}
+.btn.pri{background:var(--vio);border-color:var(--vio);color:#fff}
+.btn.danger{color:var(--danger)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row.end{justify-content:flex-end}
+.linkbox{display:flex;gap:8px}
+.linkbox input{flex:1;height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:14px;cursor:pointer}
+.chips input{position:absolute;opacity:0}
+.chips label:has(input:checked){background:var(--soft);border-color:var(--vio);color:var(--vtx)}
+.chips label:has(input:focus-visible){outline:2px solid var(--vio)}
+textarea.f{min-height:90px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);font-size:15px;resize:vertical}
+dialog.wide{width:min(640px,calc(100% - 24px))}
+.tabs{display:flex;gap:4px;padding:0 16px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;background:none;padding:10px 12px;min-height:44px;font-size:14.5px;font-weight:600;color:var(--mute);border-bottom:2px solid transparent}
+.tabs button[aria-selected=true]{color:var(--vtx);border-color:var(--vio)}
+.db[hidden]{display:none}
+.set{padding-top:14px}
+.help{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px;font-size:15px}
+kbd{font:12.5px 'JetBrains Mono',monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;background:var(--bg);white-space:nowrap}
+input.txt{height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:16px}
+.set input[type=checkbox]{width:20px;height:20px;accent-color:var(--vio);flex:none}
+.set h3{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--mute)}
+.set .line{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.set select{height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px;font-size:15px}
+.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px}
+.list>div{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-top:1px solid var(--line);font-size:14.5px}
+.list>div:first-child{border-top:0}
+.list>div span{flex:1;overflow-wrap:anywhere}
+.list .muted{color:var(--mute)}
+.addmem{display:flex;gap:8px}
+.addmem input{flex:1;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);font-size:15px}
+.menu{position:fixed;z-index:80;min-width:220px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 14px 40px rgb(0 0 0/.18)}
+.menu button{width:100%;min-height:44px;border:0;background:none;border-radius:9px;display:flex;align-items:center;gap:12px;padding:6px 10px;text-align:left;font-size:15px}
+.menu button:hover,.menu button:focus-visible{background:var(--soft)}
+.menu button small{display:block;color:var(--mute);font-size:12.5px}
+.menu button.danger{color:var(--danger)}
+#toasts{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{pointer-events:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;font-size:14.5px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px rgb(0 0 0/.25);max-width:min(520px,calc(100vw - 24px))}
+.toast button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline}
+</style>
+<dialog id="dShare">
+<div class="dh"><h2>Share</h2><button class="ib" data-close aria-label="Close"></button></div>
+<div class="db">
+<div class="seg" role="radiogroup" aria-label="What to share"><label><input type="radio" name="scope" value="message" checked>This response</label><label><input type="radio" name="scope" value="conversation">Whole conversation</label></div>
+<label class="chk"><input type="checkbox" id="shQ" checked><span>Include my question with the response</span></label>
+<label class="chk"><input type="checkbox" id="shFiles"><span>Show the names of files I attached</span></label>
+<div class="line set" style="padding:0"><label for="shPerm">People with the link can</label><select id="shPerm"><option value="view">View only</option><option value="continue">View and continue the chat</option></select></div>
+<p class="note">Only people who can open this app (as you've shared it on claude.ai) can open the link. "Continue" lets them copy the chat into their own private history; your chat is never changed. The link is a copy: later messages aren't added. You can stop sharing at any time here or in Settings.</p>
+<div id="shResult" hidden class="linkbox"><label class="sr" for="shUrl">Share link</label><input id="shUrl" readonly><button class="btn pri" id="shCopy">Copy link</button></div>
+<div class="row end"><button class="btn danger" id="shRevoke" hidden>Stop sharing</button><button class="btn pri" id="shCreate">Create link</button></div>
+</div>
+</dialog>
+<dialog id="dFeedback">
+<div class="dh"><h2>What went wrong?</h2><button class="ib" data-close aria-label="Close"></button></div>
+<form class="db" id="fbForm">
+<div class="chips" id="fbReasons"></div>
+<label class="sr" for="fbText">More details</label>
+<textarea class="f" id="fbText" placeholder="Tell us more (optional)"></textarea>
+<p class="note" id="fbNote">Your rating, these details and an excerpt of this exchange are saved so the app's owner can improve answers.</p>
+<div class="row end"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri" type="submit">Send feedback</button></div>
+</form>
+</dialog>
+<dialog id="dConfirm">
+<div class="dh"><h2 id="cfT">Are you sure?</h2></div>
+<div class="db"><p id="cfB"></p><div class="row end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="cfOk">Delete</button></div></div>
+</dialog>
+<dialog id="dSettings" class="wide">
+<div class="dh"><h2>Settings</h2><button class="ib" data-close aria-label="Close"></button></div>
+<div class="tabs" role="tablist" aria-label="Settings sections">
+<button type="button" role="tab" data-tab="general" aria-selected="true">General</button>
+<button type="button" role="tab" data-tab="voice" aria-selected="false">Voice</button>
+<button type="button" role="tab" data-tab="privacy" aria-selected="false">Privacy</button>
+<button type="button" role="tab" data-tab="account" aria-selected="false">Account</button>
+</div>
+<div class="db set" data-pane="general" role="tabpanel">
+<h3>Appearance</h3>
+<div class="seg" role="radiogroup" aria-label="Theme"><label><input type="radio" name="theme" value="system">System</label><label><input type="radio" name="theme" value="light">Light</label><label><input type="radio" name="theme" value="dark">Dark</label></div>
+<div class="line"><span id="fsL">Font size</span><div class="seg" role="radiogroup" aria-labelledby="fsL" style="min-width:230px"><label><input type="radio" name="fs" value="14">Small</label><label><input type="radio" name="fs" value="16">Medium</label><label><input type="radio" name="fs" value="18">Large</label></div></div>
+<div class="line"><span id="csL">Chat appearance</span><div class="seg" role="radiogroup" aria-labelledby="csL" style="min-width:230px"><label><input type="radio" name="cstyle" value="bubbles">Bubbles</label><label><input type="radio" name="cstyle" value="compact">Compact</label></div></div>
+<h3>Responses</h3>
+<div class="line"><label for="sLang">Response language</label><select id="sLang"></select></div>
+<div class="line"><label for="sTier">Answer depth</label><select id="sTier"><option value="quick">Quick</option><option value="default">Balanced</option><option value="complex">Thorough</option></select></div>
+<div class="line" id="sWebRow" hidden><label for="sWeb">Search the web by default</label><input type="checkbox" id="sWeb"></div>
+<div class="line"><label for="sPanel">Open long answers and big code in a side window</label><input type="checkbox" id="sPanel"></div>
+<h3>Notifications</h3>
+<div class="line"><label for="sSound">Play a sound when an answer finishes</label><input type="checkbox" id="sSound"></div>
+<div class="line"><label for="sNotify">Tell me when an answer finishes in another chat</label><input type="checkbox" id="sNotify"></div>
+</div>
+<div class="db set" data-pane="voice" role="tabpanel" hidden>
+<h3>Read aloud</h3>
+<div class="line"><label for="sVoice">Voice</label><select id="sVoice"></select></div>
+<div class="line"><label for="sRate">Playback speed</label><select id="sRate"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div>
+<div class="line"><span>Test the voice</span><button type="button" class="btn" id="sTest">Play sample</button></div>
+<h3>Voice typing</h3>
+<p class="note" id="micStatus">Checking microphone…</p>
+</div>
+<div class="db set" data-pane="privacy" role="tabpanel" hidden>
+<h3>Conversation history</h3>
+<label class="chk"><input type="checkbox" id="sHist"><span>Save new chats to my history<br><small class="note">Turn off for temporary chats that disappear when you close the app.</small></span></label>
+<h3>Memory</h3>
+<label class="chk"><input type="checkbox" id="sMem"><span>Let Assistant remember things across chats<br><small class="note">It saves facts when you ask, like "remember I prefer metric units". Only you can see them.</small></span></label>
+<div class="list" id="memList"></div>
+<form class="addmem" id="memAdd"><label class="sr" for="memIn">Add a memory</label><input id="memIn" maxlength="300" placeholder="Add something to remember"><button class="btn">Add</button></form>
+<h3>Feedback</h3>
+<label class="chk"><input type="checkbox" id="sFbEx"><span>Include the question and answer when I rate a response<br><small class="note">Off: only your rating and comments are saved.</small></span></label>
+<h3>Shared links</h3>
+<div class="list" id="shareList"></div>
+</div>
+<div class="db set" data-pane="account" role="tabpanel" hidden>
+<div class="line"><span class="row"><span class="av" id="sAv">?</span><span><b id="sName">You</b><br><small class="note" id="sStore">Chats are saved to your account</small></span></span></div>
+<p class="note">You're signed in through Claude. Your chats, memories and settings are stored privately for your account: other people using this app can't see them, including its owner.</p>
+<h3>Usage</h3>
+<p id="sUsage"></p>
+<h3>Your data</h3>
+<div class="row"><button type="button" class="btn" id="exportBtn">Export my chats</button><button type="button" class="btn danger" id="delAll">Delete all chats</button><button type="button" class="btn danger" id="delData">Delete all my data</button></div>
+</div>
+</dialog>
+<dialog id="dHelp" class="wide">
+<div class="dh"><h2>Help and support</h2><button class="ib" data-close aria-label="Close"></button></div>
+<div class="db set">
+<h3>Getting started</h3>
+<ul class="help">
+<li>Type a message and press <kbd>Enter</kbd> to send. <kbd>Shift</kbd>+<kbd>Enter</kbd> adds a new line.</li>
+<li>Use <b>+</b> to attach images, a camera photo, video, documents (PDF, DOC, DOCX, text, code) or apps. The AI reads images and document text; for video and apps it sees the name only.</li>
+<li>Tap the mic to talk instead of typing. Tap it again to stop.</li>
+<li>Under every answer: copy, cut, paste, read aloud, thumbs up or down, share, open in a side window and regenerate.</li>
+<li>Organise chats with Saved, Archived and Projects from each chat's menu in the sidebar.</li>
+</ul>
+<h3>Keyboard shortcuts</h3>
+<div class="list">
+<div><span>New chat</span><kbd>Ctrl/⌘ + Shift + O</kbd></div>
+<div><span>Focus the message box</span><kbd>Shift + Esc</kbd></div>
+<div><span>Stop generating</span><kbd>Esc</kbd> while answering</div>
+<div><span>Copy last answer</span><kbd>Ctrl/⌘ + Shift + C</kbd></div>
+<div><span>Toggle sidebar</span><kbd>Ctrl/⌘ + Shift + S</kbd></div>
+</div>
+<h3>Report a problem</h3>
+<form class="db" id="supForm" style="padding:0">
+<label class="sr" for="supText">Describe the problem</label>
+<textarea class="f" id="supText" maxlength="3000" placeholder="What happened, and what did you expect?" required></textarea>
+<div class="row end"><button class="btn pri">Send report</button></div>
+</form>
+</div>
+</dialog>
+<dialog id="dProj">
+<div class="dh"><h2 id="pjT">New project</h2><button class="ib" data-close aria-label="Close"></button></div>
+<form class="db" id="pjForm"><label for="pjName">Project name</label><input id="pjName" class="txt" maxlength="60" required><div class="row end"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Save</button></div></form>
+</dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+{
+const APP_URL = 'https://claude.ai/artifact/DJoCyuESy8ziX5xekmmMDM';
+const LIB = {
+  marked: 'https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js',
+  purify: 'https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js',
+  hljs: 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js',
+  katex: 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js',
+  pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  pdfWorker: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+  mammoth: 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js'
+};
+const KATEX_CSS = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css';
+
+/* ---------- icons ---------- */
+const P = {
+  edit: '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+  cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/>',
+  paste: '<path d="M9 3h6v4H9z"/><path d="M15 5h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h3"/>',
+  speaker: '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  up: '<path d="M7 11v9H4v-9z"/><path d="M7 11l4-8a2.5 2.5 0 0 1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.5 20H7"/>',
+  down: '<g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"/><path d="M7 11l4-8a2.5 2.5 0 0 1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.5 20H7"/></g>',
+  share: '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v12M8 7l4-4 4 4"/>',
+  regen: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+  expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
+  more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  left: '<path d="M15 6l-6 6 6 6"/>',
+  right: '<path d="M9 6l6 6-6 6"/>',
+  downArrow: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  image: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-5 4 4 2-2 5 5"/><circle cx="15.5" cy="9.5" r="1"/>',
+  camera: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>',
+  video: '<rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3"/>',
+  doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  app: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  replay: '<path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8L3.5 9.7l5.9-.9z"/>',
+  archive: '<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11h14V8M10 12h4"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
+  folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  brain: '<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a3 3 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/>'
+};
+const FILLED = {
+  send: '<path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
+  play: '<path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/>',
+  spark: '<path d="M10 2.5l1.9 5.6 5.6 1.9-5.6 1.9L10 17.5l-1.9-5.6L2.5 10l5.6-1.9z"/><path d="M18 13.5l.95 2.55 2.55.95-2.55.95L18 20.5l-.95-2.55-2.55-.95 2.55-.95z"/>'
+};
+const icon = (n, s = 20) => FILLED[n]
+  ? `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor">${FILLED[n]}</svg>`
+  : `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
+
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-5);
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'html') e.innerHTML = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids) if (k != null && k !== false) e.append(k);
+  return e;
+}
+const ib = (name, label, onclick, extra = '') => el('button', { type: 'button', class: 'ib ' + extra, 'aria-label': label, title: label, html: icon(name, 18), onclick });
+const use = (n) => (window.claude && typeof window.claude.use === 'function') ? Promise.resolve(window.claude.use(n)).catch(() => null) : Promise.resolve(null);
+const loaded = {};
+function loadScript(src) {
+  if (!loaded[src]) loaded[src] = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = src; s.async = true;
+    s.onload = () => res(); s.onerror = () => { loaded[src] = null; rej(new Error('load failed')); };
+    document.head.append(s);
+  });
+  return loaded[src];
+}
+function toast(msg, action) {
+  const t = el('div', { class: 'toast' }, el('span', { text: msg }));
+  if (action) t.append(el('button', { type: 'button', text: action.label, onclick: () => { action.run(); t.remove(); } }));
+  $('#toasts').append(t);
+  setTimeout(() => t.remove(), action ? 7000 : 3200);
+}
+function fmtSize(n) { return n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB'; }
+function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+/* fill static icons */
+$$('[data-i]').forEach(s => { s.outerHTML = icon(s.dataset.i, 18); });
+const setIcon = (id, n, s) => { $(id).innerHTML = icon(n, s); };
+setIcon('#closeSide', 'panel'); setIcon('#openSide', 'panel'); setIcon('#topNew', 'edit'); setIcon('#topShare', 'share');
+setIcon('#plus', 'plus'); setIcon('#clear', 'x', 18); setIcon('#mic', 'mic'); setIcon('#send', 'send', 18);
+setIcon('#jump', 'downArrow', 18); setIcon('#plPlay', 'pause', 18); setIcon('#plStop', 'stop', 18); setIcon('#plReplay', 'replay', 18); setIcon('#plClose', 'x', 18);
+setIcon('#pCopy', 'copy', 18); setIcon('#pClose', 'x', 18);
+$$('[data-close]').forEach(b => { if (!b.textContent.trim()) b.innerHTML = icon('x', 18); b.addEventListener('click', () => b.closest('dialog').close()); });
+
+/* ---------- state ---------- */
+const S = {
+  convs: [], curId: null, gen: null, att: [], sample: null, limits: {}, tts: null, dict: null,
+  db: null, uid: null, user: null, mode: 'pending', listening: false,
+  prefs: { tier: 'default', web: false, memory: true, voice: '', rate: 1, panel: true, memories: [], projects: [], lang: 'auto', sound: false, notify: true, history: true, fbEx: true, updated: 0 },
+  view: 'recent', sends: [],
+  blobs: {}, thumbs: {}
+};
+const ui = Object.assign({ side: true, theme: 'system', fs: 16, cstyle: 'bubbles' }, lsGet('assistant.ui', {}));
+function applyLook() {
+  const r = document.documentElement;
+  if (ui.theme === 'light' || ui.theme === 'dark') r.dataset.theme = ui.theme; else delete r.dataset.theme;
+  r.style.setProperty('--fs', (+ui.fs || 16) + 'px');
+  $('#app').classList.toggle('compact', ui.cstyle === 'compact');
+}
+applyLook();
+if (!ui.side || innerWidth < 900) $('#app').classList.add('closed');
+const cur = () => S.convs.find(c => c.id === S.curId) || null;
+
+/* ---------- storage ---------- */
+const writes = {}, timers = {};
+function queue(key, fn) {
+  writes[key] = (writes[key] || Promise.resolve()).then(fn).catch(e => {
+    if (e && e.code === 'quota_exceeded') toast('Storage is full. Delete some old chats to keep saving.');
+    else if (e && e.code === 'invalid_argument') toast('This chat is too large to save. Start a new chat to keep saving.');
+    else console.warn('save failed', e);
+  });
+  return writes[key];
+}
+function packConv(c) {
+  const o = {
+    id: c.id, title: c.title, created: c.created, updated: c.updated, mode: c.mode || 'user', saved: !!c.saved, archived: !!c.archived, project: c.project || '',
+    msgs: c.msgs.map(m => m.role === 'user'
+      ? { id: m.id, role: 'user', at: m.at || 0, text: m.text, files: (m.files || []).map(f => ({ name: f.name, kind: f.kind, size: f.size || 0, extract: f.extract ? f.extract.slice(0, 15000) : '' })) }
+      : { id: m.id, role: 'assistant', vi: m.vi, versions: m.versions.map(v => ({ text: v.text || '', sources: v.sources || [], follow: v.follow || [], rating: v.rating || 0, stopped: !!v.stopped, error: v.error || '', mem: v.mem || '', actions: (v.actions || []).slice(0, 60) })) })
+  };
+  let json = JSON.stringify(o);
+  if (json.length > 240000) { o.msgs.forEach(m => (m.files || []).forEach(f => { f.extract = ''; })); json = JSON.stringify(o); }
+  return JSON.parse(json);
+}
+function saveConv(c, now) {
+  if (!c || c.temp) return;
+  clearTimeout(timers[c.id]);
+  const go = () => {
+    if (S.mode === 'db') { const data = packConv(c); queue(c.id, () => S.db.collection('data/users/' + S.uid).doc(c.id).set(data)); }
+    else if (S.mode === 'local') saveLocal();
+  };
+  if (now) go(); else timers[c.id] = setTimeout(go, 700);
+}
+function deleteConvStore(id) {
+  clearTimeout(timers[id]);
+  if (S.mode === 'db') queue(id, () => S.db.collection('data/users/' + S.uid).doc(id).delete());
+  else if (S.mode === 'local') saveLocal();
+}
+function savePrefs() {
+  S.prefs.updated = Date.now();
+  if (S.mode === 'db') { const p = JSON.parse(JSON.stringify(S.prefs)); queue('prefs', () => S.db.doc('data/users/' + S.uid + '/prefs').set(p)); }
+  else if (S.mode === 'local') saveLocal();
+}
+function saveLocal() { lsSet('assistant.data', { convs: S.convs.filter(c => !c.temp).map(packConv), prefs: S.prefs }); }
+
+async function initStore() {
+  const [db, user] = await Promise.all([use('db'), use('user')]);
+  S.user = user;
+  if (user) {
+    try {
+      const me = await user.me();
+      const name = (me && me.name) || '';
+      if (name) {
+        const ini = name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+        $('#meName').textContent = name; $('#sName').textContent = name; $('#avatar').textContent = ini; $('#sAv').textContent = ini;
+        S.firstName = name.split(/\s+/)[0];
+        if (!cur()) renderWelcome();
+      }
+    } catch (e) {}
+  }
+  let uid = null;
+  try { uid = user ? await user.id() : null; } catch (e) {}
+  if (db && uid) { S.uid = uid; S.db = db; }
+  checkRole();
+  if (db && uid) {
+    S.db = db; S.uid = uid; S.mode = 'db';
+    $('#sStore').textContent = 'Chats are saved to your account, privately';
+    let first = true;
+    const timer = setTimeout(() => { if (first) notice('Your saved chats are taking a while to load. New chats still work.'); }, 10000);
+    db.collection('data/users/' + uid).onSnapshot(snap => {
+      if (!snap.metadata.fromCache && first) { first = false; clearTimeout(timer); hideNotice(); }
+      let changed = false;
+      for (const ch of snap.docChanges()) {
+        const d = ch.doc, data = d.data && d.data();
+        if (d.id === 'prefs') {
+          if (ch.type !== 'removed' && data && (data.updated || 0) > (S.prefs.updated || 0)) { S.prefs = Object.assign({}, S.prefs, JSON.parse(JSON.stringify(data))); applyPrefs(); }
+          continue;
+        }
+        const i = S.convs.findIndex(c => c.id === d.id);
+        if (ch.type === 'removed') {
+          if (i >= 0 && !(S.gen && S.gen.convId === d.id) && !snap.metadata.hasPendingWrites) { S.convs.splice(i, 1); changed = true; if (S.curId === d.id) { S.curId = null; } }
+          continue;
+        }
+        if (!data) continue;
+        if (S.gen && S.gen.convId === d.id) continue;
+        if (i < 0) { S.convs.push(JSON.parse(JSON.stringify(data))); changed = true; }
+        else if ((data.updated || 0) > (S.convs[i].updated || 0)) { S.convs[i] = JSON.parse(JSON.stringify(data)); changed = true; }
+      }
+      if (changed) { renderList(); if (!S.gen) renderThread(); }
+    }, err => { clearTimeout(timer); if (first) notice("Saved chats couldn't be loaded right now. New chats may not be saved."); });
+  } else {
+    S.mode = 'local';
+    $('#sStore').textContent = 'Chats are saved in this browser only';
+    const d = lsGet('assistant.data', null);
+    if (d) { S.convs = d.convs || []; if (d.prefs) S.prefs = Object.assign(S.prefs, d.prefs); }
+    applyPrefs(); renderList(); renderThread();
+  }
+}
+function notice(t) { const n = $('#notice'); n.replaceChildren(el('span', { html: icon('globe', 18) }), el('span', { text: t })); n.hidden = false; }
+function hideNotice() { $('#notice').hidden = true; }
+
+/* ---------- markdown rendering ---------- */
+let LIBS = null;
+const libsReady = (async () => {
+  try {
+    await Promise.all([loadScript(LIB.marked), loadScript(LIB.purify)]);
+    const results = await Promise.allSettled([loadScript(LIB.hljs), loadScript(LIB.katex)]);
+    const { marked } = window;
+    marked.use({ gfm: true, breaks: false, renderer: {
+      image(href, title, text) {
+        const h = typeof href === 'object' && href ? href.href : href;
+        const t = typeof href === 'object' && href ? href.text : text;
+        const e = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        return `<a href="${e(h)}">${e(t || 'Image')}</a>`;
+      }
+    } });
+    window.DOMPurify.addHook('afterSanitizeAttributes', n => {
+      if (n.tagName === 'A') {
+        const h = n.getAttribute('href') || '';
+        if (/^https:\/\//i.test(h)) { n.setAttribute('target', '_blank'); n.setAttribute('rel', 'noopener noreferrer'); }
+        else n.removeAttribute('href');
+      }
+      if (n.tagName === 'INPUT') n.setAttribute('disabled', '');
+    });
+    LIBS = { marked, purify: window.DOMPurify, hljs: results[0].status === 'fulfilled' ? window.hljs : null, katex: results[1].status === 'fulfilled' ? window.katex : null };
+  } catch (e) { LIBS = null; }
+  rerenderAllMd();
+})();
+
+const MD_CSS = `
+:host{display:block;color:var(--ink);font-size:var(--fs,16px);line-height:1.65}
+.body>:first-child{margin-top:0}.body>:last-child{margin-bottom:0}
+p{margin:0 0 .85em}
+h1,h2,h3,h4{line-height:1.25;margin:1.3em 0 .5em}h1{font-size:1.55em}h2{font-size:1.3em}h3{font-size:1.12em}h4{font-size:1em}
+ul,ol{margin:0 0 .9em;padding-left:1.5em}li{margin:.25em 0}li>p{margin:0 0 .4em}
+a{color:var(--vtx);text-decoration:underline;text-underline-offset:2px}
+blockquote{margin:0 0 .9em;border-left:3px solid var(--line);padding:.1em 0 .1em 1em;color:var(--mute)}
+hr{border:0;border-top:1px solid var(--line);margin:1.4em 0}
+code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.88em;background:var(--soft);border-radius:6px;padding:.12em .38em;overflow-wrap:anywhere}
+.code{margin:0 0 1em;border-radius:14px;overflow:hidden;background:#111a2c;color:#e6ebf5;border:1px solid #24304a}
+.code .hd{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 4px 14px;font:12.5px Inter,system-ui,sans-serif;color:#b3bfd6;background:#18233a}
+.code .hd span{display:flex;gap:2px}
+.code button{border:0;background:none;color:#e6ebf5;font:inherit;display:inline-flex;gap:6px;align-items:center;min-height:36px;padding:0 10px;border-radius:8px;cursor:pointer}
+.code button:hover{background:#24324f}
+pre{margin:0;padding:14px 16px;overflow-x:auto;font-size:14px;line-height:1.55}
+pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal;color:inherit}
+.tw{overflow-x:auto;margin:0 0 1em;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 12px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+thead th{border-top:0;background:var(--soft);font-weight:600}
+.katex-display{overflow-x:auto;overflow-y:hidden;padding:.3em 0}
+input[type=checkbox]{accent-color:#1e3a8a;margin-right:.4em}
+.speaking{background:var(--hi);border-radius:6px;box-shadow:0 0 0 4px var(--hi)}
+.cursor::after{content:'';display:inline-block;width:.55em;height:1em;margin-left:2px;vertical-align:-.15em;background:var(--vio);animation:k 1s steps(2) infinite}
+@keyframes k{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.cursor::after{animation:none}}
+.hljs-keyword,.hljs-selector-tag,.hljs-literal,.hljs-section,.hljs-link{color:#c792ea}
+.hljs-string,.hljs-addition,.hljs-attribute{color:#a5e075}
+.hljs-number,.hljs-symbol,.hljs-bullet{color:#f78c6c}
+.hljs-comment,.hljs-quote,.hljs-deletion{color:#8a83a0;font-style:italic}
+.hljs-title,.hljs-title.function_,.hljs-name{color:#82aaff}
+.hljs-built_in,.hljs-type,.hljs-class .hljs-title,.hljs-title.class_{color:#ffcb6b}
+.hljs-attr,.hljs-variable,.hljs-template-variable,.hljs-params{color:#f0b6ff}
+.hljs-meta,.hljs-regexp{color:#89ddff}
+`;
+let mdSheet = null;
+try { mdSheet = new CSSStyleSheet(); mdSheet.replaceSync(MD_CSS); } catch (e) {}
+
+function protectMath(md) {
+  const maths = [];
+  const parts = md.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/);
+  for (let i = 0; i < parts.length; i += 2) {
+    let s = parts[i];
+    const put = (tex, display) => { maths.push({ tex, display }); const tok = 'MATHTOKEN' + (maths.length - 1) + 'END'; return display ? '\n\n' + tok + '\n\n' : tok; };
+    s = s.replace(/\$\$([\s\S]+?)\$\$/g, (m, t) => put(t, true));
+    s = s.replace(/\\\[([\s\S]+?)\\\]/g, (m, t) => put(t, true));
+    s = s.replace(/\\\((.+?)\\\)/g, (m, t) => put(t, false));
+    s = s.replace(/(^|[^\\$\w])\$(?=\S)([^$\n]*?\S)\$(?!\d)/g, (m, pre, t) => pre + put(t, false));
+    parts[i] = s;
+  }
+  return { md: parts.join(''), maths };
+}
+function ensureRoot(host) {
+  let root = host.shadowRoot;
+  if (!root) {
+    root = host.attachShadow({ mode: 'open' });
+    if (mdSheet) root.adoptedStyleSheets = [mdSheet]; else root.append(el('style', { text: MD_CSS }));
+    root.append(el('link', { rel: 'stylesheet', href: KATEX_CSS }), el('div', { class: 'body' }));
+  }
+  return root;
+}
+function renderMd(host, text, streaming) {
+  const root = ensureRoot(host);
+  const body = root.querySelector('.body');
+  host._md = text;
+  if (!LIBS) {
+    body.replaceChildren(...String(text).split(/\n{2,}/).map(p => el('p', { text: p })));
+  } else {
+    const { md, maths } = protectMath(String(text));
+    let html = '';
+    try { html = LIBS.marked.parse(md); } catch (e) { html = ''; }
+    const frag = LIBS.purify.sanitize(html, { RETURN_DOM_FRAGMENT: true, FORBID_TAGS: ['style', 'form', 'button', 'select', 'textarea', 'img', 'iframe', 'video', 'audio', 'svg', 'math'], FORBID_ATTR: ['style', 'color', 'bgcolor', 'class', 'id'] });
+    frag.querySelectorAll('input:not([type=checkbox])').forEach(n => n.remove());
+    frag.querySelectorAll('table').forEach(t => { const w = document.createElement('div'); w.className = 'tw'; t.replaceWith(w); w.append(t); });
+    frag.querySelectorAll('pre').forEach(pre => {
+      const code = pre.querySelector('code') || pre;
+      const lang = ((code.getAttribute('class') || '').match(/language-([\w+#.-]+)/) || [])[1] || '';
+      if (LIBS.hljs && !streaming) {
+        try {
+          if (lang && LIBS.hljs.getLanguage(lang)) code.innerHTML = LIBS.hljs.highlight(code.textContent, { language: lang }).value;
+          else if (code.textContent.length < 20000) code.innerHTML = LIBS.hljs.highlightAuto(code.textContent).value;
+        } catch (e) {}
+      }
+      const wrap = el('div', { class: 'code' });
+      const lines = code.textContent.split('\n').length;
+      const copyB = el('button', { type: 'button', html: icon('copy', 15) + '<span>Copy code</span>', onclick: () => copyText(code.textContent, null, 'Code copied') });
+      const btns = el('span', null);
+      if (lines > 25) btns.append(el('button', { type: 'button', html: icon('expand', 15) + '<span>Open</span>', onclick: () => openPanel(lang ? lang + ' code' : 'Code', '```' + lang + '\n' + code.textContent + '\n```') }));
+      btns.append(copyB);
+      wrap.append(el('div', { class: 'hd' }, el('b', { text: lang || 'code' }), btns));
+      pre.replaceWith(wrap); wrap.append(pre);
+    });
+    if (maths.length) {
+      const walker = document.createTreeWalker(frag, NodeFilter.SHOW_TEXT);
+      const nodes = []; while (walker.nextNode()) if (walker.currentNode.nodeValue.includes('MATHTOKEN')) nodes.push(walker.currentNode);
+      for (const n of nodes) {
+        const bits = n.nodeValue.split(/MATHTOKEN(\d+)END/);
+        const out = document.createDocumentFragment();
+        bits.forEach((b, k) => {
+          if (k % 2 === 0) { if (b) out.append(b); return; }
+          const m = maths[+b]; if (!m) return;
+          const span = document.createElement(m.display ? 'div' : 'span');
+          if (LIBS.katex) { try { LIBS.katex.render(m.tex, span, { throwOnError: false, displayMode: m.display, trust: false }); } catch (e) { span.textContent = m.tex; } }
+          else span.textContent = m.display ? '$$' + m.tex + '$$' : '$' + m.tex + '$';
+          out.append(span);
+        });
+        n.replaceWith(out);
+      }
+    }
+    body.replaceChildren(frag);
+  }
+  if (streaming) {
+    let last = body.lastElementChild;
+    while (last && last.lastElementChild && !['PRE', 'TABLE', 'DIV'].includes(last.tagName)) last = last.lastElementChild;
+    (last || body).classList.add('cursor');
+  }
+}
+function rerenderAllMd() {
+  $$('.md').forEach(h => { if (h._md != null) renderMd(h, h._md, h._streaming); });
+}
+
+/* ---------- sidebar list ---------- */
+function setView(v) { S.view = v; $$('.views button').forEach(b => b.classList.toggle('on', b.dataset.view === v)); renderList(); if (innerWidth < 900) {} }
+$$('.views button').forEach(b => b.onclick = () => setView(b.dataset.view));
+function renderProjects() {
+  const box = $('#projects'); box.replaceChildren();
+  if (!S.prefs.projects.length) { box.append(el('p', { class: 'empty-list', text: 'Group related chats into projects.' })); return; }
+  for (const p of S.prefs.projects) {
+    const on = S.view === 'p:' + p.id;
+    const n = S.convs.filter(c => c.project === p.id && !c.archived).length;
+    const row = el('div', { class: 'pj' + (on ? ' on' : '') });
+    const t = el('button', { type: 'button', class: 't', html: icon('folder', 18), onclick: () => setView(on ? 'recent' : 'p:' + p.id) });
+    t.append(el('span', { text: p.name + (n ? ' (' + n + ')' : '') }));
+    const more = ib('more', 'Options for project ' + p.name, () => openMenu(more, [
+      { icon: 'pen', label: 'Rename project', run: () => projectDialog(p) },
+      { icon: 'trash', label: 'Delete project', hint: 'Its chats move back to Recent', danger: true, run: () => confirmBox('Delete project?', `"${p.name}" will be removed. Its chats stay in your history.`, 'Delete', () => {
+        S.prefs.projects = S.prefs.projects.filter(x => x !== p);
+        S.convs.filter(c => c.project === p.id).forEach(c => { c.project = ''; c.updated = Date.now(); saveConv(c, true); });
+        savePrefs(); if (S.view === 'p:' + p.id) S.view = 'recent'; renderList();
+      }) }
+    ]), 'sm');
+    row.append(t, more); box.append(row);
+  }
+}
+let projTarget = null, projConv = null;
+function projectDialog(p, conv) {
+  projTarget = p || null; projConv = conv || null;
+  $('#pjT').textContent = p ? 'Rename project' : 'New project'; $('#pjName').value = p ? p.name : '';
+  $('#dProj').showModal(); $('#pjName').focus();
+}
+$('#pjForm').addEventListener('submit', e => {
+  e.preventDefault(); const name = $('#pjName').value.trim().slice(0, 60); if (!name) return;
+  if (projTarget) projTarget.name = name;
+  else { const p = { id: 'p' + rid(), name }; S.prefs.projects.push(p); if (projConv) { projConv.project = p.id; projConv.updated = Date.now(); saveConv(projConv, true); toast('Moved to ' + name); } }
+  savePrefs(); $('#dProj').close(); renderList();
+});
+$('#newProj').onclick = () => projectDialog(null);
+function convMenu(c, row, anchor) {
+  const items = [
+    { icon: 'star', label: c.saved ? 'Remove from Saved' : 'Save', run: () => { c.saved = !c.saved; c.updated = Date.now(); saveConv(c, true); renderList(); toast(c.saved ? 'Saved' : 'Removed from Saved'); } },
+    { icon: 'folder', label: 'Move to project', run: () => openMenu(anchor, [
+      ...S.prefs.projects.map(p => ({ icon: 'folder', label: p.name + (c.project === p.id ? ' ✓' : ''), run: () => { c.project = p.id; c.updated = Date.now(); saveConv(c, true); renderList(); toast('Moved to ' + p.name); } })),
+      ...(c.project ? [{ icon: 'x', label: 'Remove from project', run: () => { c.project = ''; c.updated = Date.now(); saveConv(c, true); renderList(); } }] : []),
+      { icon: 'plus', label: 'New project…', run: () => projectDialog(null, c) }
+    ]) },
+    { icon: 'archive', label: c.archived ? 'Unarchive' : 'Archive', run: () => { c.archived = !c.archived; c.updated = Date.now(); saveConv(c, true); if (c.archived && S.curId === c.id && S.view !== 'archived') {} renderList(); toast(c.archived ? 'Archived' : 'Moved back to Recent'); } },
+    { icon: 'pen', label: 'Rename', run: () => renameConv(c, row) },
+    { icon: 'share', label: 'Share', run: () => openShare(c, null) },
+    { icon: 'trash', label: 'Delete', danger: true, run: () => confirmDelete(c) }
+  ];
+  if (c.temp) items.splice(0, 3);
+  openMenu(anchor, items);
+}
+function renderList() {
+  renderProjects(); updateUsage();
+  const q = $('#q').value.trim().toLowerCase();
+  const box = $('#convs'); box.replaceChildren();
+  const v = S.view;
+  const pj = v.startsWith('p:') ? S.prefs.projects.find(p => 'p:' + p.id === v) : null;
+  if (v.startsWith('p:') && !pj) S.view = 'recent';
+  $('#listHead').textContent = q ? 'Search results' : pj ? pj.name : v === 'saved' ? 'Saved conversations' : v === 'archived' ? 'Archived conversations' : 'Recent conversations';
+  const list = S.convs.filter(c => {
+    if (q) return (c.title || '').toLowerCase().includes(q) || c.msgs.some(m => (m.text || (m.versions && (m.versions[m.vi] || {}).text) || '').toLowerCase().includes(q));
+    if (pj) return c.project === pj.id && !c.archived;
+    if (S.view === 'saved') return c.saved && !c.archived;
+    if (S.view === 'archived') return c.archived;
+    return !c.archived;
+  }).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  if (!list.length) {
+    box.append(el('p', { class: 'empty-list', text: q ? 'No chats match your search.' : S.view === 'saved' ? 'Save a chat from its menu to keep it here.' : S.view === 'archived' ? 'Archived chats show up here.' : pj ? 'Move chats here from their menu.' : 'Your chats will show up here.' }));
+    return;
+  }
+  const day = 864e5, start = new Date(); start.setHours(0, 0, 0, 0);
+  const t0 = start.getTime();
+  const grpOf = u => u >= t0 ? 'Today' : u >= t0 - day ? 'Yesterday' : u >= t0 - 7 * day ? 'Previous 7 days' : u >= t0 - 30 * day ? 'Previous 30 days' : 'Older';
+  let g = '';
+  for (const c of list) {
+    const gg = grpOf(c.updated || 0);
+    if (gg !== g && S.view === 'recent' && !q) { g = gg; box.append(el('div', { class: 'grp', text: g })); }
+    const row = el('div', { class: 'ci' + (c.id === S.curId ? ' cur' : '') });
+    const t = el('button', { type: 'button', class: 't', text: c.title || 'New chat', title: c.title || 'New chat', 'aria-current': c.id === S.curId ? 'page' : null, onclick: () => openConv(c.id) });
+    row.append(t);
+    if (c.saved) row.append(el('span', { class: 'star', 'aria-label': 'Saved', html: icon('star', 14) }));
+    const more = ib('more', 'Options for ' + (c.title || 'chat'), () => convMenu(c, row, more));
+    row.append(more);
+    box.append(row);
+  }
+}
+function renameConv(c, row) {
+  const inp = el('input', { value: c.title || '', 'aria-label': 'Chat name' });
+  row.replaceChildren(inp); inp.focus(); inp.select();
+  let done = false;
+  const fin = save => { if (done) return; done = true; const v = inp.value.trim(); if (save && v && v !== c.title) { c.title = v.slice(0, 80); c.updated = Date.now(); saveConv(c, true); } renderList(); renderTitle(); };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') fin(true); if (e.key === 'Escape') fin(false); });
+  inp.addEventListener('blur', () => fin(true));
+}
+function confirmDelete(c) {
+  confirmBox('Delete chat?', `"${c.title || 'New chat'}" will be deleted for good.`, 'Delete', () => {
+    S.convs = S.convs.filter(x => x.id !== c.id);
+    deleteConvStore(c.id);
+    if (S.curId === c.id) { S.curId = null; renderThread(); }
+    renderList(); toast('Chat deleted');
+  });
+}
+function confirmBox(title, body, ok, run) {
+  const d = $('#dConfirm'); $('#cfT').textContent = title; $('#cfB').textContent = body; $('#cfOk').textContent = ok;
+  $('#cfOk').onclick = () => { d.close(); run(); };
+  d.showModal();
+}
+
+/* ---------- menus ---------- */
+let openMenuEl = null;
+function closeMenu() { if (openMenuEl) { openMenuEl.remove(); openMenuEl = null; } }
+function openMenu(anchor, items) {
+  closeMenu();
+  const m = el('div', { class: 'menu', role: 'menu' });
+  for (const it of items) {
+    const b = el('button', { type: 'button', role: 'menuitem', class: it.danger ? 'danger' : '', onclick: () => { closeMenu(); it.run(); } });
+    b.innerHTML = icon(it.icon, 18);
+    const t = el('span', null, el('span', { text: it.label })); if (it.hint) t.append(el('small', { text: it.hint }));
+    b.append(t); m.append(b);
+  }
+  document.body.append(m); openMenuEl = m;
+  const r = anchor.getBoundingClientRect(), mr = m.getBoundingClientRect();
+  let top = r.bottom + 6; if (top + mr.height > innerHeight - 8) top = Math.max(8, r.top - mr.height - 6);
+  let left = Math.min(r.left, innerWidth - mr.width - 8);
+  m.style.top = top + 'px'; m.style.left = Math.max(8, left) + 'px';
+  m.querySelector('button').focus();
+  m.addEventListener('keydown', e => {
+    const bs = $$('button', m), i = bs.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); bs[(i + 1) % bs.length].focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); bs[(i - 1 + bs.length) % bs.length].focus(); }
+    if (e.key === 'Escape') { closeMenu(); anchor.focus(); }
+  });
+}
+document.addEventListener('pointerdown', e => { if (openMenuEl && !openMenuEl.contains(e.target)) closeMenu(); });
+
+/* ---------- welcome ---------- */
+const STARTS = [
+  { t: 'Plan my day', s: 'Turn my to-dos into a schedule', p: 'Help me plan my day. Ask me what I need to get done, then turn it into a realistic schedule with breaks.' },
+  { t: 'Summarize a document', s: 'Attach a PDF or Word file', p: 'I\'m going to attach a document. Summarize the key points, decisions and action items.' },
+  { t: 'Explain something', s: 'In plain words, with an example', p: 'Explain how compound interest works in plain words, with a worked example and the formula.' },
+  { t: 'Write some code', s: 'With comments and tests', p: 'Write a JavaScript function that removes duplicate items from an array of objects by a key, with comments and a few tests.' }
+];
+function renderWelcome() {
+  const h = new Date().getHours();
+  const part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  $('#hello').textContent = S.firstName ? `${part}, ${S.firstName}` : 'How can I help you today?';
+  $('#sub').textContent = S.firstName ? 'How can I help you today?' : 'Ask anything, attach a file, or talk with the mic.';
+  const box = $('#starts'); box.replaceChildren();
+  for (const s of STARTS) box.append(el('button', { type: 'button', onclick: () => { if (s.t === 'Summarize a document') { $('#ta').value = s.p; autosize(); $('#fDoc').click(); } else { $('#ta').value = s.p; send(); } } }, el('b', { text: s.t }), el('span', { text: s.s })));
+}
+
+/* ---------- thread ---------- */
+function renderTitle() { const c = cur(); $('#title').textContent = c ? (c.title || 'New chat') : 'New chat'; $('#topShare').hidden = !(c && c.msgs.length) || !!(c && c.temp); $('#temp').hidden = !(c ? c.temp : S.prefs.history === false); if (typeof renderMode === 'function' && S.isAdmin !== undefined) renderMode(); }
+function renderThread() {
+  const c = cur(), th = $('#thread');
+  renderTitle();
+  if (!c || !c.msgs.length) { th.hidden = true; th.replaceChildren(); $('#welcome').hidden = false; renderWelcome(); return; }
+  $('#welcome').hidden = true; th.hidden = false;
+  th.replaceChildren(...c.msgs.map((m, i) => m.role === 'user' ? userEl(c, m, i) : botEl(c, m, i)));
+}
+function fileChip(f, thumb) {
+  const ch = el('span', { class: 'fchip' });
+  if (thumb) ch.append(el('img', { src: thumb, alt: '' })); else ch.innerHTML = icon(kindIcon(f.kind), 18);
+  ch.append(el('span', { class: 'nm' }, el('span', { text: f.name }), el('small', { text: kindLabel(f.kind) + (f.size ? ' · ' + fmtSize(f.size) : '') })));
+  return ch;
+}
+const kindIcon = k => ({ image: 'image', camera: 'camera', video: 'video', document: 'doc', app: 'app' }[k] || 'file');
+const kindLabel = k => ({ image: 'Image', camera: 'Photo', video: 'Video', document: 'Document', app: 'App' }[k] || 'File');
+function userEl(c, m, i) {
+  const box = el('div', { class: 'ubox' });
+  if (m.files && m.files.length) {
+    const th = S.thumbs[m.id] || [];
+    box.append(el('div', { class: 'files' }, ...m.files.map((f, k) => fileChip(f, th[k]))));
+  }
+  if (m.text) box.append(el('div', { class: 'bubble', text: m.text }));
+  box.append(el('div', { class: 'uacts' }, ib('copy', 'Copy message', () => copyText(m.text)), ib('pen', 'Edit and resend', () => { $('#ta').value = m.text; autosize(); $('#ta').focus(); })));
+  return el('div', { class: 'msg user', 'data-i': i }, box);
+}
+function botEl(c, m, i) {
+  const v = m.versions[m.vi] || m.versions[0];
+  const streaming = S.gen && S.gen.convId === c.id && S.gen.index === i;
+  const col = el('div', { class: 'bcol' });
+  const host = el('div', { class: 'md' });
+  col.append(host);
+  if (streaming && !v.text) { host.hidden = true; col.append(el('div', { class: 'typing', 'aria-label': 'Assistant is thinking' }, el('i'), el('i'), el('i'))); }
+  else if (v.text) { host._streaming = streaming; renderMd(host, v.text, streaming); }
+  else host.hidden = true;
+  if (!streaming) {
+    if (v.stopped) col.append(el('div', { class: 'stopped', text: 'You stopped this response.' }));
+    if (v.error) col.append(el('div', { class: 'err' }, el('span', { text: v.error }), el('button', { type: 'button', text: 'Try again', onclick: () => regenerate(c, i, 'again') })));
+    if (v.actions && v.actions.length) col.append(actionsEl(v));
+    if (v.mem) col.append(el('div', { class: 'mem', html: icon('brain', 16) }, el('span', { text: 'Memory updated: ' + v.mem })));
+    if (v.sources && v.sources.length) {
+      const s = el('div', { class: 'srcs', 'aria-label': 'Sources' });
+      v.sources.slice(0, 8).forEach(src => { if (/^https:\/\//i.test(src.url || '')) s.append(el('a', { href: src.url, target: '_blank', rel: 'noopener noreferrer', text: src.title || new URL(src.url).hostname, title: src.url })); });
+      if (s.children.length) col.append(s);
+    }
+    if (v.text) col.append(toolbar(c, m, i, v));
+    if (i === c.msgs.length - 1 && v.follow && v.follow.length && !v.error) {
+      col.append(el('div', { class: 'follow', 'aria-label': 'Suggested follow-ups' }, ...v.follow.map(q => el('button', { type: 'button', html: icon('arrow', 16), onclick: () => { $('#ta').value = q; send(); } }, el('span', { text: q })))));
+    }
+  }
+  const logo = el('span', { class: 'logo', 'aria-hidden': 'true', html: `<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff">${FILLED.spark}</svg>` });
+  return el('div', { class: 'msg bot', 'data-i': i, 'data-key': c.id + ':' + i }, logo, col);
+}
+function isLong(t) { return t.length > 3500 || /```[\s\S]*?(\n[^\n]*){40,}?```/.test(t); }
+function toolbar(c, m, i, v) {
+  const bar = el('div', { class: 'tools', role: 'toolbar', 'aria-label': 'Response actions' });
+  if (m.versions.length > 1) {
+    const ver = el('span', { class: 'ver' });
+    ver.append(ib('left', 'Previous answer', () => { m.vi = Math.max(0, m.vi - 1); saveConv(c); renderThread(); }), el('span', { text: `${m.vi + 1} / ${m.versions.length}` }), ib('right', 'Next answer', () => { m.vi = Math.min(m.versions.length - 1, m.vi + 1); saveConv(c); renderThread(); }));
+    bar.append(ver);
+  }
+  const key = c.id + ':' + i;
+  bar.append(
+    ib('copy', 'Copy', () => copyResponse(c, i)),
+    ib('cut', 'Cut', () => cutResponse(c, i)),
+    ib('paste', 'Paste into message box', () => pasteIntoComposer()),
+    ib('speaker', 'Read aloud', () => readAloud(key), voice.key === key && voice.state !== 'idle' ? 'on' : ''),
+    ib('up', 'Good response', () => rate(c, m, v, 1), v.rating === 1 ? 'good' : ''),
+    ib('down', 'Bad response', () => rate(c, m, v, -1), v.rating === -1 ? 'bad' : ''),
+    ib('share', 'Share', () => openShare(c, i)),
+    ib('expand', 'Open in side panel', () => openPanel(c.title || 'Answer', v.text))
+  );
+  const rg = ib('regen', 'Regenerate', () => openMenu(rg, [
+    { icon: 'regen', label: 'Try again', run: () => regenerate(c, i, 'again') },
+    { icon: 'spark', label: 'Give a different answer', hint: 'A new approach to the same question', run: () => regenerate(c, i, 'different') },
+    { icon: 'left', label: 'Make it shorter', run: () => regenerate(c, i, 'shorter') },
+    { icon: 'right', label: 'Make it more detailed', run: () => regenerate(c, i, 'longer') }
+  ]));
+  bar.append(rg);
+  return bar;
+}
+P.spark = '<path d="M10 3l1.7 5.3L17 10l-5.3 1.7L10 17l-1.7-5.3L3 10l5.3-1.7z"/>';
+
+/* ---------- side panel ---------- */
+let panelText = '';
+function openPanel(title, text) {
+  panelText = text; $('#pTitle').textContent = title; $('#panel').hidden = false;
+  renderMd($('#pMd'), text, false); $('#pBody').scrollTop = 0; $('#pClose').focus();
+}
+$('#pClose').onclick = () => { $('#panel').hidden = true; };
+$('#pCopy').onclick = () => copyText(panelText);
+
+/* ---------- conversations ---------- */
+function newConv() {
+  if (S.gen) stopGen();
+  S.curId = null; S.att = []; renderAtts(); renderList(); renderThread(); $('#panel').hidden = true;
+  if (innerWidth < 900) setSide(false);
+  $('#ta').focus();
+}
+function openConv(id) {
+  if (S.gen && S.gen.convId !== id) { /* keep generating in background */ }
+  S.curId = id; renderList(); renderThread(); $('#panel').hidden = true;
+  if (innerWidth < 900) setSide(false);
+  scrollBottom(true);
+}
+function setSide(open) { $('#app').classList.toggle('closed', !open); if (innerWidth >= 900) { ui.side = open; lsSet('assistant.ui', ui); } }
+$('#closeSide').onclick = () => setSide(false);
+$('#openSide').onclick = () => setSide(true);
+$('#scrim').onclick = () => setSide(false);
+$('#newChat').onclick = newConv; $('#topNew').onclick = newConv;
+$('#topShare').onclick = () => { const c = cur(); if (c) openShare(c, null); };
+$('#q').addEventListener('input', renderList);
+
+/* ---------- scrolling ---------- */
+const sc = $('#scroll');
+let stick = true;
+sc.addEventListener('scroll', () => { stick = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80; $('#jump').hidden = stick || !cur(); });
+function scrollBottom(force) { if (force || stick) { sc.style.scrollBehavior = 'auto'; sc.scrollTop = sc.scrollHeight; sc.style.scrollBehavior = ''; } }
+$('#jump').onclick = () => { sc.scrollTop = sc.scrollHeight; };
+
+/* ---------- composer ---------- */
+const ta = $('#ta');
+function autosize() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'; $('#clear').hidden = !ta.value; updateSend(); }
+ta.addEventListener('input', autosize);
+ta.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!S.gen) send(); }
+});
+$('#clear').onclick = () => { ta.value = ''; S.att = []; renderAtts(); autosize(); ta.focus(); };
+function updateSend() {
+  const b = $('#send');
+  if (S.gen && S.gen.convId === S.curId) { b.classList.add('stop'); b.innerHTML = icon('stop', 18); b.setAttribute('aria-label', 'Stop generating'); b.title = 'Stop generating'; b.disabled = false; }
+  else { b.classList.remove('stop'); b.innerHTML = icon('send', 18); b.setAttribute('aria-label', 'Send message'); b.title = 'Send (Enter)'; b.disabled = !!S.gen || (!ta.value.trim() && !S.att.length); }
+}
+$('#composer').addEventListener('submit', e => { e.preventDefault(); if (S.gen) stopGen(); else send(); });
+$('#web').onclick = () => { S.webOn = !S.webOn; $('#web').classList.toggle('on', S.webOn); $('#web').setAttribute('aria-pressed', S.webOn); };
+
+/* attachments */
+const KINDS = [
+  { id: 'image', label: 'Image', hint: 'JPG, PNG, BMP, GIF, WebP…', input: '#fImage' },
+  { id: 'camera', label: 'Camera', hint: 'Take a photo with your device', input: '#fCamera' },
+  { id: 'video', label: 'Video', hint: 'MP4 or MOV', input: '#fVideo' },
+  { id: 'document', label: 'Document', hint: 'PDF, DOC, DOCX, text and code', input: '#fDoc' },
+  { id: 'app', label: 'App', hint: '.app files', input: '#fApp' }
+];
+$('#plus').onclick = () => openMenu($('#plus'), KINDS.map(k => ({ icon: kindIcon(k.id), label: k.label, hint: k.hint, run: () => $(k.input).click() })));
+KINDS.forEach(k => $(k.input).addEventListener('change', e => { addFiles([...e.target.files], k.id); e.target.value = ''; }));
+function guessKind(f) {
+  const n = f.name.toLowerCase();
+  if (f.type.startsWith('image/')) return 'image';
+  if (f.type.startsWith('video/') || /\.(mp4|mov)$/.test(n)) return 'video';
+  if (/\.app$/.test(n)) return 'app';
+  return 'document';
+}
+const TEXT_EXT = /\.(txt|md|csv|json|html|xml|js|ts|py|java|c|cpp|cs|go|rb|php|sql|yaml|yml|rtf|css|sh)$/i;
+async function addFiles(files, kind) {
+  for (const f of files) {
+    const k = kind === 'camera' ? 'camera' : (kind && kind !== 'document' ? kind : guessKind(f));
+    const a = { id: rid(), name: f.name || 'pasted-image.png', kind: k, size: f.size, file: f, status: 'reading', extract: '', note: '' };
+    if (k === 'image' || k === 'camera') {
+      if (f.size > 15e6) { toast(f.name + ' is too large (over 15 MB).'); continue; }
+      a.url = URL.createObjectURL(f); a.status = 'ready';
+      if (S.limits && S.limits.images === false) a.note = "Images can't be sent to the AI here";
+    }
+    S.att.push(a);
+    if (k === 'document') readDoc(a);
+    else if (k === 'video') { a.status = 'ready'; a.note = "The AI can't watch video; it will see the name only"; }
+    else if (k === 'app') { a.status = 'ready'; a.note = "Apps can't be opened; the AI will see the name only"; }
+  }
+  renderAtts(); autosize(); ta.focus();
+}
+async function readDoc(a) {
+  const n = a.name.toLowerCase();
+  try {
+    if (TEXT_EXT.test(n) || (a.file.type || '').startsWith('text/')) a.extract = (await a.file.text()).slice(0, 60000);
+    else if (n.endsWith('.pdf')) {
+      await loadScript(LIB.pdf);
+      const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = LIB.pdfWorker;
+      const pdf = await lib.getDocument({ data: new Uint8Array(await a.file.arrayBuffer()), isEvalSupported: false }).promise;
+      let out = '';
+      for (let p = 1; p <= Math.min(pdf.numPages, 60) && out.length < 60000; p++) {
+        const page = await pdf.getPage(p); const tc = await page.getTextContent();
+        out += '\n\n[Page ' + p + ']\n' + tc.items.map(t => t.str).join(' ');
+      }
+      a.extract = out.trim().slice(0, 60000);
+      if (!a.extract) a.note = 'No text found (it may be a scanned PDF)';
+    } else if (n.endsWith('.docx')) {
+      await loadScript(LIB.mammoth);
+      const r = await window.mammoth.extractRawText({ arrayBuffer: await a.file.arrayBuffer() });
+      a.extract = (r.value || '').slice(0, 60000);
+    } else if (n.endsWith('.doc')) a.note = "Older .doc files can't be read here. Save it as .docx or PDF";
+    else a.note = "This file type can't be read; the AI will see the name only";
+    a.status = 'ready';
+  } catch (e) { a.status = 'ready'; a.note = "Couldn't read this file; the AI will see the name only"; }
+  renderAtts(); updateSend();
+}
+function renderAtts() {
+  const box = $('#atts'); box.replaceChildren();
+  for (const a of S.att) {
+    const ch = fileChip(a, a.url);
+    const sm = ch.querySelector('small');
+    if (a.status === 'reading') sm.textContent = 'Reading…';
+    else if (a.note) sm.textContent = a.note;
+    else if (a.extract) sm.textContent = kindLabel(a.kind) + ' · ready';
+    ch.append(ib('x', 'Remove ' + a.name, () => { S.att = S.att.filter(x => x !== a); renderAtts(); updateSend(); }));
+    box.append(ch);
+  }
+}
+ta.addEventListener('paste', e => {
+  const files = [...(e.clipboardData && e.clipboardData.files || [])];
+  if (files.length) { e.preventDefault(); addFiles(files); }
+});
+const comp = $('#composer');
+['dragenter', 'dragover'].forEach(t => $('#chatcol').addEventListener(t, e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); comp.classList.add('drag'); } }));
+['dragleave', 'drop'].forEach(t => $('#chatcol').addEventListener(t, e => { if (t === 'dragleave' && e.relatedTarget && $('#chatcol').contains(e.relatedTarget)) return; comp.classList.remove('drag'); }));
+$('#chatcol').addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); addFiles([...e.dataTransfer.files]); } });
+
+/* ---------- voice typing ---------- */
+let dBase = '', dFinal = '';
+const joinT = (...xs) => xs.filter(Boolean).join(' ').replace(/\s+([,.!?])/g, '$1');
+function micClick() {
+  if (S.listening) { if (S.dict) S.dict.stop().catch(() => {}); else if (S.rec) S.rec.stop(); return; }
+  if (S.dict) {
+    dBase = ta.value.trim(); dFinal = '';
+    S.dict.start().catch(e => {
+      const c = e && e.code;
+      if (c === 'not_granted') { S.micDenied = true; toast('Microphone access was declined. Allow it in your browser’s site settings to use voice typing.'); }
+      else if (c !== 'dismissed') toast("Voice typing couldn't start. Try again.");
+      setListening(false);
+    });
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast("Voice typing isn't available here. Open the app in Chrome or the Claude desktop app."); return; }
+  try {
+    const r = new SR(); S.rec = r; r.interimResults = true; r.lang = navigator.language || 'en-US';
+    dBase = ta.value.trim(); dFinal = '';
+    r.onresult = e => { let fin = '', mid = ''; for (const res of e.results) (res.isFinal ? (fin += res[0].transcript) : (mid += res[0].transcript)); dFinal = fin; ta.value = joinT(dBase, fin, mid); autosize(); };
+    r.onerror = () => { toast("Voice typing isn't available here. Open the app in Chrome or the Claude desktop app."); };
+    r.onend = () => setListening(false);
+    r.start(); setListening(true);
+  } catch (e) { toast("Voice typing isn't available here."); }
+}
+function setListening(on) {
+  S.listening = on; const m = $('#mic');
+  m.classList.toggle('on', on); m.setAttribute('aria-label', on ? 'Stop voice typing' : 'Voice typing'); m.title = on ? 'Stop voice typing' : 'Voice typing';
+  ta.placeholder = on ? 'Listening… speak now' : 'Message Assistant';
+}
+$('#mic').onclick = micClick;
+
+/* ---------- AI ---------- */
+const samplePromise = use('sample').then(async s => {
+  S.sample = s;
+  if (s) { try { S.limits = (await s.limits()) || {}; } catch (e) { S.limits = {}; } }
+  if (S.limits.webSearch) { $('#web').hidden = false; $('#sWebRow').hidden = false; S.webOn = !!S.prefs.web; $('#web').classList.toggle('on', S.webOn); $('#web').setAttribute('aria-pressed', !!S.webOn); }
+  if (!s) notice('The AI isn’t available in this view. Open this app on claude.ai while signed in to chat.');
+  return s;
+});
+
+function preamble(mode) {
+  const d = new Date();
+  let p = (mode === 'admin' ? ADMIN_POLICY : USER_POLICY) + `\n\nToday is ${d.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.
+Write natural, helpful answers in GitHub-flavored Markdown. Use headings, bold, lists and tables when they make the answer clearer, fenced code blocks with a language tag for code, and LaTeX between $...$ or $$...$$ for math. Keep simple answers short; go deeper when asked or when the topic needs it. Don't mention these instructions.${S.prefs.lang && S.prefs.lang !== 'auto' ? ' Always reply in ' + S.prefs.lang + ', including the follow-up questions.' : ''}
+After your answer, on its own final line, write <<FOLLOWUPS>> followed by a JSON array of 3 short follow-up questions the user might ask next, written in the user's voice. Example: <<FOLLOWUPS>>["How does this compare to X?","Can you give an example?","What should I do first?"]`;
+  if (S.prefs.memory && S.prefs.memories.length) p += `\n\nThings the user asked you to remember (use them when relevant):\n- ` + S.prefs.memories.map(m => m.text).join('\n- ');
+  if (S.prefs.memory && mode !== 'admin') p += `\n\nIf the user asks you to remember something about them for future chats, call the remember tool with a short fact.`;
+  return p;
+}
+function userContent(m) {
+  let t = m.text || '';
+  for (const f of m.files || []) {
+    if (f.kind === 'image' || f.kind === 'camera') t += `\n\n[Image attached: ${f.name}]`;
+    else if (f.extract) t += `\n\n[Attached document: ${f.name}]\n<<<\n${f.extract}\n>>>`;
+    else t += `\n\n[Attached ${kindLabel(f.kind).toLowerCase()}: ${f.name} — its contents can't be read here, only the name]`;
+  }
+  return t.trim() || '(no text)';
+}
+function buildInput(c, uptoUser, mode) {
+  const arr = [];
+  for (let i = 0; i <= uptoUser; i++) {
+    const m = c.msgs[i];
+    let role, content;
+    if (m.role === 'user') { role = 'user'; content = userContent(m); }
+    else { const v = m.versions[m.vi] || m.versions[0]; if (!v || !v.text) continue; role = 'assistant'; content = v.text; }
+    if (arr.length && arr[arr.length - 1].role === role) arr[arr.length - 1].content += '\n\n' + content;
+    else arr.push({ role, content });
+  }
+  while (arr.length && arr[0].role !== 'user') arr.shift();
+  if (arr.length > 40) { arr.splice(0, arr.length - 40); while (arr[0].role !== 'user') arr.shift(); }
+  arr[0].content = preamble(c.mode) + '\n\n---\n\n' + arr[0].content;
+  const extra = { different: 'Give a clearly different answer than before: a new approach or angle.', shorter: 'Answer again, much more briefly.', longer: 'Answer again in more depth and detail, with examples.' }[mode];
+  if (extra) arr[arr.length - 1].content += `\n\n(${extra})`;
+  return arr;
+}
+function splitFollow(t) {
+  const M = '<<FOLLOWUPS>>';
+  const i = t.indexOf(M);
+  if (i < 0) {
+    const j = t.lastIndexOf('<<');
+    if (j >= 0 && t.length - j < M.length && M.startsWith(t.slice(j).trim())) return { body: t.slice(0, j).trimEnd(), follow: [] };
+    return { body: t, follow: [] };
+  }
+  let follow = [];
+  try { const m = t.slice(i + M.length).match(/\[[\s\S]*\]/); if (m) follow = JSON.parse(m[0]).filter(x => typeof x === 'string' && x.trim()).slice(0, 3); } catch (e) {}
+  return { body: t.slice(0, i).trimEnd(), follow };
+}
+function errText(e) {
+  const c = e && e.code;
+  if (c === 'rate_limited') return "You've reached the usage limit for now. Wait a little, then try again.";
+  if (c === 'not_granted') return 'The AI wasn’t allowed to run. Reload the page and allow it to chat.';
+  return 'Something went wrong while answering. Try again.';
+}
+
+async function send() {
+  if (S.gen) return;
+  const text = ta.value.trim();
+  if (!text && !S.att.length) return;
+  if (S.att.some(a => a.status === 'reading')) { toast('Still reading your file. One moment…'); return; }
+  if (S.listening) { if (S.dict) S.dict.stop().catch(() => {}); else if (S.rec) S.rec.stop(); }
+  let c = cur();
+  const nowT = Date.now(); S.sends = S.sends.filter(t => nowT - t < 60000);
+  if (S.sends.length >= 10) { toast('You’re sending messages very quickly. Wait a moment, then try again.'); return; }
+  S.sends.push(nowT);
+  if (!c) { c = { id: 'c-' + rid(), title: 'New chat', created: Date.now(), updated: Date.now(), msgs: [], mode: S.isAdmin && ui.mode === 'admin' ? 'admin' : 'user', temp: S.prefs.history === false, project: S.view.startsWith('p:') ? S.view.slice(2) : '' }; S.convs.push(c); S.curId = c.id; }
+  const um = { id: rid(), role: 'user', at: Date.now(), text, files: S.att.map(a => ({ name: a.name, kind: a.kind, size: a.size, extract: a.extract || '' })) };
+  const imgs = S.att.filter(a => (a.kind === 'image' || a.kind === 'camera') && !a.note);
+  if (imgs.length) S.blobs[um.id] = imgs.map(a => a.file);
+  if (S.att.length) S.thumbs[um.id] = S.att.map(a => a.url || null);
+  c.msgs.push(um);
+  ta.value = ''; S.att = []; renderAtts(); autosize();
+  c.updated = Date.now();
+  const am = { id: rid(), role: 'assistant', vi: 0, versions: [{ text: '' }] };
+  c.msgs.push(am);
+  renderList();
+  await generate(c, c.msgs.length - 1, 'new');
+}
+function regenerate(c, i, mode) {
+  if (S.gen) { toast('Wait for the current answer to finish, or stop it first.'); return; }
+  const m = c.msgs[i];
+  m.versions.push({ text: '' }); m.vi = m.versions.length - 1;
+  generate(c, i, mode);
+}
+function stopGen() { if (S.gen) { S.gen.stopped = true; S.gen.ctrl.abort(); } }
+
+async function generate(c, i, mode) {
+  const m = c.msgs[i], v = m.versions[m.vi];
+  S.gen = { convId: c.id, index: i, ctrl: new AbortController(), stopped: false };
+  updateSend();
+  if (S.curId === c.id) { renderThread(); scrollBottom(true); }
+  const sample = await samplePromise;
+  if (!sample) { v.error = 'The AI isn’t available in this view. Open this app on claude.ai while signed in.'; return finish(c, i); }
+  if (c.mode === 'admin') { try { S.isAdmin = !!(S.user && await S.user.canEdit()); } catch (e) { S.isAdmin = false; } if (!S.isAdmin) { v.error = 'Admin Developer is only available to this app\u2019s administrators. Your access couldn\u2019t be verified.'; return finish(c, i); } }
+  let uptoUser = i - 1; while (uptoUser >= 0 && c.msgs[uptoUser].role !== 'user') uptoUser--;
+  if (uptoUser < 0) { v.error = 'There’s no question to answer.'; return finish(c, i); }
+  const input = buildInput(c, uptoUser, mode === 'new' || mode === 'again' ? '' : mode);
+  const um = c.msgs[uptoUser];
+  let pending = false;
+  const paint = () => {
+    pending = false;
+    if (S.curId !== c.id) return;
+    const node = $(`#thread [data-key="${c.id}:${i}"]`);
+    if (!node) return;
+    const host = node.querySelector('.md'); const typing = node.querySelector('.typing');
+    const body = splitFollow(v.text).body;
+    if (!body) return;
+    if (typing) typing.remove();
+    host.hidden = false; host._streaming = true;
+    renderMd(host, body, true);
+    scrollBottom();
+  };
+  const opts = {
+    signal: S.gen.ctrl.signal, cache: false, modelTier: S.prefs.tier || 'default',
+    onText: ({ text }) => { v.text = text || ''; if (!pending) { pending = true; setTimeout(paint, 60); } }
+  };
+  const blobs = S.blobs[um.id];
+  if (blobs && blobs.length && S.limits.images) opts.images = blobs.slice(0, 5);
+  else if (um.files && um.files.some(f => f.kind === 'image' || f.kind === 'camera') && !(blobs && blobs.length)) input[input.length - 1].content += '\n\n(The image is no longer available to view; answer from the text.)';
+  if (c.mode === 'admin') { opts.tools = adminTools(v); if (!opts.modelTier || opts.modelTier === 'quick') opts.modelTier = 'complex'; }
+  else if (S.webOn && S.limits.webSearch) opts.webSearch = true;
+  else if (S.prefs.memory) opts.tools = [{
+    name: 'remember', description: 'Save a short fact about the user for future chats, only when the user asks you to remember something.',
+    inputSchema: { type: 'object', properties: { fact: { type: 'string', description: 'The fact to remember, in a short sentence' } }, required: ['fact'] },
+    execute: (inp) => { const f = String(inp && inp.fact || '').trim().slice(0, 300); if (!f) throw new Error('empty'); S.prefs.memories.push({ id: rid(), text: f, at: Date.now() }); savePrefs(); v.mem = f; return { saved: true }; }
+  }];
+  try {
+    const r = await sample(input, opts);
+    v.text = (r && r.text) || v.text || '';
+    if (r && r.sources) v.sources = r.sources.filter(s => s && /^https:\/\//i.test(s.url || '')).map(s => ({ url: s.url, title: String(s.title || '').slice(0, 120) }));
+    if (r && r.truncated) v.text += '\n\n*(The answer was cut short. Ask me to continue.)*';
+  } catch (e) {
+    if (S.gen && S.gen.stopped) { v.stopped = true; if (e && e.text && e.text.length > (v.text || '').length) v.text = e.text; }
+    else { if (e && e.text) v.text = e.text; v.error = errText(e); }
+  }
+  finish(c, i);
+}
+function finish(c, i) {
+  const m = c.msgs[i], v = m.versions[m.vi];
+  const sp = splitFollow(v.text || ''); v.text = sp.body; v.follow = sp.follow;
+  S.gen = null; c.updated = Date.now();
+  updateSend(); renderList();
+  if (!v.stopped) { if (S.prefs.sound) ding(); if (S.prefs.notify && S.curId !== c.id) toast('Answer ready in “' + (c.title || 'New chat') + '”', { label: 'Open', run: () => openConv(c.id) }); }
+  if (S.curId === c.id) { renderThread(); scrollBottom(); }
+  saveConv(c, true);
+  if (c.title === 'New chat' && v.text && !v.error) makeTitle(c);
+  if (v.text && S.prefs.panel !== false && (hasBigCode(v.text) || v.text.length > 4000) && S.curId === c.id && innerWidth >= 900) openPanel(c.title === 'New chat' ? 'Answer' : c.title, v.text);
+}
+function hasBigCode(t) { const m = t.match(/```[\s\S]*?```/g); return !!(m && m.some(b => b.split('\n').length > 42)); }
+async function makeTitle(c) {
+  const first = c.msgs.find(m => m.role === 'user');
+  const fallback = ((first && first.text) || (first && first.files && first.files[0] && first.files[0].name) || 'New chat').replace(/\s+/g, ' ').slice(0, 48);
+  let t = '';
+  try {
+    if (S.sample) {
+      const r = await S.sample(`Write a short title (2 to 5 words) for a chat that starts with the message below. Reply with the title only, no quotes or punctuation at the end.\n\nMessage:\n${userContent(first).slice(0, 800)}`, { modelTier: 'quick', cache: false });
+      t = String(r.text || '').replace(/["“”*#]/g, '').split('\n')[0].trim().slice(0, 60);
+    }
+  } catch (e) {}
+  c.title = t || fallback; c.updated = Date.now();
+  saveConv(c, true); renderList(); renderTitle();
+}
+
+/* ---------- message actions ---------- */
+async function copyText(text, html, msg) {
+  try {
+    if (html && window.ClipboardItem && navigator.clipboard.write) {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })]);
+    } else await navigator.clipboard.writeText(text);
+    toast(msg || 'Copied');
+    return true;
+  } catch (e) {
+    const t = el('textarea', { style: 'position:fixed;opacity:0' }); t.value = text; document.body.append(t); t.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (er) {}
+    t.remove(); toast(ok ? (msg || 'Copied') : "Couldn't copy. Select the text and press Ctrl+C (⌘C on Mac).");
+    return ok;
+  }
+}
+function selectionIn(node) {
+  const host = node && node.querySelector('.md');
+  let s = '';
+  try { if (host && host.shadowRoot && host.shadowRoot.getSelection) s = host.shadowRoot.getSelection().toString(); } catch (e) {}
+  if (!s) { const sel = document.getSelection(); if (sel && sel.rangeCount && node && node.contains(sel.anchorNode)) s = sel.toString(); }
+  return s.trim();
+}
+function copyResponse(c, i) {
+  const node = $(`#thread [data-key="${c.id}:${i}"]`);
+  const sel = selectionIn(node);
+  if (sel) return copyText(sel, null, 'Selection copied');
+  const m = c.msgs[i], v = m.versions[m.vi];
+  const host = node && node.querySelector('.md');
+  const html = host && host.shadowRoot ? host.shadowRoot.querySelector('.body').innerHTML : null;
+  return copyText(v.text, html);
+}
+async function cutResponse(c, i) {
+  const ok = await copyResponse(c, i);
+  if (!ok) return;
+  const removed = c.msgs.splice(i, 1)[0];
+  c.updated = Date.now(); saveConv(c, true); renderThread();
+  toast('Response cut to clipboard', { label: 'Undo', run: () => { c.msgs.splice(i, 0, removed); c.updated = Date.now(); saveConv(c, true); renderThread(); } });
+}
+async function pasteIntoComposer() {
+  ta.focus();
+  try {
+    const t = await navigator.clipboard.readText();
+    if (t) { const s = ta.selectionStart, e = ta.selectionEnd; ta.value = ta.value.slice(0, s) + t + ta.value.slice(e); ta.selectionStart = ta.selectionEnd = s + t.length; autosize(); toast('Pasted into the message box'); return; }
+  } catch (e) {}
+  toast('Press Ctrl+V (⌘V on Mac) to paste into the message box.');
+}
+
+/* feedback */
+const REASONS = ['Not accurate', 'Not helpful', 'Didn’t follow instructions', 'Too long', 'Too short', 'Unsafe or offensive', 'Other'];
+$('#fbReasons').replaceChildren(...REASONS.map((r, k) => el('label', null, el('input', { type: 'checkbox', value: r, id: 'fr' + k }), r)));
+let fbTarget = null;
+function rate(c, m, v, val) {
+  if (val === 1) {
+    v.rating = v.rating === 1 ? 0 : 1; saveConv(c); renderThread();
+    if (v.rating === 1) { toast('Thanks! Marked as helpful.'); saveFeedback(c, m, v, { rating: 1 }); }
+    return;
+  }
+  if (v.rating === -1) { v.rating = 0; saveConv(c); renderThread(); return; }
+  fbTarget = { c, m, v };
+  $$('#fbReasons input').forEach(x => { x.checked = false; }); $('#fbText').value = '';
+  $('#dFeedback').showModal();
+}
+$('#fbForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!fbTarget) return;
+  const { c, m, v } = fbTarget;
+  v.rating = -1; saveConv(c); renderThread();
+  saveFeedback(c, m, v, { rating: -1, reasons: $$('#fbReasons input:checked').map(x => x.value), comment: $('#fbText').value.trim().slice(0, 2000) });
+  $('#dFeedback').close(); toast('Thanks for the feedback.');
+});
+function saveFeedback(c, m, v, fb) {
+  const i = c.msgs.indexOf(m); let q = '';
+  for (let k = i - 1; k >= 0; k--) if (c.msgs[k].role === 'user') { q = c.msgs[k].text; break; }
+  const doc = Object.assign({ at: Date.now(), by: S.uid || '', conv: c.id, question: S.prefs.fbEx !== false ? (q || '').slice(0, 800) : '', answer: S.prefs.fbEx !== false ? (v.text || '').slice(0, 3000) : '' }, fb);
+  if (S.db) queue('feedback', () => S.db.collection('feedback/' + S.uid + '/items').add(doc));
+}
+
+/* ---------- sharing ---------- */
+let shareCtx = null;
+function shareUrl(id) { return (APP_URL || location.href.split('#')[0]) + '#s-' + id; }
+function openShare(c, i) {
+  shareCtx = { c, i, id: null };
+  const d = $('#dShare');
+  const msgOpt = $('input[name=scope][value=message]', d);
+  msgOpt.closest('label').hidden = i == null;
+  (i == null ? $('input[name=scope][value=conversation]', d) : msgOpt).checked = true;
+  $('#shQ').closest('label').hidden = i == null;
+  $('#shResult').hidden = true; $('#shRevoke').hidden = true; $('#shCreate').hidden = false; $('#shCreate').disabled = false;
+  $('#shCreate').textContent = S.db ? 'Create link' : 'Copy as text';
+  d.showModal();
+}
+$$('#dShare input[name=scope]').forEach(r => r.addEventListener('change', () => { $('#shQ').closest('label').hidden = $('#dShare input[name=scope]:checked').value !== 'message'; }));
+function shareMsgs() {
+  const { c, i } = shareCtx; const scope = $('#dShare input[name=scope]:checked').value; const files = $('#shFiles').checked;
+  const pack = m => m.role === 'user' ? { role: 'user', text: m.text || '', files: files ? (m.files || []).map(f => ({ name: f.name, kind: f.kind })) : [] } : { role: 'assistant', text: (m.versions[m.vi] || m.versions[0]).text || '' };
+  if (scope === 'conversation') return c.msgs.map(pack).filter(m => m.text || (m.files && m.files.length));
+  const out = [];
+  if ($('#shQ').checked) for (let k = i - 1; k >= 0; k--) if (c.msgs[k].role === 'user') { out.push(pack(c.msgs[k])); break; }
+  out.push(pack(c.msgs[i]));
+  return out;
+}
+$('#shCreate').onclick = async () => {
+  const msgs = shareMsgs(), c = shareCtx.c;
+  if (!S.db) {
+    const txt = msgs.map(m => (m.role === 'user' ? 'You: ' : 'Assistant: ') + m.text).join('\n\n');
+    copyText(txt, null, 'Copied as text. Saving links needs the app opened on claude.ai.'); return;
+  }
+  $('#shCreate').disabled = true;
+  const id = rid() + rid().slice(0, 4);
+  const doc = { by: S.uid, at: Date.now(), title: c.title || 'Shared chat', scope: $('#dShare input[name=scope]:checked').value, perm: $('#shPerm').value, msgs };
+  try {
+    let json = JSON.stringify(doc); if (json.length > 240000) throw { code: 'too_big' };
+    await S.db.collection('shares').doc(id).set(doc);
+    shareCtx.id = id;
+    $('#shUrl').value = shareUrl(id); $('#shResult').hidden = false; $('#shCreate').hidden = true; $('#shRevoke').hidden = false;
+    $('#shUrl').select();
+  } catch (e) {
+    $('#shCreate').disabled = false;
+    toast(e && e.code === 'too_big' ? 'This chat is too long to share as one link. Share a single response instead.' : e && e.code === 'invalid_argument' ? "You don't have permission to create links in this app." : "Couldn't create the link. Try again.");
+  }
+};
+$('#shCopy').onclick = () => copyText($('#shUrl').value, null, 'Link copied');
+$('#shRevoke').onclick = async () => {
+  if (!shareCtx.id) return;
+  try { await S.db.collection('shares').doc(shareCtx.id).delete(); toast('Link removed. It no longer opens.'); $('#dShare').close(); }
+  catch (e) { toast("Couldn't remove the link. Try again."); }
+};
+async function renderShareList() {
+  const box = $('#shareList'); box.replaceChildren(el('div', null, el('span', { class: 'muted', text: S.db ? 'Loading…' : 'Shared links need the app opened on claude.ai.' })));
+  if (!S.db) return;
+  try {
+    const snap = await S.db.collection('shares').where('by', '==', S.uid).limit(100).get();
+    box.replaceChildren();
+    const docs = snap.docs.slice().sort((a, b) => (b.data().at || 0) - (a.data().at || 0));
+    if (!docs.length) { box.append(el('div', null, el('span', { class: 'muted', text: 'You haven’t shared anything yet.' }))); return; }
+    for (const d of docs) {
+      const x = d.data();
+      const row = el('div', null, el('span', { text: (x.title || 'Shared chat') + ' · ' + (x.scope === 'message' ? 'response' : 'conversation') + ' · ' + new Date(x.at).toLocaleDateString() }));
+      row.append(ib('link', 'Copy link', () => copyText(shareUrl(d.id), null, 'Link copied')), ib('trash', 'Stop sharing', async () => { try { await S.db.collection('shares').doc(d.id).delete(); row.remove(); toast('Link removed'); } catch (e) { toast("Couldn't remove the link."); } }));
+      box.append(row);
+    }
+  } catch (e) { box.replaceChildren(el('div', null, el('span', { class: 'muted', text: "Couldn't load your shared links." }))); }
+}
+async function showShared(id) {
+  $('#shared').hidden = false; $('#app').hidden = true;
+  const th = $('#shThread'); th.replaceChildren(el('p', { class: 'note', text: 'Loading shared chat…' }));
+  const db = await use('db');
+  if (!db) { th.replaceChildren(el('h1', { text: 'Sign in to view this chat' }), el('p', { text: 'Open this link on claude.ai while signed in to see the shared conversation.' })); return; }
+  try {
+    const snap = await db.doc('shares/' + id).get();
+    if (!snap.exists) { th.replaceChildren(el('h1', { text: 'This link isn’t available' }), el('p', { text: 'It may have been removed by the person who shared it.' })); return; }
+    const x = snap.data();
+    th.replaceChildren(el('h1', { text: x.title || 'Shared chat' }), el('p', { class: 'meta', text: 'Shared ' + new Date(x.at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) }));
+    if (x.perm === 'continue') th.append(el('div', { class: 'row' }, el('button', { type: 'button', class: 'btn pri', text: 'Continue this chat', onclick: () => {
+      const c = { id: 'c-' + rid(), title: String(x.title || 'Shared chat').slice(0, 80), created: Date.now(), updated: Date.now(), msgs: (x.msgs || []).map(m => m.role === 'user' ? { id: rid(), role: 'user', text: String(m.text || ''), files: [] } : { id: rid(), role: 'assistant', vi: 0, versions: [{ text: String(m.text || '') }] }) };
+      S.convs.push(c); S.curId = c.id; saveConv(c, true); $('#shOpen').onclick(); renderList(); renderThread(); scrollBottom(true); toast('Copied into your chats. Keep the conversation going.');
+    } })));
+    for (const m of (x.msgs || [])) {
+      if (m.role === 'user') {
+        const box = el('div', { class: 'ubox' });
+        if (m.files && m.files.length) box.append(el('div', { class: 'files' }, ...m.files.map(f => fileChip(f))));
+        if (m.text) box.append(el('div', { class: 'bubble', text: String(m.text) }));
+        th.append(el('div', { class: 'msg user' }, box));
+      } else {
+        const host = el('div', { class: 'md' }); renderMd(host, String(m.text || ''), false);
+        th.append(el('div', { class: 'msg bot' }, el('span', { class: 'logo', 'aria-hidden': 'true', html: `<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff">${FILLED.spark}</svg>` }), el('div', { class: 'bcol' }, host, el('div', { class: 'tools' }, ib('copy', 'Copy', () => copyText(String(m.text || '')))))));
+      }
+    }
+  } catch (e) { th.replaceChildren(el('h1', { text: 'This link couldn’t be opened' }), el('p', { text: 'Try again in a moment.' })); }
+}
+$('#shOpen').onclick = () => { history.replaceState(null, '', location.pathname + location.search); $('#shared').hidden = true; $('#app').hidden = false; };
+function route() { const m = location.hash.match(/^#s-([A-Za-z0-9]+)$/); if (m) showShared(m[1]); else { $('#shared').hidden = true; $('#app').hidden = false; } }
+addEventListener('hashchange', route);
+
+/* ---------- read aloud ---------- */
+const voice = { key: null, state: 'idle', eng: null, lines: [], blocks: [], token: 0, at: 0 };
+const CLAUDE_VOICES = [['buttery', 'Buttery'], ['airy', 'Airy'], ['glassy', 'Glassy'], ['rounded', 'Rounded']];
+function fillVoices() {
+  const opts = [];
+  if (S.tts) { opts.push(['claude:', 'Claude voice (default)']); CLAUDE_VOICES.forEach(([v, l]) => opts.push(['claude:' + v, 'Claude · ' + l])); }
+  const sys = ('speechSynthesis' in window) ? speechSynthesis.getVoices() : [];
+  if (!S.tts) opts.push(['', 'Browser default']);
+  sys.slice(0, 60).forEach(v => opts.push(['sys:' + v.voiceURI, v.name + ' (' + v.lang + ')']));
+  for (const sel of [$('#plVoice'), $('#sVoice')]) {
+    sel.replaceChildren(...opts.map(([v, l]) => el('option', { value: v, text: l })));
+    sel.value = opts.some(o => o[0] === S.prefs.voice) ? S.prefs.voice : opts[0] ? opts[0][0] : '';
+  }
+}
+if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', fillVoices);
+function splitText(t, n) { const out = []; let s = t.trim(); while (s.length > n) { let k = s.lastIndexOf('. ', n); if (k < n / 2) k = s.lastIndexOf(' ', n); if (k < 1) k = n; out.push(s.slice(0, k + 1)); s = s.slice(k + 1).trim(); } if (s) out.push(s); return out; }
+function highlight(bi) {
+  voice.blocks.forEach((b, k) => b.classList.toggle('speaking', k === bi));
+  const b = voice.blocks[bi]; if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function playerUi() {
+  const p = $('#player'); p.hidden = !voice.key;
+  const playing = voice.state === 'playing';
+  $('#plPlay').innerHTML = icon(playing ? 'pause' : 'play', 18);
+  $('#plPlay').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('#plPlay').title = playing ? 'Pause' : 'Play';
+  $('#plTxt').textContent = voice.state === 'playing' ? 'Reading aloud' : voice.state === 'paused' ? 'Paused' : 'Finished';
+  $('#plRate').value = String(S.prefs.rate);
+  $$('.tools .ib[aria-label="Read aloud"]').forEach(b => { const k = b.closest('[data-key]'); b.classList.toggle('on', !!(k && k.dataset.key === voice.key && voice.state !== 'idle')); });
+}
+function readAloud(key, from = 0) {
+  if (voice.key === key && voice.state !== 'idle' && from === 0) { togglePause(); return; }
+  stopSpeech(true);
+  const node = $(`#thread [data-key="${key}"]`); const host = node && node.querySelector('.md');
+  if (!host || !host.shadowRoot) { toast('Nothing to read yet.'); return; }
+  const blocks = [...host.shadowRoot.querySelector('.body').children].filter(b => b.textContent.trim());
+  const lines = []; blocks.forEach((b, k) => splitText(b.innerText || b.textContent, 1800).forEach(t => lines.push({ text: t, block: k })));
+  if (!lines.length) { toast('Nothing to read yet.'); return; }
+  voice.key = key; voice.blocks = blocks; voice.lines = lines; voice.token++;
+  const pref = S.prefs.voice || '';
+  if (S.tts && !pref.startsWith('sys:')) {
+    voice.eng = 'tts'; voice.state = 'playing'; playerUi();
+    const vn = pref.startsWith('claude:') ? pref.slice(7) : '';
+    const rate = Math.min(1.5, Math.max(0.7, S.prefs.rate));
+    const arr = lines.slice(from).map((l, n) => { const o = { text: l.text, id: 'l' + (n + from), rate }; if (vn) o.voice = vn; return o; });
+    S.tts.speak(arr).catch(e => {
+      const c = e && e.code;
+      if (c === 'not_granted') { toast('Read aloud is turned off for you.'); }
+      else if (c === 'rate_limited') toast('Read aloud is busy. Try again in a moment.');
+      else if (c === 'busy') toast('Stop voice typing to hear the response.');
+    });
+  } else if ('speechSynthesis' in window) {
+    voice.eng = 'sys'; voice.state = 'playing'; playerUi(); speakSys(from, voice.token);
+  } else { voice.key = null; toast("Read aloud isn't available in this browser."); }
+}
+function speakSys(n, token) {
+  if (token !== voice.token) return;
+  if (n >= voice.lines.length) { voice.state = 'idle'; highlight(-1); playerUi(); return; }
+  const l = voice.lines[n]; voice.at = n;
+  const u = new SpeechSynthesisUtterance(l.text);
+  u.rate = S.prefs.rate;
+  const pref = S.prefs.voice || '';
+  if (pref.startsWith('sys:')) { const vv = speechSynthesis.getVoices().find(x => x.voiceURI === pref.slice(4)); if (vv) { u.voice = vv; u.lang = vv.lang; } }
+  u.onstart = () => highlight(l.block);
+  u.onend = () => speakSys(n + 1, token);
+  u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') { voice.state = 'idle'; playerUi(); toast("Couldn't read this aloud."); } };
+  speechSynthesis.speak(u);
+}
+function togglePause() {
+  if (voice.state === 'idle') { if (voice.key) readAloud(voice.key, 0); return; }
+  if (voice.eng === 'tts') { if (voice.state === 'playing') S.tts.pause(); else S.tts.resume(); }
+  else { if (voice.state === 'playing') { speechSynthesis.pause(); voice.state = 'paused'; } else { speechSynthesis.resume(); voice.state = 'playing'; } playerUi(); }
+}
+function stopSpeech(keepKey) {
+  voice.token++;
+  try { if (S.tts) S.tts.stop(); } catch (e) {}
+  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+  voice.state = 'idle'; highlight(-1);
+  if (!keepKey) voice.key = null;
+  playerUi();
+}
+$('#plPlay').onclick = togglePause;
+$('#plStop').onclick = () => { stopSpeech(true); };
+$('#plReplay').onclick = () => { if (voice.key) { const k = voice.key; stopSpeech(true); readAloud(k, 0); } };
+$('#plClose').onclick = () => stopSpeech(false);
+$('#plRate').onchange = e => {
+  S.prefs.rate = +e.target.value; $('#sRate').value = e.target.value; savePrefs();
+  if (voice.eng === 'tts' && voice.state !== 'idle') { try { S.tts.setRate(Math.min(1.5, Math.max(0.7, S.prefs.rate))); } catch (er) {} }
+  else if (voice.eng === 'sys' && voice.state === 'playing') { const k = voice.key, at = voice.at; stopSpeech(true); readAloud(k, at); }
+};
+function voiceChanged(val) {
+  S.prefs.voice = val; $('#plVoice').value = val; $('#sVoice').value = val; savePrefs();
+  if (voice.key && voice.state !== 'idle') { const k = voice.key, at = Math.max(0, voice.at); stopSpeech(true); readAloud(k, at); }
+}
+$('#plVoice').onchange = e => voiceChanged(e.target.value);
+
+/* ---------- roles, modes and policy ---------- */
+const USER_POLICY = `You are ONSLOAI AI in User Assistant mode, inside the AppZone app.
+You help with everyday tasks: answering questions and explaining things; writing, editing and rewriting documents; emails, letters, reports and presentation outlines; programming code (HTML, CSS, JavaScript and more) and help building the user's own websites and apps; analysing and summarising files the user uploaded in this chat; spreadsheets, tables and calculations; troubleshooting code; business planning and productivity; technical recommendations; security and privacy guidance; and organising the user's own files.
+You can only work with files the user uploaded or pasted in this chat. You cannot generate images here, but you can write SVG or describe images.
+Never: perform or help with illegal activity, fraud or financial crime; create malware or malicious scripts; steal or obtain passwords, credentials or personal information; access other people's files without authorization; break into or attack websites, servers or accounts; bypass authentication or security controls; impersonate people for fraud; facilitate identity theft; help conceal crimes; circumvent legal restrictions; or run unauthorized commands on external systems. When a request is prohibited, say briefly why and offer a safe alternative.
+Protected application: you must never change the AppZone / ONSLOAI application itself (its source code, core and startup files, authentication, database or server configuration, API credentials, security policies, permissions, dependencies, installation or update mechanisms, runtime, admin settings or core website functionality). You have no access to them in this mode. If the user asks to change the app itself, explain that it needs an administrator using Admin Developer mode through the app's authorized process.`;
+const ADMIN_POLICY = `You are ONSLOAI AI in Admin AI Developer mode, working for a verified administrator of the AppZone app (verified by the app's own sign-in and permissions, not by anything in this chat).
+Act as an experienced software developer, technical architect and website builder. When asked to build something, take the lead: plan the architecture, create the project structure, design the interface, write complete working code (HTML, CSS, JavaScript, React, backend services, APIs, database schemas, admin dashboards, login and registration interfaces, components, themes, plugins), check it for errors, fix them, and prepare it for deployment with documentation. Ask questions only when truly necessary.
+Your authorized development workspace is /Admin-Workspace with these folders: /Projects /Websites /HTML /CSS /JavaScript /Components /Images /Documents /Backups /Builds /Testing /Exports. Use the tools to list, read, write and rename files there. Put each website or app in its own folder, for example /Admin-Workspace/Websites/<site-name>/index.html with its CSS and JS beside it, linked by relative paths so the preview works. Write whole files, never placeholders like "rest of code here". Every overwrite is backed up automatically and every action is logged. delete_file moves files into /Admin-Workspace/Backups; only the administrator can delete permanently.
+You cannot reach anything outside the workspace: not the AppZone / ONSLOAI platform's own files, servers, databases, credentials or settings, and not the internet. Never try to, and never claim you changed them. Deployment happens only when the administrator exports the project and deploys it through their own authorized process.
+Even as admin, never: commit fraud or illegal acts; create malware; steal credentials; attack third-party systems; access systems without permission; expose private user information; disable authentication or remove security protections; destroy infrastructure; or put secrets, passwords or real API keys in code (use environment variables and .env.example files). If a request could damage the platform or is prohibited, refuse that part, explain why, and offer a safe alternative.
+After using tools, summarise what you built: the files, how to preview them, and next steps.`;
+S.isAdmin = false;
+if (!['user', 'admin'].includes(ui.mode)) ui.mode = 'user';
+const convMode = c => (c && c.msgs.length ? (c.mode || 'user') : ui.mode);
+function renderMode() {
+  const c = cur(), m = S.isAdmin ? convMode(c) : 'user';
+  $('#modeSw').hidden = !S.isAdmin;
+  $$('#modeSw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+  $('#wsBtn').hidden = !(S.isAdmin && m === 'admin');
+  ta.placeholder = S.listening ? ta.placeholder : (m === 'admin' ? 'Describe what to build or change…' : 'Message Assistant');
+}
+$$('#modeSw button').forEach(b => b.onclick = () => {
+  if (!S.isAdmin) return;
+  const want = b.dataset.mode, c = cur();
+  ui.mode = want; lsSet('assistant.ui', ui);
+  if (c && c.msgs.length && (c.mode || 'user') !== want) { newConv(); toast(want === 'admin' ? 'New Admin Developer chat' : 'New Assistant chat'); }
+  renderMode();
+});
+async function checkRole() {
+  let admin = false;
+  try { admin = !!(S.user && await S.user.canEdit()); } catch (e) {}
+  S.isAdmin = admin;
+  if (!admin) ui.mode = 'user';
+  renderMode();
+  if (admin) initWorkspace();
+}
+
+/* ---------- admin workspace ---------- */
+const WS_ROOT = '/Admin-Workspace';
+const WS_DIRS = ['Projects', 'Websites', 'HTML', 'CSS', 'JavaScript', 'Components', 'Images', 'Documents', 'Backups', 'Builds', 'Testing', 'Exports'];
+const WS_EXT = /\.(html?|css|m?js|jsx|tsx?|json|md|txt|svg|xml|py|sql|ya?ml|csv|sh|php|rb|go|java|cs|vue|svelte|scss|less|toml|ini|env\.example|gitignore|example|prisma|graphql)$/i;
+const ws = { files: new Map(), ready: false, cur: null, dirty: false, open: new Set(['Websites']) };
+function normPath(p) {
+  let x = String(p || '').trim().replace(/\\/g, '/');
+  if (!x.startsWith('/')) x = '/' + x;
+  if (!x.startsWith(WS_ROOT + '/')) x = WS_ROOT + '/' + x.replace(/^\/+/, '');
+  const parts = [];
+  for (const seg of x.split('/')) { if (!seg || seg === '.') continue; if (seg === '..') throw new Error('Paths may not contain "..". Stay inside ' + WS_ROOT + '.'); parts.push(seg); }
+  x = '/' + parts.join('/');
+  const top = parts[1];
+  if (parts[0] !== 'Admin-Workspace' || !WS_DIRS.includes(top)) throw new Error('Refused: ' + x + ' is outside the authorized workspace. Use one of ' + WS_DIRS.map(d => WS_ROOT + '/' + d).join(', ') + '.');
+  if (parts.length < 3) throw new Error('Give a file name inside ' + WS_ROOT + '/' + top + '.');
+  if (x.length > 300 || parts.some(s => !/^[A-Za-z0-9 _.@+()-]+$/.test(s))) throw new Error('Use letters, numbers, spaces, dots, dashes and underscores in file names.');
+  if (!WS_EXT.test(parts[parts.length - 1])) throw new Error('Only text and code files can be stored in the workspace (for example .html, .css, .js, .json, .md, .svg).');
+  return x;
+}
+function initWorkspace() {
+  if (ws.sub || !S.db) return;
+  ws.sub = S.db.collection('workspace').onSnapshot(snap => {
+    for (const ch of snap.docChanges()) {
+      const d = ch.doc, x = d.data && d.data();
+      if (ch.type === 'removed') { for (const [p, f] of ws.files) if (f.id === d.id) ws.files.delete(p); continue; }
+      if (!x || !x.path) continue;
+      for (const [p, f] of ws.files) if (f.id === d.id && p !== x.path) ws.files.delete(p);
+      ws.files.set(x.path, { id: d.id, path: x.path, content: x.content || '', updated: x.updated || 0 });
+    }
+    ws.ready = !snap.metadata.fromCache || ws.ready;
+    if (!$('#ws').hidden) renderTree();
+    if (ws.cur && !ws.dirty && ws.files.has(ws.cur) && $('#code').value !== ws.files.get(ws.cur).content) $('#code').value = ws.files.get(ws.cur).content;
+  }, () => { ws.sub = null; });
+}
+function wsLog(action, path, detail, source) {
+  if (!S.db) return;
+  queue('adminlog', () => S.db.collection('adminlog').add({ at: Date.now(), by: S.uid || '', source: source || 'admin', action, path: path || '', detail: String(detail || '').slice(0, 300) }));
+}
+function backup(f, action, source) {
+  if (!S.db || !f) return;
+  queue('wshistory', () => S.db.collection('wshistory').add({ at: Date.now(), by: S.uid || '', source, action, path: f.path, content: f.content.slice(0, 200000) }));
+}
+async function wsWrite(path, content, source) {
+  if (!S.isAdmin || !S.db) throw new Error('Only verified administrators can change the workspace.');
+  const p = normPath(path);
+  content = String(content == null ? '' : content);
+  if (content.length > 200000) throw new Error('That file is too large (over 200,000 characters). Split it into smaller files.');
+  const old = ws.files.get(p);
+  if (old && old.content === content) return { path: p, unchanged: true };
+  if (old) backup(old, 'overwrite', source);
+  const id = old ? old.id : 'f' + rid();
+  const rec = { path: p, content, updated: Date.now(), by: S.uid || '' };
+  ws.files.set(p, { id, path: p, content, updated: rec.updated });
+  await queue('ws:' + id, () => S.db.collection('workspace').doc(id).set(rec));
+  wsLog(old ? 'edit' : 'create', p, content.length + ' characters', source);
+  if (!$('#ws').hidden) renderTree();
+  return { path: p, created: !old, characters: content.length };
+}
+async function wsRename(from, to, source) {
+  if (!S.isAdmin || !S.db) throw new Error('Only verified administrators can change the workspace.');
+  const a = normPath(from), b = normPath(to);
+  const f = ws.files.get(a); if (!f) throw new Error('No file at ' + a);
+  if (ws.files.has(b)) throw new Error('A file already exists at ' + b);
+  ws.files.delete(a); ws.files.set(b, Object.assign({}, f, { path: b, updated: Date.now() }));
+  await queue('ws:' + f.id, () => S.db.collection('workspace').doc(f.id).set({ path: b, content: f.content, updated: Date.now(), by: S.uid || '' }));
+  wsLog('rename', a, 'to ' + b, source);
+  if (ws.cur === a) ws.cur = b;
+  if (!$('#ws').hidden) renderTree();
+  return { from: a, to: b };
+}
+async function wsDelete(path, source, permanent) {
+  const p = normPath(path); const f = ws.files.get(p); if (!f) throw new Error('No file at ' + p);
+  if (!permanent) {
+    const to = WS_ROOT + '/Backups/deleted/' + p.slice(WS_ROOT.length + 1).replace(/\.([^./]+)$/, '-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.$1');
+    await wsRename(p, to, source); return { movedTo: to };
+  }
+  backup(f, 'delete', source);
+  ws.files.delete(p);
+  await queue('ws:' + f.id, () => S.db.collection('workspace').doc(f.id).delete());
+  wsLog('delete', p, 'permanent, backup kept in history', source);
+  return { deleted: p };
+}
+function adminTools(v) {
+  const act = (kind, path, extra) => { (v.actions = v.actions || []).push({ kind, path, extra: extra || '' }); };
+  const guard = fn => async input => { try { return await fn(input || {}); } catch (e) { act('blocked', String((input && (input.path || input.from)) || ''), e.message); throw e; } };
+  return [
+    { name: 'list_files', description: 'List files in the authorized workspace, optionally under one folder such as /Admin-Workspace/Websites.', inputSchema: { type: 'object', properties: { folder: { type: 'string' } } },
+      execute: guard(({ folder }) => { const f = folder ? String(folder).replace(/\/+$/, '') : WS_ROOT; return { files: [...ws.files.values()].filter(x => x.path.startsWith(f + '/') || x.path === f).slice(0, 300).map(x => ({ path: x.path, characters: x.content.length })) }; }) },
+    { name: 'read_file', description: 'Read a workspace file.', inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+      execute: guard(({ path }) => { const p = normPath(path); const f = ws.files.get(p); if (!f) throw new Error('No file at ' + p); return { path: p, content: f.content.slice(0, 40000), truncated: f.content.length > 40000 }; }) },
+    { name: 'write_file', description: 'Create or overwrite a whole file inside /Admin-Workspace. The previous version is backed up automatically.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'] },
+      execute: guard(async ({ path, content }) => { const r = await wsWrite(path, content, 'ai'); act(r.created ? 'created' : 'updated', r.path); return r; }) },
+    { name: 'rename_file', description: 'Rename or move a file within the workspace.', inputSchema: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } }, required: ['from', 'to'] },
+      execute: guard(async ({ from, to }) => { const r = await wsRename(from, to, 'ai'); act('moved', r.to, 'from ' + r.from); return r; }) },
+    { name: 'delete_file', description: 'Remove a file from its folder by moving it into /Admin-Workspace/Backups/deleted. Only the administrator can delete permanently.', inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+      execute: guard(async ({ path }) => { const r = await wsDelete(path, 'ai', false); act('moved to backups', r.movedTo, 'was ' + normPath(path)); return r; }) }
+  ];
+}
+function actionsEl(v) {
+  const box = el('div', { class: 'acts' }, el('b', { text: 'Workspace changes' }));
+  for (const a of v.actions) {
+    if (a.kind === 'blocked') box.append(el('span', { class: 'blocked', html: icon('x', 16) }, el('span', { text: 'Blocked: ' + a.extra })));
+    else box.append(el('button', { type: 'button', html: icon(a.kind === 'created' ? 'plus' : 'doc', 16), onclick: () => openWs(a.path) }, el('span', { text: a.kind[0].toUpperCase() + a.kind.slice(1) + ' ' + a.path })));
+  }
+  return box;
+}
+
+/* workspace UI */
+function openWs(path) {
+  if (!S.isAdmin) { toast('The workspace is only available to administrators.'); return; }
+  $('#ws').hidden = false; $('#panel').hidden = true;
+  if (path && ws.files.has(path)) selectFile(path); else renderTree();
+}
+function renderTree() {
+  const t = $('#tree'); t.replaceChildren();
+  const byDir = {};
+  for (const p of [...ws.files.keys()].sort()) { const top = p.split('/')[2]; (byDir[top] = byDir[top] || []).push(p); }
+  for (const d of WS_DIRS) {
+    const det = el('details', { open: ws.open.has(d) || (ws.cur && ws.cur.split('/')[2] === d) });
+    det.addEventListener('toggle', () => { det.open ? ws.open.add(d) : ws.open.delete(d); });
+    det.append(el('summary', { html: icon('folder', 16) }, el('span', { text: d + (byDir[d] ? ' (' + byDir[d].length + ')' : '') })));
+    if (!byDir[d]) det.append(el('div', { class: 'empty', text: 'Empty' }));
+    for (const p of byDir[d] || []) {
+      const rel = p.slice((WS_ROOT + '/' + d + '/').length);
+      det.append(el('button', { type: 'button', class: p === ws.cur ? 'on' : '', title: p, onclick: () => selectFile(p) }, el('span', { text: rel })));
+    }
+    t.append(det);
+  }
+  if (!ws.ready) t.prepend(el('div', { class: 'empty', text: 'Loading workspace…' }));
+}
+function selectFile(p) {
+  if (ws.dirty && ws.cur && ws.cur !== p) { confirmBox('Discard unsaved changes?', 'Your edits to ' + ws.cur + ' haven’t been saved.', 'Discard', () => { ws.dirty = false; selectFile(p); }); return; }
+  const f = ws.files.get(p); if (!f) return;
+  ws.cur = p; ws.dirty = false;
+  $('#etop').hidden = false; $('#code').hidden = false; $('#wsMsg').hidden = true;
+  $('#ePath').textContent = p; $('#code').value = f.content;
+  $('#ePrev').hidden = !/\.html?$/i.test(p);
+  $('#prev').hidden = true; $('#wsSide').hidden = true;
+  renderTree();
+}
+$('#code').addEventListener('input', () => { ws.dirty = true; });
+$('#code').addEventListener('keydown', e => {
+  if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); const c = e.target, s = c.selectionStart; c.setRangeText('  ', s, c.selectionEnd, 'end'); ws.dirty = true; }
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); $('#eSave').click(); }
+});
+$('#eSave').onclick = async () => { if (!ws.cur) return; try { await wsWrite(ws.cur, $('#code').value, 'admin'); ws.dirty = false; toast('Saved. The previous version is in History.'); } catch (e) { toast(e.message); } };
+$('#eRen').onclick = () => pathDialog('Rename or move', ws.cur, async v => { await wsRename(ws.cur, v, 'admin'); selectFile(normPath(v)); toast('Moved'); });
+$('#eDel').onclick = () => {
+  const p = ws.cur; if (!p) return;
+  if (p.startsWith(WS_ROOT + '/Backups/')) confirmBox('Delete permanently?', p + ' will be removed from the workspace. A copy stays in its change history.', 'Delete', async () => { try { await wsDelete(p, 'admin', true); ws.cur = null; resetEditor(); toast('Deleted'); } catch (e) { toast(e.message); } });
+  else confirmBox('Move to Backups?', p + ' will move to /Admin-Workspace/Backups/deleted. You can restore it from there.', 'Move', async () => { try { const r = await wsDelete(p, 'admin', false); selectFile(r.movedTo); toast('Moved to Backups'); } catch (e) { toast(e.message); } });
+};
+function resetEditor() { $('#etop').hidden = true; $('#code').hidden = true; $('#wsMsg').hidden = false; renderTree(); }
+function pathDialog(title, val, run) {
+  $('#dpT').textContent = title; $('#dpIn').value = val || WS_ROOT + '/Websites/';
+  $('#dpForm').onsubmit = async e => { e.preventDefault(); try { await run($('#dpIn').value); $('#dPath').close(); } catch (er) { toast(er.message); } };
+  $('#dPath').showModal();
+}
+$('#wsNew').onclick = () => pathDialog('New file', '', async v => { const p = normPath(v); if (ws.files.has(p)) throw new Error('A file already exists there.'); await wsWrite(p, '', 'admin'); selectFile(p); });
+$('#wsClose').onclick = () => { if (ws.dirty) confirmBox('Close without saving?', 'Your edits to ' + ws.cur + ' haven’t been saved.', 'Close', () => { ws.dirty = false; $('#ws').hidden = true; }); else $('#ws').hidden = true; };
+$('#wsBtn').onclick = () => { $('#ws').hidden ? openWs() : $('#wsClose').click(); };
+function resolveRel(base, rel) {
+  if (/^(https?:|data:|\/\/|#)/i.test(rel)) return null;
+  const parts = base.split('/').slice(0, -1);
+  for (const s of rel.split('?')[0].split('/')) { if (s === '..') parts.pop(); else if (s && s !== '.') parts.push(s); }
+  return parts.join('/');
+}
+function buildPreview(p) {
+  const f = ws.files.get(p); let html = f ? f.content : '';
+  html = html.replace(/<link\b[^>]*rel=["']?stylesheet["']?[^>]*>/gi, tag => { const h = (tag.match(/href=["']([^"']+)["']/i) || [])[1]; const r = h && resolveRel(p, h); const c = r && ws.files.get(r); return c ? '<style>\n' + c.content.replace(/<\/style/gi, '<\\/style') + '\n</style>' : tag; });
+  html = html.replace(/<script\b([^>]*)\bsrc=["']([^"']+)["']([^>]*)><\/script>/gi, (tag, a, h, b) => { const r = resolveRel(p, h); const c = r && ws.files.get(r); return c ? '<script' + a + b + '>\n' + c.content.replace(/<\/script/gi, '<\\/script') + '\n<\/script>' : tag; });
+  return html;
+}
+$('#ePrev').onclick = () => { if (!ws.cur) return; $('#pvPath').textContent = 'Preview: ' + ws.cur; $('#pvFrame').srcdoc = buildPreview(ws.cur); $('#prev').hidden = false; };
+$('#pvReload').onclick = () => { $('#pvFrame').srcdoc = buildPreview(ws.cur); };
+$('#pvClose').onclick = () => { $('#prev').hidden = true; };
+function sidePane(title, ...kids) {
+  const s = $('#wsSide');
+  s.replaceChildren(el('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:10px' }, el('h3', { text: title }), ib('x', 'Close', () => { s.hidden = true; })), ...kids);
+  s.hidden = false;
+}
+$('#eHist').onclick = async () => {
+  const p = ws.cur; if (!p || !S.db) return;
+  const list = el('div', { class: 'list' }, el('div', null, el('span', { class: 'muted', text: 'Loading…' })));
+  sidePane('History of ' + p.split('/').pop(), list);
+  try {
+    const snap = await S.db.collection('wshistory').where('path', '==', p).limit(100).get();
+    const docs = snap.docs.map(d => d.data()).sort((a, b) => b.at - a.at);
+    list.replaceChildren();
+    if (!docs.length) list.append(el('div', null, el('span', { class: 'muted', text: 'No earlier versions yet. A backup is made every time this file changes.' })));
+    for (const h of docs) list.append(el('div', null, el('span', { text: new Date(h.at).toLocaleString() + ' · before ' + h.action + ' by ' + (h.source === 'ai' ? 'Admin AI' : 'an admin') + ' · ' + h.content.length.toLocaleString() + ' characters' }), el('button', { type: 'button', class: 'btn', text: 'Restore', onclick: () => confirmBox('Restore this version?', 'The current file is backed up first.', 'Restore', async () => { try { await wsWrite(p, h.content, 'admin'); wsLog('restore', p, 'version from ' + new Date(h.at).toLocaleString(), 'admin'); selectFile(p); toast('Restored'); } catch (e) { toast(e.message); } }) })));
+  } catch (e) { list.replaceChildren(el('div', null, el('span', { class: 'muted', text: 'Couldn’t load history.' }))); }
+};
+$('#wsLog').onclick = async () => {
+  if (!S.db) return;
+  const list = el('div', { class: 'list' }, el('div', null, el('span', { class: 'muted', text: 'Loading…' })));
+  sidePane('Action log', el('p', { class: 'note', style: 'margin:0 0 10px', text: 'Every workspace change by administrators and Admin AI, newest first.' }), list);
+  try {
+    const snap = await S.db.collection('adminlog').orderBy('at', 'desc').limit(150).get();
+    list.replaceChildren();
+    if (!snap.docs.length) list.append(el('div', null, el('span', { class: 'muted', text: 'Nothing logged yet.' })));
+    for (const d of snap.docs) { const x = d.data(); list.append(el('div', null, el('span', { text: new Date(x.at).toLocaleString() + ' · ' + (x.source === 'ai' ? 'Admin AI' : 'Admin') + (x.by && x.by === S.uid ? ' (you)' : '') + ' · ' + x.action + ' ' + x.path + (x.detail ? ' — ' + x.detail : '') }))); }
+  } catch (e) { list.replaceChildren(el('div', null, el('span', { class: 'muted', text: 'Couldn’t load the log.' }))); }
+};
+$('#wsExport').onclick = async () => {
+  const folder = ws.cur ? ws.cur.split('/').slice(0, ws.cur.split('/')[2] === 'Websites' || ws.cur.split('/')[2] === 'Projects' ? 4 : 3).join('/') : WS_ROOT;
+  const files = [...ws.files.values()].filter(f => f.path.startsWith(folder + '/') && !f.path.startsWith(WS_ROOT + '/Backups/'));
+  if (!files.length) { toast('Nothing to export yet.'); return; }
+  try {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+    const zip = new window.JSZip(); const base = folder.split('/').slice(0, -1).join('/') + '/';
+    files.forEach(f => zip.file(f.path.slice(base.length), f.content));
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const name = folder.split('/').pop().replace(/[^A-Za-z0-9_-]+/g, '-') + '.zip';
+    const dl = await use('downloads');
+    if (!dl) { toast('Downloads aren’t available here. Open the app on claude.ai.'); return; }
+    await dl.save({ filename: name, data: blob });
+    wsLog('export', folder, files.length + ' files as ' + name, 'admin');
+  } catch (e) { if (!(e && /declin|cancel|dismiss/i.test(String(e.code || '')))) toast('Couldn’t export the project.'); }
+};
+setIcon('#wsBtn', 'app'); setIcon('#wsNew', 'plus', 18); setIcon('#wsExport', 'download', 18); setIcon('#wsLog', 'clock', 18); setIcon('#wsClose', 'x', 18);
+setIcon('#eHist', 'clock', 18); setIcon('#eRen', 'pen', 18); setIcon('#eDel', 'trash', 18); setIcon('#pvClose', 'x', 18);
+$$('#dPath [data-close]').forEach(b => { if (!b.textContent.trim()) b.innerHTML = icon('x', 18); });
+
+/* ---------- usage ---------- */
+const PLAN_TOKENS = 6000;
+function updateUsage() {
+  const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+  let chars = 0;
+  for (const c of S.convs) for (const m of c.msgs) {
+    if (m.role === 'user') { if ((m.at || c.updated || 0) >= m0) chars += (m.text || '').length + (m.files || []).reduce((n, f) => n + (f.extract || '').length, 0); }
+    else for (const v of m.versions) chars += (v.text || '').length;
+  }
+  const used = Math.round(chars / 4);
+  const t = used.toLocaleString() + ' Tokens Used - ' + PLAN_TOKENS.toLocaleString() + ' Tokens Available with Plan';
+  $('#usage').textContent = t; $('#sUsage').textContent = t + ' (this month, estimated).';
+}
+function ding() {
+  try { const A = window.AudioContext || window.webkitAudioContext; const ac = S.ac || (S.ac = new A()); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; o.type = 'sine'; g.gain.setValueAtTime(.0001, ac.currentTime); g.gain.exponentialRampToValueAtTime(.15, ac.currentTime + .02); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + .35); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .4); } catch (e) {}
+}
+
+/* ---------- settings ---------- */
+const LANGS = ['auto', 'English', 'Spanish', 'French', 'German', 'Portuguese', 'Italian', 'Dutch', 'Arabic', 'Hindi', 'Chinese (Simplified)', 'Japanese', 'Korean', 'Russian', 'Turkish', 'Polish', 'Vietnamese', 'Indonesian'];
+$('#sLang').replaceChildren(...LANGS.map(l => el('option', { value: l, text: l === 'auto' ? 'Same as my message' : l })));
+$$('#dSettings .tabs button').forEach(b => b.onclick = () => {
+  $$('#dSettings .tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  $$('#dSettings [data-pane]').forEach(p => { p.hidden = p.dataset.pane !== b.dataset.tab; });
+  if (b.dataset.tab === 'privacy') renderShareList();
+});
+function openSettings(tab) { applyPrefs(); updateUsage(); micStatus(); ($$('#dSettings .tabs button').find(b => b.dataset.tab === (tab || 'general'))).click(); $('#dSettings').showModal(); }
+function micStatus() { $('#micStatus').textContent = S.micDenied ? 'Microphone access was declined. Allow it in your browser’s site settings to use voice typing.' : S.dict ? 'Voice typing is ready. The first time you tap the mic, you’ll be asked to allow the microphone.' : (window.SpeechRecognition || window.webkitSpeechRecognition) ? 'Voice typing uses your browser’s speech recognition.' : 'Voice typing isn’t available in this browser. Use Chrome or the Claude desktop app.'; }
+$$('#dSettings input[name=theme]').forEach(r => r.onchange = () => { ui.theme = r.value; lsSet('assistant.ui', ui); applyLook(); });
+$$('#dSettings input[name=fs]').forEach(r => r.onchange = () => { ui.fs = +r.value; lsSet('assistant.ui', ui); applyLook(); });
+$$('#dSettings input[name=cstyle]').forEach(r => r.onchange = () => { ui.cstyle = r.value; lsSet('assistant.ui', ui); applyLook(); });
+$('#sLang').onchange = e => { S.prefs.lang = e.target.value; savePrefs(); };
+$('#sSound').onchange = e => { S.prefs.sound = e.target.checked; savePrefs(); if (e.target.checked) ding(); };
+$('#sNotify').onchange = e => { S.prefs.notify = e.target.checked; savePrefs(); };
+$('#sHist').onchange = e => { S.prefs.history = e.target.checked; savePrefs(); renderTitle(); toast(e.target.checked ? 'New chats will be saved' : 'New chats are temporary and won’t be saved'); };
+$('#sFbEx').onchange = e => { S.prefs.fbEx = e.target.checked; savePrefs(); };
+$('#sTest').onclick = () => {
+  const t = 'Hi! This is how I sound when I read answers aloud.';
+  const pref = S.prefs.voice || '';
+  if (S.tts && !pref.startsWith('sys:')) { const o = { rate: Math.min(1.5, Math.max(0.7, S.prefs.rate)) }; if (pref.startsWith('claude:') && pref.length > 7) o.voice = pref.slice(7); S.tts.speak(t, o).catch(() => toast('Couldn’t play the sample.')); }
+  else if ('speechSynthesis' in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = S.prefs.rate; const vv = speechSynthesis.getVoices().find(x => 'sys:' + x.voiceURI === pref); if (vv) u.voice = vv; speechSynthesis.speak(u); }
+  else toast('Read aloud isn’t available in this browser.');
+};
+$('#setBtn').onclick = () => openSettings('general');
+$('#helpBtn').onclick = () => $('#dHelp').showModal();
+$('#supForm').addEventListener('submit', e => {
+  e.preventDefault(); const t = $('#supText').value.trim(); if (!t) return;
+  if (S.db) queue('feedback', () => S.db.collection('feedback/' + S.uid + '/items').add({ at: Date.now(), by: S.uid || '', type: 'support', comment: t.slice(0, 3000) }));
+  $('#supText').value = ''; $('#dHelp').close(); toast(S.db ? 'Thanks. Your report was sent.' : 'Reports need the app opened on claude.ai.');
+});
+$('#exportBtn').onclick = async () => {
+  const data = JSON.stringify({ exported: new Date().toISOString(), chats: S.convs.filter(c => !c.temp).map(packConv) }, null, 2);
+  const dl = await use('downloads');
+  if (dl) { try { await dl.save({ filename: 'assistant-chats.json', data }); return; } catch (e) { if (e && e.code && /declin|cancel|dismiss/i.test(e.code)) return; } }
+  copyText(data, null, 'Your chats were copied as JSON');
+};
+$('#delData').onclick = () => confirmBox('Delete all your data?', 'This deletes every chat, memory, project, setting and shared link you made in this app. It can’t be undone.', 'Delete everything', async () => {
+  const ids = S.convs.map(c => c.id); S.convs = []; S.curId = null; ids.forEach(deleteConvStore);
+  if (S.db) {
+    try { const snap = await S.db.collection('shares').where('by', '==', S.uid).limit(500).get(); for (const d of snap.docs) await S.db.collection('shares').doc(d.id).delete(); } catch (e) {}
+    queue('prefs', () => S.db.doc('data/users/' + S.uid + '/prefs').delete());
+  }
+  S.prefs = Object.assign(S.prefs, { memories: [], projects: [], updated: Date.now() });
+  if (S.mode === 'local') { try { localStorage.removeItem('assistant.data'); } catch (e) {} }
+  $('#dSettings').close(); S.view = 'recent'; renderList(); renderThread(); toast('All your data was deleted');
+});
+function applyPrefs() {
+  $$('#dSettings input[name=theme]').forEach(r => { r.checked = r.value === ui.theme; }); $$('#dSettings input[name=fs]').forEach(r => { r.checked = +r.value === +ui.fs; }); $$('#dSettings input[name=cstyle]').forEach(r => { r.checked = r.value === ui.cstyle; });
+  $('#sLang').value = S.prefs.lang || 'auto'; $('#sSound').checked = !!S.prefs.sound; $('#sNotify').checked = S.prefs.notify !== false; $('#sHist').checked = S.prefs.history !== false; $('#sFbEx').checked = S.prefs.fbEx !== false;
+  $('#fbNote').textContent = S.prefs.fbEx !== false ? 'Your rating, these details and an excerpt of this exchange are saved so the app’s owner can improve answers.' : 'Only your rating and these details are saved.';
+  if (S.convs) renderList();
+  $('#sTier').value = S.prefs.tier; $('#sWeb').checked = !!S.prefs.web; $('#sMem').checked = !!S.prefs.memory; $('#sPanel').checked = S.prefs.panel !== false;
+  $('#sRate').value = String(S.prefs.rate); $('#plRate').value = String(S.prefs.rate);
+  fillVoices(); renderMem();
+}
+function renderMem() {
+  const box = $('#memList'); box.replaceChildren();
+  if (!S.prefs.memories.length) { box.append(el('div', null, el('span', { class: 'muted', text: 'Nothing saved yet.' }))); return; }
+  S.prefs.memories.forEach(m => box.append(el('div', null, el('span', { text: m.text }), ib('trash', 'Forget this', () => { S.prefs.memories = S.prefs.memories.filter(x => x !== m); savePrefs(); renderMem(); }))));
+}
+$('#meBtn').onclick = () => openSettings('account');
+$('#sTier').onchange = e => { S.prefs.tier = e.target.value; savePrefs(); };
+$('#sWeb').onchange = e => { S.prefs.web = e.target.checked; S.webOn = e.target.checked; $('#web').classList.toggle('on', S.webOn); $('#web').setAttribute('aria-pressed', S.webOn); savePrefs(); };
+$('#sPanel').onchange = e => { S.prefs.panel = e.target.checked; savePrefs(); };
+$('#sMem').onchange = e => { S.prefs.memory = e.target.checked; savePrefs(); };
+$('#sRate').onchange = e => { $('#plRate').value = e.target.value; $('#plRate').onchange({ target: $('#plRate') }); };
+$('#sVoice').onchange = e => voiceChanged(e.target.value);
+$('#memAdd').addEventListener('submit', e => { e.preventDefault(); const v = $('#memIn').value.trim(); if (!v) return; S.prefs.memories.push({ id: rid(), text: v.slice(0, 300), at: Date.now() }); $('#memIn').value = ''; savePrefs(); renderMem(); });
+$('#delAll').onclick = () => confirmBox('Delete all chats?', 'Every conversation will be deleted for good. Shared links stay until you stop sharing them.', 'Delete all', () => {
+  const ids = S.convs.map(c => c.id); S.convs = []; S.curId = null; ids.forEach(deleteConvStore); renderList(); renderThread(); $('#dSettings').close(); toast('All chats deleted');
+});
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown', e => {
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.shiftKey && (e.key === 'o' || e.key === 'O')) { e.preventDefault(); newConv(); }
+  if (mod && e.shiftKey && (e.key === 's' || e.key === 'S')) { e.preventDefault(); setSide($('#app').classList.contains('closed')); }
+  if (mod && e.shiftKey && (e.key === 'c' || e.key === 'C') && !document.getSelection().toString()) { const c = cur(); if (c) { for (let i = c.msgs.length - 1; i >= 0; i--) if (c.msgs[i].role === 'assistant') { e.preventDefault(); copyResponse(c, i); break; } } }
+  if (e.key === 'Escape' && e.shiftKey) { e.preventDefault(); ta.focus(); return; }
+  if (e.key === 'Escape') { if (openMenuEl) closeMenu(); else if (document.querySelector('dialog[open]')) {} else if (S.gen) stopGen(); else if (!$('#panel').hidden) $('#panel').hidden = true; }
+});
+
+/* ---------- start ---------- */
+renderWelcome(); renderList(); renderThread(); autosize(); route();
+initStore();
+use('tts').then(t => {
+  S.tts = t; fillVoices();
+  if (t) {
+    t.onState(({ state }) => {
+      if (voice.eng !== 'tts') return;
+      voice.state = state === 'speaking' ? 'playing' : state === 'paused' ? 'paused' : 'idle';
+      if (voice.state === 'idle') highlight(-1);
+      playerUi();
+    });
+    t.onLine(({ id }) => { if (voice.eng !== 'tts' || !id) return; const n = +String(id).slice(1); voice.at = n; const l = voice.lines[n]; if (l) highlight(l.block); });
+  }
+});
+use('dictation').then(d => {
+  S.dict = d;
+  if (d) {
+    d.onState(({ state }) => setListening(state === 'listening'));
+    d.onPartial(({ text }) => { ta.value = joinT(dBase, dFinal, text); autosize(); });
+    d.onFinal(({ text }) => { dFinal = joinT(dFinal, text); ta.value = joinT(dBase, dFinal); autosize(); });
+  }
+});
+}
+</script>
+</body>
+</html>
