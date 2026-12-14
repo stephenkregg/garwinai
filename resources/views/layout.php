@@ -59,7 +59,7 @@ if ($navigation !== null) {
         str_starts_with($currentPath, '/messenger') => 'messenger',
         $currentPath === '/calendar' => 'calendar',
         $currentPath === '/storage' => 'storage',
-        $currentPath === '/appzone' => 'apps',
+        in_array($currentPath, ['/apps', '/appzone'], true) => 'apps',
         $currentPath === '/appzone/app' && (int) ($appWindowMode ?? 1) === 2 => 'apps',
         $currentPath === '/help' || str_starts_with($currentPath, '/help/') => 'help',
         in_array($currentPath, ['/settings', '/billing', '/profile'], true) => 'settings',
@@ -174,7 +174,7 @@ if ($navigation !== null) {
     if ($moduleKey === 'calendar' && ($calendarSetup ?? null) !== null) {
         $modulePane = null;
     }
-    if ($currentPath === '/apps' || $currentPath === '/storage'
+    if ($currentPath === '/storage'
         || ($currentPath === '/appzone/app' && (int) ($appWindowMode ?? 1) !== 2)
         || in_array($currentPath, ['/media-player', '/image-viewer', '/pdf-viewer'], true)) {
         // Apps home and Storage fill the big window, so no narrow pane.

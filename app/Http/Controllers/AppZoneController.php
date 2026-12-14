@@ -118,6 +118,7 @@ final class AppZoneController
             'title' => 'My Apps',
             'user' => $user,
             'myApps' => $installedApps,
+            'installedApps' => $installedApps,
             'featuredApp' => $featured,
         ]);
     }

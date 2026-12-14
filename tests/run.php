@@ -495,7 +495,7 @@ ob_start();
 $myAppsHomeHtml = (string) ob_get_clean();
 assertTrue(
     str_contains($myAppsHomeHtml, '>My Apps</h1>') && !str_contains($myAppsHomeHtml, '>AppZone</h1>')
-        && !str_contains($myAppsHomeHtml, 'id="app-module-pane"')
+        && str_contains($myAppsHomeHtml, 'id="app-module-pane"')
         && str_contains($myAppsHomeHtml, 'Browse Hundreds of Apps on AppZone') && str_contains($myAppsHomeHtml, 'href="/appzone"')
         && str_contains($myAppsHomeHtml, '/apps/settings?app=notes'),
     'Apps must open with My Apps in the big window and an AppZone banner that opens AppZone.'
