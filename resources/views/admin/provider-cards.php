@@ -28,6 +28,9 @@
             <?php if ($providerKey === 'openai'): ?>
                 <p class="provider-saved">This API powers Assistant requests. Save the API key here and run the live connection test.</p>
             <?php endif; ?>
+            <?php if (!empty($status['from_environment'])): ?>
+                <p class="provider-saved">Using keys from the server's environment (.env). They override anything saved here. Select Save &amp; verify with the fields blank to test them.</p>
+            <?php endif; ?>
             <?php if ($status['configured_fields'] !== []): ?>
                 <p class="provider-saved">Stored fields: <?= e((string) count($status['configured_fields'])) ?> of <?= e((string) count($definition['fields'])) ?>. Secret values are hidden.</p>
             <?php endif; ?>

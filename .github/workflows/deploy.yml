@@ -9,6 +9,10 @@
 #              FTP_USERNAME   your cPanel FTP username
 #              FTP_PASSWORD   that FTP account's password
 #   Variable (optional): FTP_SERVER_DIR   folder to upload into; defaults to public_html/
+#   Secrets (optional, for payments): STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY,
+#              STRIPE_WEBHOOK_SECRET. When set, they are written to .env.deploy on the
+#              server (blocked from the web like .env). A value in the server's own .env
+#              still wins over these.
 #
 # Never uploaded or deleted on the server: .env, var/ (database + private storage),
 # public/uploads/, and dev-only folders.
@@ -49,6 +53,27 @@ jobs:
           jq -n --arg commit "$GITHUB_SHA" --arg message "$(git log -1 --pretty=%s)" \
                 --arg deployed_at "$(date -u +'%Y-%m-%d %H:%M:%S')" \
                 '{commit: $commit, message: $message, deployed_at: $deployed_at}' > deploy-info.json
+
+      - name: Write Stripe keys from repository secrets (.env.deploy)
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+        run: |
+          umask 077
+          : > .env.deploy
+          for name in STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY STRIPE_WEBHOOK_SECRET; do
+            value="${!name}"
+            if [ -n "$value" ]; then
+              printf '%s="%s"\n' "$name" "$value" >> .env.deploy
+            fi
+          done
+          if [ -s .env.deploy ]; then
+            echo "Stripe keys from secrets: $(cut -d= -f1 .env.deploy | paste -sd, -)"
+          else
+            rm .env.deploy
+            echo "No STRIPE_* repository secrets set; the server's .env is used as is."
+          fi
 
       - name: Upload to GoDaddy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
