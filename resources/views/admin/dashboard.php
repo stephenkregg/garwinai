@@ -14,6 +14,32 @@
 <div class="admin-console">
     <div class="admin-console-body">
         <?php if ($section === 'overview' && $health !== null): ?>
+            <?php if ($healthFixReport !== null): ?>
+                <section class="admin-panel health-fix-report <?= $healthFixReport['fixed'] ? 'is-fixed' : 'needs-you' ?>" id="health-fix-report">
+                    <div class="health-fix-report-head">
+                        <span class="health-dot <?= $healthFixReport['fixed'] ? 'health-dark-green' : 'health-yellow' ?>"></span>
+                        <div>
+                            <p class="eyebrow"><?= $healthFixReport['fixed'] ? 'FIXED AUTOMATICALLY' : 'NEEDS YOU' ?></p>
+                            <h2><?= e($healthFixReport['title']) ?></h2>
+                        </div>
+                        <a class="health-fix-close" href="/admin?section=overview" aria-label="Close">×</a>
+                    </div>
+                    <?php if ($healthFixReport['tried'] !== []): ?>
+                        <p class="health-fix-tried"><strong>What ONSLO AI tried:</strong> <?= e(implode(' ', $healthFixReport['tried'])) ?></p>
+                    <?php endif; ?>
+                    <?php if ($healthFixReport['result'] !== ''): ?>
+                        <p class="health-fix-result"><strong>Result:</strong> <?= e($healthFixReport['result']) ?></p>
+                    <?php endif; ?>
+                    <?php if ($healthFixReport['directions'] !== []): ?>
+                        <h3>How to fix it <small>(steps by <?= e($healthFixReport['directions_by']) ?>)</small></h3>
+                        <ol class="health-fix-steps">
+                            <?php foreach ($healthFixReport['directions'] as $step): ?>
+                                <li><?= e($step) ?></li>
+                            <?php endforeach; ?>
+                        </ol>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
             <div class="admin-overview-grid">
             <section class="admin-panel health-panel">
                 <div class="health-light-wrap">
@@ -38,7 +64,11 @@
                                     <strong><?= e($issue['title']) ?></strong>
                                     <span><?= e($issue['detail']) ?></span>
                                 </div>
-                                <a class="text-link" href="<?= e($issue['fix_url']) ?>"<?= str_starts_with($issue['fix_url'], 'https://') ? ' target="_blank" rel="noopener"' : '' ?>>Fix</a>
+                                <form class="health-fix-form" method="post" action="/admin/health/fix"<?= App\Services\HealthFixService::needsPin($issue['key']) ? ' data-pin data-confirm="Let ONSLO AI try to fix: ' . e($issue['title']) . '?"' : '' ?>>
+                                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                                    <input type="hidden" name="issue" value="<?= e($issue['key']) ?>">
+                                    <button class="health-fix" type="submit" data-busy-text="Fixing…">Fix</button>
+                                </form>
                             </li>
                         <?php endforeach; ?>
                     </ul>

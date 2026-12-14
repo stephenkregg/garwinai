@@ -276,3 +276,15 @@ document.querySelectorAll('time[data-local-time]').forEach((element) => {
 document.querySelectorAll('.usd-fill[data-width]').forEach((bar) => {
     bar.style.width = Math.max(0, Math.min(100, Number(bar.dataset.width) || 0)) + '%';
 });
+
+// System Health Fix: show that it's working (AI can take a few seconds).
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.classList.contains('health-fix-form') || event.defaultPrevented) {
+        return;
+    }
+    const button = form.querySelector('[data-busy-text]');
+    if (button) {
+        setTimeout(() => { button.disabled = true; button.textContent = button.dataset.busyText; }, 0);
+    }
+});

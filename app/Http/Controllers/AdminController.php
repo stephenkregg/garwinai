@@ -135,6 +135,7 @@ final class AdminController
             'terminalHistory' => $section === 'terminal' ? array_reverse((array) ($_SESSION['_admin_terminal'] ?? [])) : [],
             'terminalCommands' => \App\Services\AdminTerminalService::COMMANDS,
             'pinIsSet' => (new \App\Services\AdminPinService(app_db()))->isSet(),
+            'healthFixReport' => $section === 'overview' ? $this->takeHealthFixReport() : null,
             'site' => $section === 'overview' ? (function (): array {
                 $status = new \App\Services\SiteStatusService(app_db(), dirname(__DIR__, 3));
 
@@ -470,6 +471,49 @@ final class AdminController
             set_flash_message('error', $exception->getMessage());
         }
         redirect('/admin?section=overview');
+    }
+
+    /** System Health "Fix": try to repair the issue, otherwise show detailed directions. */
+    public function fixHealthIssue(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        $key = (string) ($_POST['issue'] ?? '');
+        $root = dirname(__DIR__, 3);
+        try {
+            $configs = $this->integrationConfigs();
+            $storage = new StorageProvisioner($root);
+            $issue = null;
+            foreach ((new \App\Services\SystemHealthService(app_db(), $configs, $storage, $root))->report()['issues'] as $candidate) {
+                if ($candidate['key'] === $key) {
+                    $issue = $candidate;
+                    break;
+                }
+            }
+            if ($issue === null) {
+                set_flash_message('success', 'That problem is already gone.');
+                redirect('/admin?section=overview');
+            }
+            if (\App\Services\HealthFixService::needsPin($key)) {
+                (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
+            }
+            $report = (new \App\Services\HealthFixService(app_db(), $configs, $storage, $root))->fix($issue);
+            $_SESSION['_health_fix_report'] = $report;
+            $this->auditSafely((int) $admin['id'], 'health.fix', $issue['title'] . ': ' . ($report['fixed'] ? 'fixed automatically' : 'directions given'));
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin?section=overview#health-fix-report');
+    }
+
+    private function takeHealthFixReport(): ?array
+    {
+        $report = $_SESSION['_health_fix_report'] ?? null;
+        unset($_SESSION['_health_fix_report']);
+
+        return is_array($report) ? $report : null;
     }
 
     public function startUpdate(): void
