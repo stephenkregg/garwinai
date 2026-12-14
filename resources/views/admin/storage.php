@@ -20,7 +20,7 @@ $driverNames = ['r2' => 'Cloudflare R2', 'local' => 'Server folders', 'database'
     <h2>Storage by plan</h2>
     <div class="table-wrap">
         <table class="admin-table members-table">
-            <thead><tr><th>Plan</th><th>Members</th><th>Storage per member</th><th>Allocated</th><th>Actually used</th><th>Used of allocated</th></tr></thead>
+            <thead><tr><th>Plan</th><th>Members</th><th>Storage per member</th><th>Actually used per member</th><th>Allocated</th><th>Actually used</th><th>Used of allocated</th></tr></thead>
             <tbody>
             <?php foreach ($summary['by_plan'] as $row): ?>
                 <?php $pct = $percent($row['used'], $row['allocated']); ?>
@@ -28,6 +28,7 @@ $driverNames = ['r2' => 'Cloudflare R2', 'local' => 'Server folders', 'database'
                     <td><strong><?= e((string) $row['plan']) ?></strong></td>
                     <td><?= e(number_format((int) $row['members'])) ?></td>
                     <td><?= e($gb($row['plan_quota'])) ?></td>
+                    <td><?= e($gb((int) $row['members'] > 0 ? intdiv((int) $row['used'], (int) $row['members']) : 0)) ?></td>
                     <td><?= e($gb($row['allocated'])) ?></td>
                     <td><?= e($gb($row['used'])) ?></td>
                     <td><div class="usd-bar"><span class="usd-fill<?= $pct >= 80 ? ' is-high' : '' ?>" data-width="<?= $pct ?>"></span></div><small><?= $pct ?>%</small></td>
