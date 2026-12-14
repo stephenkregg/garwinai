@@ -32,11 +32,64 @@ final class AppZoneController
                     || str_starts_with($app['key'], 'appzone-'))
         ));
 
+        $details = $this->myAppDetails(array_map(
+            static fn (array $app): int => (int) substr($app['key'], 8),
+            array_filter($installedApps, static fn (array $app): bool => str_starts_with($app['key'], 'appzone-'))
+        ));
+        $builtInImages = ['wordbase' => 'wordbase.svg', 'spreadsheets' => 'spreadsheets.svg', 'notes' => 'notes.svg', 'developer' => 'developer.svg'];
+        foreach ($installedApps as &$app) {
+            $id = str_starts_with($app['key'], 'appzone-') ? (int) substr($app['key'], 8) : 0;
+            $image = $details[$id]['image_path'] ?? null;
+            $app['image'] = is_string($image) && str_starts_with($image, '/assets/images/appzone/')
+                ? $image
+                : '/assets/images/appzone/' . ($builtInImages[$app['key']] ?? 'default.svg');
+            $developer = trim((string) ($details[$id]['developer'] ?? ''));
+            $app['developer'] = $developer !== '' ? $developer : 'ONSLO AI';
+            // Showcase numbers: fixed per app so they don't change on reload.
+            $seed = crc32('onslo-myapps-' . $app['key']);
+            $app['downloads'] = 1700 + ($seed % (899000 - 1700 + 1));
+            $app['rating'] = (36 + (intdiv($seed, 7) % 14)) / 10;
+        }
+        unset($app);
+
         render('apps/my-apps', [
             'title' => 'My Apps',
             'user' => $user,
             'myApps' => $installedApps,
         ]);
+    }
+
+    /** @param list<int> $ids @return array<int, array{image_path: ?string, developer: string}> */
+    private function myAppDetails(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter($ids)));
+        if ($ids === []) {
+            return [];
+        }
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        try {
+            $statement = app_db()->prepare(
+                "SELECT i.id, i.image_path, u.first_name, u.last_name
+                 FROM appzone_items i LEFT JOIN users u ON u.id = i.owner_user_id WHERE i.id IN ($marks)"
+            );
+            $statement->execute($ids);
+        } catch (\PDOException) {
+            try {
+                $statement = app_db()->prepare("SELECT id, image_path, NULL AS first_name, NULL AS last_name FROM appzone_items WHERE id IN ($marks)");
+                $statement->execute($ids);
+            } catch (\PDOException) {
+                return [];
+            }
+        }
+        $rows = [];
+        foreach ($statement->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+            $rows[(int) $row['id']] = [
+                'image_path' => $row['image_path'] !== null ? (string) $row['image_path'] : null,
+                'developer' => trim((string) ($row['first_name'] ?? '') . ' ' . (string) ($row['last_name'] ?? '')),
+            ];
+        }
+
+        return $rows;
     }
 
     public function index(): void
