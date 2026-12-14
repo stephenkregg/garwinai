@@ -821,7 +821,7 @@ ob_start();
 (new App\Http\Controllers\StorageController())->index();
 $hostStorageHtml = (string) ob_get_clean();
 assertTrue(
-    str_contains($hostStorageHtml, 'Team drive access')
+    str_contains($hostStorageHtml, 'Team Access') && str_contains($hostStorageHtml, 'action="/storage/drives/access"')
         && str_contains($hostStorageHtml, 'Read only')
         && str_contains($hostStorageHtml, 'Can edit'),
     'Host Members must be able to manage read-only and edit access from Storage.'
