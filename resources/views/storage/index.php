@@ -62,7 +62,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
             <nav class="gd-tree" aria-label="Drives and folders">
                 <div class="gd-tree-drive-row">
                 <button class="gd-tree-toggle" type="button" data-gd-tree-toggle aria-expanded="true" aria-controls="gd-tree-folders" aria-label="Show or hide folders">▾</button>
-                <a class="gd-tree-drive is-open<?= $selectedFolder === '' ? ' is-active' : '' ?>" href="/storage?drive_id=<?= $driveId ?>" data-gd-drop-root
+                <a class="gd-tree-drive is-open<?= $selectedFolder === '' ? ' is-active' : '' ?>" href="/storage?drive_id=<?= $driveId ?>#gd-big" data-gd-drop-root
                    <?= $isDriveOwner ? 'data-gd-drive-rename title="Double-click to rename this drive"' : '' ?>>
                     <span class="gd-drive-badge"><?= $gdIcon('drive') ?></span>
                     <span class="gd-tree-drive-text"><strong><?= e($drive['title']) ?></strong><small><?= e($driveLabel) ?></small></span>
@@ -71,7 +71,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
                 <div class="gd-tree-folders" id="gd-tree-folders" data-gd-tree-folders>
                     <?php foreach ($sortedFolders as $folder): ?>
                         <a class="gd-tree-link<?= $selectedFolder === $folder ? ' is-active' : '' ?><?= $folder === $trashFolder ? ' is-trash' : '' ?>"
-                           href="/storage?folder=<?= rawurlencode($folder) ?>&amp;drive_id=<?= $driveId ?>"
+                           href="/storage?folder=<?= rawurlencode($folder) ?>&amp;drive_id=<?= $driveId ?>#gd-big"
                            data-gd-item="folder" data-name="<?= e($folder) ?>" data-default="<?= in_array($folder, $defaultFolders, true) ? '1' : '0' ?>"
                            data-perms="<?= e(implode(',', $folderAccess[$folder] ?? [])) ?>" data-gd-drop>
                             <span class="gd-tree-icon"><?= $folder === $trashFolder ? $gdIcon('trash') : $folderSvg ?></span><span class="gd-tree-name"><?= e($folder) ?></span>
@@ -79,7 +79,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
                     <?php endforeach; ?>
                 </div>
                 <?php foreach ($otherDrives as $otherDrive): ?>
-                    <a class="gd-tree-drive" href="/storage?drive_id=<?= (int) $otherDrive['id'] ?>">
+                    <a class="gd-tree-drive" href="/storage?drive_id=<?= (int) $otherDrive['id'] ?>#gd-big">
                         <span class="gd-drive-badge"><?= $gdIcon('drive') ?></span>
                         <span class="gd-tree-drive-text"><strong><?= e($otherDrive['title']) ?></strong><small><?= e($otherDrive['drive_identifier']) ?></small></span>
                     </a>
@@ -110,7 +110,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
             <?php endif; ?>
         </aside>
 
-        <div class="gd-main">
+        <div class="gd-main" id="gd-big">
             <?php if ($flashMessage !== null): ?>
                 <div class="admin-alert <?= e($flashMessage['type']) ?>" role="status"><?= e($flashMessage['message']) ?></div>
             <?php endif; ?>
