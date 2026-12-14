@@ -192,6 +192,7 @@ final class AdminController
             'isLaunched' => $launch->isLaunched(),
             'demoUserCount' => $this->demoUsers()->count(),
             'demoUsers' => $tab === 'demo-users' ? $this->demoUsers()->list() : [],
+            'demoAppCount' => $tab === 'demo-users' ? (new \App\Services\DemoAppService(app_db()))->count() : 0,
             'membershipPlans' => $tab === 'plans' ? (new MembershipPlanService(app_db()))->all() : [],
             'flashMessage' => take_flash_message(),
         ]);
@@ -322,6 +323,33 @@ final class AdminController
             set_flash_message('error', $exception->getMessage());
         }
 
+        redirect('/admin/settings?tab=demo-users');
+    }
+
+    public function createDemoApps(): void
+    {
+        if ($this->requireAdmin() === null || !$this->validateCsrf()) {
+            return;
+        }
+        try {
+            $stats = (new \App\Services\DemoAppService(app_db()))->create(50);
+            set_flash_message('success', sprintf(
+                'Added %d demo apps: %d free, %d paid (%d premium), %d owned by demo users.',
+                $stats['created'], $stats['free'], $stats['paid'], $stats['premium'], $stats['owned_by_demo_users']
+            ));
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin/settings?tab=demo-users');
+    }
+
+    public function removeDemoApps(): void
+    {
+        if ($this->requireAdmin() === null || !$this->validateCsrf()) {
+            return;
+        }
+        $removed = (new \App\Services\DemoAppService(app_db()))->removeAll();
+        set_flash_message('success', "Removed {$removed} demo apps with their ratings and installs.");
         redirect('/admin/settings?tab=demo-users');
     }
 

@@ -57,22 +57,42 @@
         <?php endforeach; ?>
     </section>
 <?php elseif ($tab === 'demo-users'): ?>
-    <section class="admin-panel demo-user-panel">
-        <div>
-            <p class="eyebrow">TEST ACCOUNTS</p>
-            <h2>Add random Demo Host Members &amp; Team Members</h2>
-            <p>Creates realistic test accounts: about 4 in 10 are paid Host Members with their own team, most teams get Team Members who joined them, and the rest are free members (a few cancelled a paid plan). Names and sign-up dates are random. Demo accounts use reserved <code>.invalid</code> email addresses and random passwords, so they can't be mistaken for real users and never receive email.</p>
-        </div>
-        <form class="demo-create-form" method="post" action="/admin/demo-users/create">
-            <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-            <label for="demo-amount">Number to add</label>
-            <div class="demo-create-controls">
-                <input id="demo-amount" type="number" name="amount" min="1" max="100" value="100" required>
-                <button class="button" type="submit">Add 100 random Demo Host Members &amp; Team Members</button>
+    <div class="demo-tools-grid">
+        <section class="admin-panel demo-tool">
+            <div>
+                <p class="eyebrow">TEST ACCOUNTS</p>
+                <h2>Demo Users <span class="tab-count"><?= e((string) $demoUserCount) ?></span></h2>
+                <p>Realistic test accounts: about 4 in 10 are paid Host Members with their own team, most teams get Team Members, and the rest are free members (a few cancelled a paid plan). They use reserved <code>.invalid</code> emails, so they never receive email.</p>
             </div>
-            <small class="field-hint">Add 1–100 accounts per request. 100 accounts can take a minute or two.</small>
-        </form>
-    </section>
+            <form class="demo-create-form" method="post" action="/admin/demo-users/create">
+                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                <input type="hidden" name="amount" value="100">
+                <button class="button" type="submit">Add 100 random Demo Host Members &amp; Team Members</button>
+                <small class="field-hint">Can take a minute or two.</small>
+            </form>
+            <form class="demo-remove-form" method="post" action="/admin/demo-users/remove" data-confirm="Permanently remove every demo user, their teams, and their private files?">
+                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                <input type="hidden" name="confirm_remove" value="yes">
+                <button class="button button-danger" type="submit" <?= $demoUserCount === 0 ? 'disabled' : '' ?>>Remove all demo users</button>
+            </form>
+        </section>
+
+        <section class="admin-panel demo-tool">
+            <div>
+                <p class="eyebrow">TEST APPS</p>
+                <h2>Demo Apps <span class="tab-count"><?= e((string) $demoAppCount) ?></span></h2>
+                <p>Adds 50 published AppZone apps across 8 categories: about 4 in 10 free, the rest paid ($0.99–$19.99), some premium, with views, sales, ratings, and installs. Most are owned by demo users, so add demo users first for the most realistic result. Real apps are never touched.</p>
+            </div>
+            <form class="demo-create-form" method="post" action="/admin/demo-apps/create">
+                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                <button class="button" type="submit">Add 50 Demo Apps</button>
+            </form>
+            <form class="demo-remove-form" method="post" action="/admin/demo-apps/remove" data-confirm="Remove every demo app, with its ratings and installs?">
+                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                <button class="button button-danger" type="submit" <?= $demoAppCount === 0 ? 'disabled' : '' ?>>Remove all demo apps</button>
+            </form>
+        </section>
+    </div>
 
     <section class="admin-panel demo-list-panel">
         <div class="panel-heading">
@@ -80,19 +100,12 @@
                 <p class="eyebrow">ISOLATED ACCOUNTS</p>
                 <h2>Demo Users <span class="tab-count"><?= e((string) $demoUserCount) ?></span></h2>
             </div>
-            <?php if ($demoUserCount > 0): ?>
-                <form method="post" action="/admin/demo-users/remove" data-confirm="Permanently remove every demo user and its private files?">
-                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                    <label class="confirm-label"><input type="checkbox" name="confirm_remove" value="yes" required> Confirm removal</label>
-                    <button class="button button-danger" type="submit">Remove all demo users</button>
-                </form>
-            <?php endif; ?>
         </div>
         <?php if ($demoUsers === []): ?>
             <div class="empty-state">
                 <span class="empty-icon">◇</span>
                 <strong>No demo users yet</strong>
-                <span>Choose an amount above to add isolated test accounts.</span>
+                <span>Use Add 100 above to create test accounts.</span>
             </div>
         <?php else: ?>
             <div class="table-wrap">

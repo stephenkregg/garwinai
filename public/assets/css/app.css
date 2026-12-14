@@ -1730,3 +1730,8 @@ img, svg { max-width: 100%; }
 .pin-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 .pin-form input { width: 90px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 16px; letter-spacing: .3em; text-align: center; }
 .console-head .button { white-space: nowrap; }
+.demo-tools-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.admin-panel.demo-tool { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.demo-tool p { color: var(--muted); font-size: 12px; }
+.demo-tool .demo-create-form, .demo-tool .demo-remove-form { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.demo-tool .button[disabled] { opacity: .45; cursor: not-allowed; }
