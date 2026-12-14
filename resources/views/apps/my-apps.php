@@ -110,6 +110,27 @@ $formatDownloads = static function (int $n): string {
         </ul>
     <?php endif; ?>
 
+    <div class="my-apps-ads" aria-label="Sponsored">
+        <a class="my-apps-ad my-apps-ad-upgrade" href="/billing">
+            <span class="my-apps-ad-label">Ad</span>
+            <span class="my-apps-ad-icon" aria-hidden="true"><?= $myAppsIcon('storage') ?></span>
+            <span class="my-apps-ad-text">
+                <strong>Go Host: 100 GB + 15 team seats</strong>
+                <span>More room for files and your whole team in one workspace.</span>
+            </span>
+            <span class="my-apps-ad-cta">Upgrade <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="my-apps-ad my-apps-ad-developer" href="/developer">
+            <span class="my-apps-ad-label">Ad</span>
+            <span class="my-apps-ad-icon" aria-hidden="true"><?= $myAppsIcon('codebase') ?></span>
+            <span class="my-apps-ad-text">
+                <strong>Build an app. Get paid.</strong>
+                <span>Sell your apps on AppZone and keep 85% of every sale.</span>
+            </span>
+            <span class="my-apps-ad-cta">Start building <span aria-hidden="true">→</span></span>
+        </a>
+    </div>
+
     <?php if (!empty($featuredApp)): ?>
         <?php
         $featuredImage = is_string($featuredApp['image_path'] ?? null) && str_starts_with($featuredApp['image_path'], '/assets/images/appzone/')
