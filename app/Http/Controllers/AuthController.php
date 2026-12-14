@@ -71,7 +71,7 @@ final class AuthController
         $registration = new RegistrationService(
             $pdo,
             new UserIdGenerator($pdo),
-            new StorageProvisioner(dirname(__DIR__, 3))
+            new StorageProvisioner(dirname(__DIR__, 3), app_db())
         );
 
         try {

@@ -11,6 +11,7 @@ use App\Services\IntegrationConfigService;
 use App\Services\IntegrationVerifier;
 use App\Services\MembershipPlanService;
 use App\Services\PlatformLaunchService;
+use App\Services\R2Activation;
 use App\Services\RegistrationService;
 use App\Services\StorageProvisioner;
 use App\Services\UserIdGenerator;
@@ -35,6 +36,8 @@ final class AdminController
             'user' => $admin,
             'requirements' => $launch->requirements(),
             'providerDefinitions' => IntegrationConfigService::definitions(),
+            'r2Active' => $this->r2Activation()->isActive(),
+            'r2CanSwitchBack' => $this->r2Activation()->canSwitchBack(),
             'providerStatuses' => $this->indexByProvider($statuses),
             'isLaunched' => $launch->isLaunched(),
             'showLaunchChecklist' => !$launch->isLaunched() && !($_SESSION['_launch_checklist_dismissed'] ?? false),
@@ -63,6 +66,8 @@ final class AdminController
             'tab' => $tab,
             'requirements' => $launch->requirements(),
             'providerDefinitions' => IntegrationConfigService::definitions(),
+            'r2Active' => $this->r2Activation()->isActive(),
+            'r2CanSwitchBack' => $this->r2Activation()->canSwitchBack(),
             'providerStatuses' => $this->indexByProvider($configs->statuses()),
             'isLaunched' => $launch->isLaunched(),
             'demoUserCount' => $this->demoUsers()->count(),
@@ -139,6 +144,30 @@ final class AdminController
     public function testIntegration(): void
     {
         $this->saveIntegration();
+    }
+
+    public function switchStorage(): void
+    {
+        if ($this->requireAdmin() === null || !$this->validateCsrf()) {
+            return;
+        }
+
+        $activation = $this->r2Activation();
+        try {
+            if (($_POST['action'] ?? '') === 'deactivate') {
+                $activation->deactivate();
+                set_flash_message('success', 'Switched back to the previous storage.');
+            } else {
+                // Copying many files can outlast the default request time limit.
+                ignore_user_abort(true);
+                set_time_limit(0);
+                set_flash_message('success', $activation->activate(isset($_POST['start_fresh'])));
+            }
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+
+        redirect('/admin/settings?tab=launch');
     }
 
     public function launch(): void
@@ -240,6 +269,11 @@ final class AdminController
         return false;
     }
 
+    private function r2Activation(): R2Activation
+    {
+        return new R2Activation(app_db(), dirname(__DIR__, 3));
+    }
+
     private function integrationConfigs(): IntegrationConfigService
     {
         return new IntegrationConfigService(app_db(), new ApiSecretCipher());
@@ -251,14 +285,14 @@ final class AdminController
             app_db(),
             $configs,
             new ApiSecretCipher(),
-            new StorageProvisioner(dirname(__DIR__, 3))
+            new StorageProvisioner(dirname(__DIR__, 3), app_db())
         );
     }
 
     private function demoUsers(): DemoUserService
     {
         $pdo = app_db();
-        $storage = new StorageProvisioner(dirname(__DIR__, 3));
+        $storage = new StorageProvisioner(dirname(__DIR__, 3), app_db());
         $registration = new RegistrationService($pdo, new UserIdGenerator($pdo), $storage);
 
         return new DemoUserService($pdo, $registration, $storage);

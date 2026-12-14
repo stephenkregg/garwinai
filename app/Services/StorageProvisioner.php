@@ -18,11 +18,11 @@ final class StorageProvisioner
 
     public function __construct(string $projectRoot, ?PDO $pdo = null)
     {
-        $driver = strtolower(trim((string) Env::get('APP_STORAGE_DRIVER', 'local')));
+        $driver = self::activeDriver($pdo);
         $this->driver = match ($driver) {
             'local' => new LocalStorageDriver($projectRoot),
             'webdav' => new WebDavStorageDriver(),
-            'r2' => new R2StorageDriver(),
+            'r2' => new R2StorageDriver($pdo),
             'database' => new DatabaseStorageDriver(
                 $pdo ?? (function_exists('app_db')
                     ? app_db()
@@ -31,6 +31,23 @@ final class StorageProvisioner
             ),
             default => throw new RuntimeException('Unsupported APP_STORAGE_DRIVER. Use local, webdav, database, or r2.'),
         };
+    }
+
+    /** The Admin page's R2 switch overrides APP_STORAGE_DRIVER. */
+    public static function activeDriver(?PDO $pdo): string
+    {
+        if ($pdo !== null) {
+            try {
+                $statement = $pdo->query("SELECT value_text FROM platform_settings WHERE setting_key = 'storage_driver'");
+                if ($statement !== false && $statement->fetchColumn() === 'r2') {
+                    return 'r2';
+                }
+            } catch (\PDOException) {
+                // The settings table has not been created yet.
+            }
+        }
+
+        return strtolower(trim((string) Env::get('APP_STORAGE_DRIVER', 'local')));
     }
 
     public function createForUser(string $publicUserId): string

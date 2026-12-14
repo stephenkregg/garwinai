@@ -30,9 +30,11 @@ final class R2StorageDriver implements StorageDriver
     /** @var list<string>|null */
     private readonly ?array $rootSegments;
 
-    public function __construct()
+    /** Settings in .env win; when they are incomplete, the keys saved on the Admin page are used. */
+    public function __construct(?PDO $pdo = null)
     {
-        $accountId = trim((string) Env::get('R2_ACCOUNT_ID', ''));
+        $saved = self::savedCredentials($pdo);
+        $accountId = trim((string) ($saved['account_id'] ?? Env::get('R2_ACCOUNT_ID', '')));
         $endpoint = trim((string) Env::get('R2_ENDPOINT', ''));
         if ($endpoint === '' && preg_match('/\A[a-f0-9]{32}\z/i', $accountId) === 1) {
             $endpoint = 'https://' . strtolower($accountId) . '.r2.cloudflarestorage.com';
@@ -50,15 +52,34 @@ final class R2StorageDriver implements StorageDriver
             $endpoint = null;
         }
 
-        $accessKeyId = Env::get('R2_ACCESS_KEY_ID');
-        $secret = Env::get('R2_SECRET_ACCESS_KEY');
-        $bucket = trim((string) Env::get('R2_BUCKET', ''));
+        $accessKeyId = $saved['access_key_id'] ?? Env::get('R2_ACCESS_KEY_ID');
+        $secret = $saved['secret_access_key'] ?? Env::get('R2_SECRET_ACCESS_KEY');
+        $bucket = trim((string) ($saved['bucket_name'] ?? Env::get('R2_BUCKET', '')));
 
         $this->endpoint = is_string($endpoint) ? rtrim($endpoint, '/') : null;
         $this->accessKeyId = is_string($accessKeyId) && $accessKeyId !== '' ? $accessKeyId : null;
         $this->secretAccessKey = is_string($secret) && $secret !== '' ? $secret : null;
         $this->bucket = preg_match('/\A[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\z/', $bucket) === 1 ? $bucket : null;
         $this->rootSegments = $this->parseRoot(Env::get('R2_ROOT', ''));
+    }
+
+    /** @return array<string, string> Empty unless .env is incomplete and all four values were saved in Admin. */
+    private static function savedCredentials(?PDO $pdo): array
+    {
+        $fromEnv = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET'];
+        if ($pdo === null || array_filter($fromEnv, static fn (string $name): bool => (string) Env::get($name, '') === '') === []) {
+            return [];
+        }
+
+        try {
+            $saved = (new IntegrationConfigService($pdo, new ApiSecretCipher()))->credentials('cloudflare_r2');
+        } catch (\PDOException) {
+            return [];
+        }
+
+        return isset($saved['account_id'], $saved['access_key_id'], $saved['secret_access_key'], $saved['bucket_name'])
+            ? $saved
+            : [];
     }
 
     public function createForUser(string $publicUserId): string

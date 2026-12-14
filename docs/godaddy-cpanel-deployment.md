@@ -184,6 +184,10 @@ The app only ever reads and writes inside the signed-in user's own folders.
    Write** permission, limited to that bucket only. Copy the Access Key ID and
    Secret Access Key (the secret is shown once).
 3. Copy your Account ID from the R2 overview page.
+**No terminal needed:** open the admin dashboard, enter the four values on the
+**Cloudflare R2** card, choose **Save & verify**, then **Use R2 for user
+storage**. The steps below are the command-line alternative.
+
 4. Add these to the project-root `.env` on the server, still with the current
    `APP_STORAGE_DRIVER` value:
 

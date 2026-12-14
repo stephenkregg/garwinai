@@ -174,6 +174,7 @@ $router->get('/admin', [$admin, 'index']);
 $router->get('/admin/settings', [$admin, 'settings']);
 $router->post('/admin/integrations/save', [$admin, 'saveIntegration']);
 $router->post('/admin/integrations/test', [$admin, 'testIntegration']);
+$router->post('/admin/storage', [$admin, 'switchStorage']);
 $router->post('/admin/launch', [$admin, 'launch']);
 $router->post('/admin/launch/dismiss', [$admin, 'dismissLaunchChecklist']);
 $router->post('/admin/demo-users/create', [$admin, 'createDemoUsers']);

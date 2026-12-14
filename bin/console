@@ -33,7 +33,7 @@ if ($command === 'admin:bootstrap') {
         exit(2);
     }
 
-    $storage = new App\Services\StorageProvisioner(dirname(__DIR__));
+    $storage = new App\Services\StorageProvisioner(dirname(__DIR__), $pdo);
     $registration = new App\Services\RegistrationService(
         $pdo,
         new App\Services\UserIdGenerator($pdo),
@@ -56,102 +56,21 @@ if ($command === 'storage:copy-to-r2') {
         fwrite(STDERR, "--reset-usage only works together with --folders-only.\n");
         exit(2);
     }
-    $r2 = new App\Services\R2StorageDriver();
+    $r2 = new App\Services\R2StorageDriver($pdo);
     $readiness = $r2->readiness($pdo);
     if (!$dryRun && str_contains($readiness['detail'], 'missing or invalid')) {
         fwrite(STDERR, $readiness['detail'] . "\n" . $readiness['fix'] . "\n");
         exit(2);
     }
 
-    $configured = App\Support\Env::get('GARWIN_STORAGE_PATH', 'var/private-storage');
-    $localRoot = (str_starts_with($configured, '/') ? $configured : dirname(__DIR__) . '/' . $configured)
-        . '/ACSD-73h5ZXp1Q';
-    $folderPattern = '/\A[A-Za-z0-9 _-]{1,64}\z/';
-    $copied = 0;
-    $bytes = 0;
-    $skipped = 0;
-
-    foreach ($pdo->query('SELECT storage_key FROM storage_drives ORDER BY storage_key')->fetchAll(PDO::FETCH_COLUMN) as $storageKey) {
-        $storageKey = (string) $storageKey;
-        $files = [];
-        $knownFolders = $pdo->prepare(
-            'SELECT f.folder_name FROM storage_drive_folders f JOIN storage_drives d ON d.id = f.drive_id
-             WHERE d.storage_key = :storage_key'
-        );
-        $knownFolders->execute(['storage_key' => $storageKey]);
-        foreach ($knownFolders->fetchAll(PDO::FETCH_COLUMN) as $folder) {
-            $files[(string) $folder] ??= [];
+    $migrator = new App\Services\R2DriveMigrator($pdo, $r2, dirname(__DIR__));
+    ['copied' => $copied, 'bytes' => $bytes, 'skipped' => $skipped] = $migrator->run(
+        $foldersOnly,
+        $dryRun,
+        static function (string $message, bool $problem): void {
+            fwrite($problem ? STDERR : STDOUT, $message . "\n");
         }
-        $drivePath = $localRoot . '/' . $storageKey;
-        if (!$foldersOnly && is_dir($drivePath) && !is_link($drivePath)) {
-            foreach (scandir($drivePath) ?: [] as $folder) {
-                if ($folder === '.' || $folder === '..' || !is_dir($drivePath . '/' . $folder) || is_link($drivePath . '/' . $folder)) {
-                    continue;
-                }
-                if (preg_match($folderPattern, $folder) !== 1) {
-                    fwrite(STDERR, "Skipped folder with unsupported name: {$storageKey}/{$folder}\n");
-                    $skipped++;
-                    continue;
-                }
-                $files[$folder] ??= [];
-                foreach (scandir($drivePath . '/' . $folder) ?: [] as $file) {
-                    $path = $drivePath . '/' . $folder . '/' . $file;
-                    if (is_file($path) && !is_link($path)) {
-                        $files[$folder][$file] = ['path' => $path];
-                    }
-                }
-            }
-        }
-
-        if (!$foldersOnly) {
-            try {
-                $blobs = $pdo->prepare('SELECT folder_name, file_name FROM storage_blobs WHERE storage_key = :storage_key');
-                $blobs->execute(['storage_key' => $storageKey]);
-                foreach ($blobs->fetchAll(PDO::FETCH_ASSOC) as $blob) {
-                    $files[(string) $blob['folder_name']][(string) $blob['file_name']] = ['blob' => true];
-                }
-            } catch (PDOException) {
-                // No database-stored files on this installation.
-            }
-        }
-
-        $folders = array_values(array_filter(array_keys($files), static fn (string $f): bool => preg_match($folderPattern, $f) === 1));
-        $fileCount = array_sum(array_map('count', $files));
-        fwrite(STDOUT, "{$storageKey}: " . count($folders) . " folders, {$fileCount} files\n");
-        if ($dryRun) {
-            continue;
-        }
-
-        $r2->ensureDrive($storageKey, $folders);
-        if ($foldersOnly) {
-            continue;
-        }
-        foreach ($files as $folder => $folderFiles) {
-            foreach ($folderFiles as $file => $source) {
-                $temporary = null;
-                try {
-                    $path = $source['path'] ?? null;
-                    if ($path === null) {
-                        $temporary = tempnam(sys_get_temp_dir(), 'r2copy');
-                        $stream = fopen($temporary, 'wb');
-                        (new App\Services\DatabaseStorageDriver($pdo, dirname(__DIR__)))
-                            ->streamFileForUser($storageKey, (string) $folder, (string) $file, $stream);
-                        fclose($stream);
-                        $path = $temporary;
-                    }
-                    $bytes += $r2->putLocalFile($storageKey, (string) $folder, (string) $file, $path, true);
-                    $copied++;
-                } catch (Throwable $exception) {
-                    fwrite(STDERR, "Could not copy {$storageKey}/{$folder}/{$file}: {$exception->getMessage()}\n");
-                    $skipped++;
-                } finally {
-                    if ($temporary !== null && is_file($temporary)) {
-                        unlink($temporary);
-                    }
-                }
-            }
-        }
-    }
+    );
 
     if ($dryRun) {
         fwrite(STDOUT, "Dry run only: nothing was copied.\n");
@@ -159,11 +78,7 @@ if ($command === 'storage:copy-to-r2') {
     }
     if ($foldersOnly) {
         if ($resetUsage) {
-            $now = gmdate('Y-m-d H:i:s');
-            $pdo->prepare('UPDATE storage_drives SET used_bytes = CASE WHEN drive_number = 1 THEN :system ELSE 0 END, updated_at = :now')
-                ->execute(['system' => App\Services\StorageProvisioner::SYSTEM_FILES_BYTES, 'now' => $now]);
-            $pdo->prepare('UPDATE storage_accounts SET used_bytes = :system, updated_at = :now')
-                ->execute(['system' => App\Services\StorageProvisioner::SYSTEM_FILES_BYTES, 'now' => $now]);
+            $migrator->resetUsage();
             fwrite(STDOUT, "Space used was reset for every user.\n");
         }
         fwrite(STDOUT, "Made empty folders in Cloudflare R2 for every drive. No old files were copied.\n");

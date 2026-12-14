@@ -134,7 +134,7 @@ final class IntegrationConfigService
                 throw new \InvalidArgumentException('Enter a valid Cloudflare account ID.');
             }
             if ($provider === 'cloudflare_r2' && $field === 'bucket_name'
-                && preg_match('/\A[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]\z/', $value) !== 1) {
+                && preg_match('/\A[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\z/', $value) !== 1) {
                 throw new \InvalidArgumentException('Enter a valid Cloudflare R2 bucket name.');
             }
             if (($existing[$field] ?? null) !== $value) {

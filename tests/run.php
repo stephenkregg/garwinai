@@ -1193,6 +1193,16 @@ try {
     $invalidR2AccountRejected = true;
 }
 assertTrue($invalidR2AccountRejected, 'Cloudflare R2 account IDs must be validated before saving.');
+assertTrue(
+    App\Services\StorageProvisioner::activeDriver($pdo) !== 'r2',
+    'Saving R2 keys alone must not switch the storage backend.'
+);
+$pdo->exec("INSERT INTO platform_settings (setting_key, value_text, updated_at) VALUES ('storage_driver', 'r2', '2026-01-01 00:00:00')");
+assertTrue(
+    App\Services\StorageProvisioner::activeDriver($pdo) === 'r2',
+    'The Admin storage switch must select R2.'
+);
+$pdo->exec("DELETE FROM platform_settings WHERE setting_key = 'storage_driver'");
 foreach (['stripe', 'resend', 'openai', 'claude', 'cloudflare_r2', 'twilio'] as $provider) {
     $integrationConfigs->recordTest($provider, true, 'Provider credentials verified successfully.');
 }

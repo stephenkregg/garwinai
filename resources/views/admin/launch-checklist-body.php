@@ -40,7 +40,7 @@
                 <p class="provider-saved">Configure Stripe webhooks to send <code>customer.subscription.created</code>, <code>customer.subscription.updated</code>, <code>customer.subscription.deleted</code>, <code>checkout.session.completed</code>, <code>checkout.session.async_payment_succeeded</code>, and <code>checkout.session.expired</code> to <code><?= e(rtrim((string) \App\Support\Env::get('APP_URL', ''), '/') . '/webhooks/stripe') ?></code>. These credentials enable membership and monthly storage-package billing.</p>
             <?php endif; ?>
             <?php if ($providerKey === 'cloudflare_r2'): ?>
-                <p class="provider-saved">Enter the R2 account ID, bucket name, and S3 API token access-key pair. The live test verifies read access to the selected bucket; grant object read and write permissions for User Storage Drives. This check does not switch the storage backend or migrate existing files.</p>
+                <p class="provider-saved">Enter the R2 account ID, bucket name, and S3 API token access-key pair. The live test verifies read access to the selected bucket; grant object read and write permissions for User Storage Drives. Verifying does not switch storage; use the button below the keys for that.</p>
             <?php endif; ?>
             <?php if ($providerKey === 'claude'): ?>
                 <p class="provider-saved">Enter an Anthropic API key and run the live connection test to verify Claude provider credentials. The current Assistant runtime still uses OpenAI; this checklist does not switch providers.</p>
@@ -81,6 +81,26 @@
                     <button class="button" type="submit" name="action" value="test">Save &amp; verify</button>
                 </div>
             </form>
+            <?php if ($providerKey === 'cloudflare_r2'): ?>
+                <form method="post" action="/admin/storage" class="provider-form">
+                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                    <?php if (!$r2Active): ?>
+                        <label class="confirm-label"><input type="checkbox" name="start_fresh" value="1"> Start fresh: make empty folders, don't copy old files, and reset "space used"</label>
+                        <div class="provider-actions">
+                            <button class="button" type="submit" name="action" value="activate" <?= $status['verified_at'] === null ? 'disabled' : '' ?>>Use R2 for user storage</button>
+                        </div>
+                        <small class="field-hint">Available after "Save &amp; verify" succeeds. Old files stay on the server either way.</small>
+                    <?php else: ?>
+                        <p class="provider-test-note success">Cloudflare R2 is the active user storage.</p>
+                        <?php if ($r2CanSwitchBack): ?>
+                            <div class="provider-actions">
+                                <button class="button button-secondary" type="submit" name="action" value="deactivate">Switch back</button>
+                            </div>
+                            <small class="field-hint">Files uploaded since the switch are only in R2 and will not show after switching back.</small>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </form>
+            <?php endif; ?>
         </article>
     <?php endforeach; ?>
 </div>
