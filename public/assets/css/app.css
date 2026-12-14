@@ -2510,3 +2510,4 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-toolbar .gd-tool span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .gd-toolbar [data-gd-new-folder] .nav-icon { color: #f59e0b; }
 .gd-new-folder-icon { width: 26px; height: 24px; display: block; }
+.gd-toolbar label.gd-tool .nav-icon { stroke-width: 2.6; }
