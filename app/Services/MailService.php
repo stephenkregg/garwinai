@@ -6,7 +6,7 @@ namespace App\Services;
 
 use PDO;
 
-/** Sends plain-text emails through Resend, if Resend is set up in Super Admin → Settings → Launch checklist. */
+/** Sends plain-text emails through Resend, if Resend is set up in Super Admin → Settings → API Keys. */
 final class MailService
 {
     public function __construct(private readonly PDO $pdo)

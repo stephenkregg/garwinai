@@ -115,8 +115,14 @@ final class SystemHealthService
         if (!($providers['stripe'] ?? false)) {
             $add(1, 'Stripe payments not set up', 'Members can\'t pay for subscriptions until Stripe is set up.', '/admin/settings?tab=launch', 'stripe');
         }
-        if (!($providers['claude'] ?? false)) {
-            $add(1, 'Assistant not set up', 'Add and verify the Claude API key for the Assistant.', '/admin/settings?tab=launch', 'assistant');
+        $claudeSaved = false;
+        foreach ($this->integrations->statuses() as $provider) {
+            if ($provider['key'] === 'claude') {
+                $claudeSaved = $provider['configured'];
+            }
+        }
+        if (!$claudeSaved) {
+            $add(1, 'Assistant not set up', 'Add the Claude API key for the Assistant.', '/admin/settings?tab=launch', 'assistant');
         }
 
         // Unread messages sent to admins.

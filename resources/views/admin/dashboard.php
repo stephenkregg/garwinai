@@ -141,23 +141,6 @@
 
             </div>
 
-            <section class="admin-summary-grid admin-stat-row">
-                <article class="admin-summary-card">
-                    <span class="detail-label">Launch checklist</span>
-                    <strong><?= e((string) count(array_filter($requirements, static fn (array $requirement): bool => $requirement['ready']))) ?>/<?= e((string) count($requirements)) ?></strong>
-                    <a href="/admin/settings?tab=launch">Open launch checklist</a>
-                </article>
-                <article class="admin-summary-card">
-                    <span class="detail-label">Platform status</span>
-                    <strong><?= $isLaunched ? 'Launched' : 'Setting up' ?></strong>
-                    <span><?= $isLaunched ? 'Marked launch-ready' : 'Finish the launch checklist' ?></span>
-                </article>
-                <article class="admin-summary-card">
-                    <span class="detail-label">Demo users</span>
-                    <strong><?= e((string) $demoUserCount) ?></strong>
-                    <a href="/admin/settings?tab=demo-users">Manage demo accounts</a>
-                </article>
-            </section>
         <?php elseif ($section === 'members' && $members !== null): ?>
             <?php require __DIR__ . '/members.php'; ?>
         <?php elseif ($section === 'storage' && $usd !== null): ?>
@@ -270,7 +253,7 @@
             </section>
             <div class="admin-settings-links">
                 <?php foreach ([
-                    ['/admin/settings?tab=launch', 'Launch Checklist', 'Claude, Stripe, and Cloudflare R2 setup', 'admin'],
+                    ['/admin/settings?tab=launch', 'API Keys', 'Claude, Stripe, Resend, and Cloudflare R2 keys', 'admin'],
                     ['/admin/settings?tab=plans', 'Payment & Plans', 'Membership prices, storage, and team seats', 'billing'],
                     ['/admin/settings?tab=demo-users', 'Demo Users', 'Add or remove test accounts', 'users'],
                     ['/admin/appzone', 'AppZone', 'App catalog and publishing', 'appzone'],

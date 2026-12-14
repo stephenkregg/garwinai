@@ -23,7 +23,7 @@ final class AdminController
     /** The Admin menu: key => [label, icon, ready]. Sections not ready yet show a "coming next" note. */
     /** Settings, grouped into tabs. */
     public const SETTINGS_TABS = [
-        'launch' => 'Launch Checklist',
+        'launch' => 'API Keys',
         'plans' => 'Payment & Plans',
         'storage' => 'Storage',
         'calendars' => 'Calendars',

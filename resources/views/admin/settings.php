@@ -248,7 +248,7 @@
         <div>
             <p class="eyebrow">EMAIL &amp; INTEGRATIONS</p>
             <h2>Email, SMS, and other services</h2>
-            <p>Resend sends emails (like developer payout confirmations). Twilio sends SMS team invitations. Claude and Stripe are on the <a href="/admin/settings?tab=launch">Launch Checklist</a>. Cloudflare R2 keys live in the server <code>.env</code> file.</p>
+            <p>Resend sends emails (like developer payout confirmations). Twilio sends SMS team invitations. All service keys, including Claude and Stripe, are on the <a href="/admin/settings?tab=launch">API Keys</a> tab. Cloudflare R2 keys live in the server <code>.env</code> file.</p>
         </div>
     </section>
     <?php $cardKeys = array_values(array_intersect(['resend', 'twilio', 'openai'], array_keys($providerDefinitions))); require __DIR__ . '/provider-cards.php'; ?>
@@ -311,5 +311,12 @@
         </div>
     </section>
 <?php else: ?>
-    <?php require __DIR__ . '/launch-checklist.php'; ?>
+    <section class="admin-panel settings-group">
+        <div>
+            <p class="eyebrow">API KEYS</p>
+            <h2>Connected services</h2>
+            <p>Save each service's keys and select Save &amp; verify. Keys are encrypted and never shown again.</p>
+        </div>
+    </section>
+    <?php $cardKeys = array_values(array_intersect(['claude', 'stripe', 'resend', 'cloudflare_r2', 'twilio', 'openai'], array_keys($providerDefinitions))); require __DIR__ . '/provider-cards.php'; ?>
 <?php endif; ?>
