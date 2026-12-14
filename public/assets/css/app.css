@@ -2511,3 +2511,23 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-toolbar [data-gd-new-folder] .nav-icon { color: #f59e0b; }
 .gd-new-folder-icon { width: 26px; height: 24px; display: block; }
 .gd-toolbar label.gd-tool .nav-icon { stroke-width: 2.6; }
+
+/* Storage: small drive tools next to My Drive */
+.gd-tree-drive-row { position: relative; }
+.gd-drive-tools { display: flex; gap: 2px; justify-content: flex-end; margin: -4px 4px 4px 0; }
+.gd-drive-tool { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #5f6368; cursor: pointer; }
+.gd-drive-tool:hover { background: #e9eef6; color: #1f1f1f; }
+.gd-drive-tool .nav-icon { width: 15px; height: 15px; }
+.gd-dialog-field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 14px; }
+.gd-dialog-field input { height: 42px; padding: 0 12px; border: 1px solid #747775; border-radius: 8px; font: inherit; font-weight: 400; }
+.gd-dialog p { margin: 0; color: #444746; line-height: 1.5; }
+.gd-muted { color: #80868b; font-size: 12px; }
+.gd-drive-access-list { max-height: 50vh; overflow-y: auto; }
+
+/* Drive tools sit in the My Drive row, to the right of the name */
+.gd-tree-drive-row .gd-drive-tools { position: static; display: flex; flex: 0 0 auto; gap: 0; margin: 0; }
+.gd-tree-drive-row .gd-drive-tool { width: 22px; height: 22px; flex: 0 0 22px; }
+.gd-tree-drive-row .gd-drive-tool .nav-icon { width: 14px; height: 14px; }
+.gd-tree-drive-row .gd-tree-drive { padding: 8px 6px; gap: 8px; }
+.gd-tree-drive-row .gd-tree-drive-text small { font-size: 9.5px; }
+.gd-layout { grid-template-columns: 292px minmax(0, 1fr); } @media (max-width: 1000px) { .gd-layout { grid-template-columns: minmax(0, 1fr); } }

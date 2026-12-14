@@ -237,6 +237,60 @@ final class StorageController
         redirect('/storage?drive_id=' . $driveId);
     }
 
+    /** Duplicate Drive: a new drive (split from this drive's free space) holding a copy of every folder and file. */
+    public function duplicateDrive(): void
+    {
+        $user = $this->requireWorkspaceUser();
+        if (!$this->validateCsrf()) {
+            return;
+        }
+        $sourceDriveId = $this->postedDriveId();
+        $sizeGigabytes = filter_var($_POST['size_gb'] ?? '', FILTER_VALIDATE_INT);
+        $pdo = app_db();
+        $storage = $this->storageProvisioner($pdo);
+        $driveService = new \App\Services\StorageDriveService($pdo, $storage);
+        try {
+            $source = $driveService->driveForUser((int) $user['id'], $sourceDriveId);
+            if (!$driveService->canManageDrive((int) $user['id'], $source)) {
+                throw new \InvalidArgumentException('Only the Host can duplicate this drive.');
+            }
+            $folders = $driveService->folders((int) $source['id']);
+            $contents = [];
+            $total = 0;
+            foreach ($folders as $folderName) {
+                $files = array_values(array_filter(
+                    $storage->listContents((string) $source['storage_key'], $folderName),
+                    static fn (array $entry): bool => $entry['type'] !== 'folder'
+                ));
+                $contents[$folderName] = $files;
+                $total += array_sum(array_map(static fn (array $entry): int => (int) $entry['size'], $files));
+            }
+            $needed = max(1, (int) ceil($total / 1073741824));
+            if ($sizeGigabytes === false || $sizeGigabytes === null || $sizeGigabytes < $needed) {
+                throw new \InvalidArgumentException('The copy needs at least ' . $needed . ' GB.');
+            }
+            $newId = $driveService->createDrive((int) $user['id'], (int) $source['id'], (int) $sizeGigabytes);
+            $pdo->prepare('UPDATE storage_drives SET title = :title WHERE id = :id')
+                ->execute(['title' => mb_substr('Copy of ' . $source['title'], 0, 64), 'id' => $newId]);
+            $target = $driveService->driveForUser((int) $user['id'], $newId);
+            $targetFolders = $driveService->folders($newId);
+            foreach ($contents as $folderName => $files) {
+                if (in_array($folderName, $targetFolders, true)) {
+                    foreach ($files as $entry) {
+                        $this->transferFile($pdo, $source, $folderName, (string) $entry['name'], $target, $folderName, (string) $entry['name'], false);
+                    }
+                } else {
+                    $this->transferFolder($pdo, $source, $folderName, $target, $folderName, false);
+                }
+            }
+        } catch (\InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+            redirect('/storage?drive_id=' . (isset($newId) ? $newId : $sourceDriveId));
+        }
+        set_flash_message('success', 'Drive duplicated: ' . $target['title'] . ' (' . $target['drive_identifier'] . ').');
+        redirect('/storage?drive_id=' . $newId);
+    }
+
     public function updateDriveAccess(): void
     {
         $user = $this->requireWorkspaceUser();

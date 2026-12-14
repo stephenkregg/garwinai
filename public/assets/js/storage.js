@@ -288,6 +288,25 @@ document.addEventListener('change', (event) => {
     });
     markCut();
 
+    // ---------- Drive tools: Split, Duplicate, Settings ----------
+    page.querySelectorAll('[data-gd-open-dialog]').forEach((button) => {
+        button.addEventListener('click', () => page.querySelector(`[data-gd-dialog="${button.dataset.gdOpenDialog}"]`)?.showModal());
+    });
+    page.querySelectorAll('[data-gd-close-dialog]').forEach((button) => {
+        button.addEventListener('click', () => button.closest('dialog')?.close());
+    });
+    page.querySelectorAll('[data-gd-settings-tab]').forEach((tab) => {
+        tab.addEventListener('click', () => {
+            const dialog = tab.closest('dialog');
+            dialog.querySelectorAll('[data-gd-settings-tab]').forEach((t) => {
+                const on = t === tab;
+                t.classList.toggle('is-active', on);
+                t.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+            dialog.querySelectorAll('[data-gd-settings-panel]').forEach((panel) => { panel.hidden = panel.dataset.gdSettingsPanel !== tab.dataset.gdSettingsTab; });
+        });
+    });
+
     // ---------- Expand / collapse My Drive ----------
     const treeToggle = page.querySelector('[data-gd-tree-toggle]');
     const treeFolders = page.querySelector('[data-gd-tree-folders]');

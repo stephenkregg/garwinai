@@ -67,7 +67,17 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
                     <span class="gd-drive-badge"><?= $gdIcon('drive') ?></span>
                     <span class="gd-tree-drive-text"><strong><?= e($drive['title']) ?></strong><small><?= e($driveLabel) ?></small></span>
                 </a>
+                <?php if ($isDriveOwner): ?>
+                    <div class="gd-drive-tools">
+                        <?php if ($canSplitDrives): ?>
+                            <button type="button" class="gd-drive-tool" data-gd-open-dialog="split" title="Split Drive" aria-label="Split Drive"><?= $gdIcon('cut') ?></button>
+                            <button type="button" class="gd-drive-tool" data-gd-open-dialog="duplicate" title="Duplicate Drive" aria-label="Duplicate Drive"><?= $gdIcon('copy') ?></button>
+                        <?php endif; ?>
                 </div>
+
+                        <button type="button" class="gd-drive-tool" data-gd-open-dialog="settings" title="Settings" aria-label="Drive settings"><?= $gdIcon('gear') ?></button>
+                    </div>
+                <?php endif; ?>
                 <div class="gd-tree-folders" id="gd-tree-folders" data-gd-tree-folders>
                     <?php foreach ($sortedFolders as $folder): ?>
                         <a class="gd-tree-link<?= $selectedFolder === $folder ? ' is-active' : '' ?><?= $folder === $trashFolder ? ' is-trash' : '' ?>"
@@ -94,19 +104,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
                 <a class="gd-quota-link" href="/billing">Get more storage</a>
             </div>
 
-            <?php if ($canSplitDrives && count(array_filter($drives, static fn (array $candidate): bool => (int) $candidate['owner_user_id'] === (int) $drive['owner_user_id'])) < 5): ?>
-                <details class="gd-split">
-                    <summary>+ Add a drive</summary>
-                    <form class="storage-split-drive" method="post" action="/storage/drives">
-                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                        <input type="hidden" name="drive_id" value="<?= $driveId ?>">
-                        <label for="storage-drive-size">Split off</label>
-                        <input id="storage-drive-size" type="number" name="size_gb" min="1" step="1" value="1" required>
-                        <span>GB</span>
-                        <button class="button button-small" type="submit">Add drive</button>
-                    </form>
-                </details>
-            <?php endif; ?>
+
         </aside>
 
         <div class="gd-main" id="gd-big">
@@ -232,34 +230,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
                 <p class="gd-empty-box" data-gd-no-match hidden>No folders match your search.</p>
             </div>
 
-            <?php if ($canManageDrive && $teamAccess !== []): ?>
-                <details class="gd-team-access team-section">
-                    <summary>Team drive access</summary>
-                    <p class="page-subtitle">Choose which team members can open this whole drive. Fine-tune each folder in Properties → Team Access.</p>
-                    <div class="team-member-list">
-                        <?php foreach ($teamAccess as $memberAccess): ?>
-                            <form class="team-member-row" method="post" action="/storage/drives/access">
-                                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                                <input type="hidden" name="drive_id" value="<?= $driveId ?>">
-                                <input type="hidden" name="member_id" value="<?= (int) $memberAccess['id'] ?>">
-                                <div class="team-member-details">
-                                    <strong><?= e($memberAccess['name']) ?></strong>
-                                    <span><?= e($memberAccess['email']) ?></span>
-                                </div>
-                                <label>
-                                    <span class="visually-hidden">Drive permission for <?= e($memberAccess['name']) ?></span>
-                                    <select name="permission">
-                                        <option value="none" <?= $memberAccess['permission'] === 'none' ? 'selected' : '' ?>>No access</option>
-                                        <option value="read" <?= $memberAccess['permission'] === 'read' ? 'selected' : '' ?>>Read only</option>
-                                        <option value="write" <?= $memberAccess['permission'] === 'write' ? 'selected' : '' ?>>Can edit</option>
-                                    </select>
-                                </label>
-                                <button class="button button-small button-secondary" type="submit">Save access</button>
-                            </form>
-                        <?php endforeach; ?>
-                    </div>
-                </details>
-            <?php endif; ?>
+
 
             <?php if ($isDriveOwner): ?>
                 <form method="post" action="/storage/drives/rename" hidden data-gd-drive-rename-form>
@@ -359,6 +330,98 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
             </div>
         </div>
     </dialog>
+
+<?php $driveFreeGb = max(0, intdiv((int) $drive['quota_bytes'] - (int) $drive['used_bytes'], 1073741824)); ?>
+    <?php if ($isDriveOwner && $canSplitDrives): ?>
+        <dialog class="gd-dialog" data-gd-dialog="split" aria-labelledby="gd-split-title">
+            <form method="post" action="/storage/drives" class="gd-dialog-body">
+                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                <input type="hidden" name="drive_id" value="<?= $driveId ?>">
+                <h2 id="gd-split-title">Split Drive</h2>
+                <p>Make a new drive from <?= e($drive['title']) ?>'s free space. You have <strong><?= $driveFreeGb ?> GB</strong> free to split off.</p>
+                <label class="gd-dialog-field">How many GB for the new drive?
+                    <input type="number" name="size_gb" min="1" max="<?= max(1, $driveFreeGb) ?>" step="1" value="<?= min(10, max(1, $driveFreeGb)) ?>" required>
+                </label>
+                <div class="gd-dialog-actions">
+                    <button class="button button-small button-secondary" type="button" data-gd-close-dialog>Cancel</button>
+                    <button class="button button-small" type="submit"<?= $driveFreeGb < 1 ? ' disabled' : '' ?>>Split Drive</button>
+                </div>
+            </form>
+        </dialog>
+        <dialog class="gd-dialog" data-gd-dialog="duplicate" aria-labelledby="gd-dup-title">
+            <form method="post" action="/storage/drives/duplicate" class="gd-dialog-body">
+                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                <input type="hidden" name="drive_id" value="<?= $driveId ?>">
+                <h2 id="gd-dup-title">Duplicate Drive</h2>
+                <p>Make a new drive, "Copy of <?= e($drive['title']) ?>", with a copy of every folder and file. Its space comes from this drive's free space (<strong><?= $driveFreeGb ?> GB</strong> free), and the copied files count toward your storage.</p>
+                <label class="gd-dialog-field">Size of the copy in GB (at least as big as your files)
+                    <input type="number" name="size_gb" min="1" max="<?= max(1, $driveFreeGb) ?>" step="1" value="<?= min(10, max(1, $driveFreeGb)) ?>" required>
+                </label>
+                <div class="gd-dialog-actions">
+                    <button class="button button-small button-secondary" type="button" data-gd-close-dialog>Cancel</button>
+                    <button class="button button-small" type="submit"<?= $driveFreeGb < 1 ? ' disabled' : '' ?>>Duplicate Drive</button>
+                </div>
+            </form>
+        </dialog>
+    <?php endif; ?>
+    <?php if ($isDriveOwner): ?>
+        <dialog class="gd-dialog gd-props" data-gd-dialog="settings" aria-labelledby="gd-settings-title">
+            <div class="gd-dialog-body">
+                <div class="gd-props-head">
+                    <span class="gd-props-icon"><?= $gdIcon('drive') ?></span>
+                    <h2 id="gd-settings-title"><?= e($drive['title']) ?> settings</h2>
+                    <button class="gd-icon-button" type="button" data-gd-close-dialog aria-label="Close"><?= $gdIcon('close') ?></button>
+                </div>
+                <div class="gd-tabs" role="tablist">
+                    <button type="button" role="tab" class="is-active" aria-selected="true" data-gd-settings-tab="about">About</button>
+                    <button type="button" role="tab" aria-selected="false" data-gd-settings-tab="access">Team Access</button>
+                </div>
+                <div class="gd-tab-panel" data-gd-settings-panel="about">
+                    <dl class="gd-about">
+                        <div><dt>Name</dt><dd><?= e($drive['title']) ?> <small class="gd-muted">(double-click it to rename)</small></dd></div>
+                        <div><dt>Drive ID</dt><dd><?= e($driveLabel) ?></dd></div>
+                        <div><dt>Owner</dt><dd><?= e(trim((string) ($drive['owner_first_name'] ?? '') . ' ' . (string) ($drive['owner_last_name'] ?? ''))) ?></dd></div>
+                        <div><dt>Size</dt><dd><?= number_format($quotaGb, 2) ?> GB</dd></div>
+                        <div><dt>Used</dt><dd><?= number_format($usedGb, 2) ?> GB (<?= $storagePercent ?>%)</dd></div>
+                        <div><dt>Available</dt><dd><?= number_format(max(0, $quotaGb - $usedGb), 2) ?> GB</dd></div>
+                        <div><dt>Folders</dt><dd><?= count($folders) ?></dd></div>
+                        <div><dt>Created</dt><dd><?= e(gmdate('M j, Y', (int) strtotime((string) ($drive['created_at'] ?? 'now') . ' UTC'))) ?></dd></div>
+                    </dl>
+                </div>
+                <div class="gd-tab-panel" data-gd-settings-panel="access" hidden>
+                    <?php if ($canManageDrive && $teamAccess !== []): ?>
+                        <p class="gd-access-note">Choose who on your team can open this whole drive. Fine-tune each folder in its Properties → Team Access.</p>
+                        <div class="team-member-list gd-drive-access-list">
+                            <?php foreach ($teamAccess as $memberAccess): ?>
+                                <form class="team-member-row" method="post" action="/storage/drives/access">
+                                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                                    <input type="hidden" name="drive_id" value="<?= $driveId ?>">
+                                    <input type="hidden" name="member_id" value="<?= (int) $memberAccess['id'] ?>">
+                                    <div class="team-member-details">
+                                        <strong><?= e($memberAccess['name']) ?></strong>
+                                        <span><?= e($memberAccess['email']) ?></span>
+                                    </div>
+                                    <label>
+                                        <span class="visually-hidden">Drive permission for <?= e($memberAccess['name']) ?></span>
+                                        <select name="permission">
+                                            <option value="none" <?= $memberAccess['permission'] === 'none' ? 'selected' : '' ?>>No access</option>
+                                            <option value="read" <?= $memberAccess['permission'] === 'read' ? 'selected' : '' ?>>Read only</option>
+                                            <option value="write" <?= $memberAccess['permission'] === 'write' ? 'selected' : '' ?>>Can edit</option>
+                                        </select>
+                                    </label>
+                                    <button class="button button-small button-secondary" type="submit">Save</button>
+                                </form>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php elseif ($canManageDrive): ?>
+                        <p class="gd-access-note">You have no team members yet. Invite people from Team, then choose who can open this drive.</p>
+                    <?php else: ?>
+                        <p class="gd-access-note">Team Access is available to Host members with a team.</p>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </dialog>
+    <?php endif; ?>
 
     <dialog class="gd-viewer" data-gd-viewer aria-label="File preview">
         <div class="gd-viewer-bar">

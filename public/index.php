@@ -108,6 +108,7 @@ $router->post('/settings', [$settings, 'save']);
 $router->get('/storage', [$storage, 'index']);
 $router->post('/storage/drives', [$storage, 'createDrive']);
 $router->post('/storage/drives/rename', [$storage, 'renameDrive']);
+$router->post('/storage/drives/duplicate', [$storage, 'duplicateDrive']);
 $router->post('/storage/drives/access', [$storage, 'updateDriveAccess']);
 $router->post('/storage/folders', [$storage, 'createFolder']);
 $router->post('/storage/folders/delete', [$storage, 'deleteFolder']);
