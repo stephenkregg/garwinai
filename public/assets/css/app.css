@@ -2614,3 +2614,8 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .pane-resizing .gd-page { user-select: none; }
 @media (max-width: 1000px) { .gd-layout { grid-template-columns: minmax(0, 1fr); } .gd-side-resizer { display: none; } }
 .gd-toolbar label.gd-tool .nav-icon { color: #0b3d91 !important; stroke-width: 3 !important; width: 24px; height: 24px; }
+/* All collapse buttons: very, very light grey */
+.sidebar-toggle, .module-pane-toggle, .main-pane-toggle, .gd-tree-toggle,
+.sidebar-toggle svg, .module-pane-toggle svg, .main-pane-toggle svg { color: #d4d7dc !important; }
+.sidebar-toggle:hover, .module-pane-toggle:hover, .main-pane-toggle:hover, .gd-tree-toggle:hover,
+.sidebar-toggle:hover svg, .module-pane-toggle:hover svg, .main-pane-toggle:hover svg { color: #9aa0a6 !important; }
