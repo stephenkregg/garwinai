@@ -2678,3 +2678,6 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 /* Help: black icon with white symbol */
 .module-pane-help .module-pane-identity > .icon-tile { background: #111 !important; color: #fff !important; }
 .module-pane-help .module-pane-identity > .icon-tile .icon-tile-svg { stroke: #fff !important; }
+/* Super Admin: dark red icon with white symbol */
+.module-pane-admin .module-pane-identity > .icon-tile { background: #991b1b !important; color: #fff !important; }
+.module-pane-admin .module-pane-identity > .icon-tile .icon-tile-svg { stroke: #fff !important; }
