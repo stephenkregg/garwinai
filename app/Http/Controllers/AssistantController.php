@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Services\AiBudgetService;
 use App\Services\ApiSecretCipher;
 use App\Services\IntegrationConfigService;
+use App\Services\ClaudeChatService;
 use App\Services\OpenAiChatService;
 use App\Support\Csrf;
 use PDO;
@@ -202,11 +203,13 @@ final class AssistantController
         }
 
         $budgetService = new AiBudgetService($pdo);
-        $service = new OpenAiChatService(
-            new IntegrationConfigService($pdo, new ApiSecretCipher()),
-            budgetService: $budgetService,
-            userId: $user['id']
-        );
+        // Claude runs the Assistant. OpenAI is only used if no Claude key is set up yet.
+        $integrations = new IntegrationConfigService($pdo, new ApiSecretCipher());
+        $claudeKey = $integrations->credentials('claude')['api_key'] ?? '';
+        $openAiKey = $integrations->credentials('openai')['api_key'] ?? '';
+        $service = ($claudeKey !== '' || $openAiKey === '')
+            ? new ClaudeChatService($integrations, budgetService: $budgetService, userId: $user['id'])
+            : new OpenAiChatService($integrations, budgetService: $budgetService, userId: $user['id']);
         try {
             $reply = $service->reply($history, $prompt);
         } catch (\InvalidArgumentException|RuntimeException $exception) {

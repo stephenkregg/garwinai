@@ -17,16 +17,13 @@
                 <p class="provider-saved">Enter the R2 account ID, bucket name, and S3 API token access-key pair. The live test verifies read access to the selected bucket; grant object read and write permissions for User Storage Drives. This check does not switch the storage backend or migrate existing files.</p>
             <?php endif; ?>
             <?php if ($providerKey === 'claude'): ?>
-                <p class="provider-saved">Enter an Anthropic API key and run the live connection test to verify Claude provider credentials. The current Assistant runtime still uses OpenAI; this checklist does not switch providers.</p>
+                <p class="provider-saved">The Assistant runs on Claude (model <code><?= e(\App\Services\ClaudeChatService::model()) ?></code>; set <code>CLAUDE_MODEL</code> in .env to change it). Enter an Anthropic API key from the Claude Console and select Save &amp; verify.</p>
             <?php endif; ?>
             <?php if ($providerKey === 'openai'): ?>
-                <p class="provider-saved">The current Assistant runtime uses OpenAI. Configure and verify this key until Claude is integrated into the Assistant runtime.</p>
+                <p class="provider-saved">Optional backup: the Assistant only uses OpenAI while no Claude key is saved.</p>
             <?php endif; ?>
             <?php if ($providerKey === 'twilio'): ?>
                 <p class="provider-saved">Create a Twilio Messaging Service, add a sender, and use its Account SID, Auth Token, and Messaging Service SID for verified team phone invitations.</p>
-            <?php endif; ?>
-            <?php if ($providerKey === 'openai'): ?>
-                <p class="provider-saved">This API powers Assistant requests. Save the API key here and run the live connection test.</p>
             <?php endif; ?>
             <?php if (!empty($status['from_environment'])): ?>
                 <p class="provider-saved">Using keys from the server's environment (.env). They override anything saved here. Select Save &amp; verify with the fields blank to test them.</p>
