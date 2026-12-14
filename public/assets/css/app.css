@@ -2598,3 +2598,7 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .app-shell:not(.sidebar-collapsed) .sidebar-create .create-menu-trigger { font-size: 19px !important; font-weight: 700 !important; min-height: 50px; } .sidebar-create .create-menu-trigger svg { width: 20px; height: 20px; }
 .gd-side-icon { width: 30px !important; height: 30px !important; border-radius: 8px; } .gd-side-icon .nav-icon { width: 17px !important; height: 17px !important; }
 .sidebar-create .create-menu-trigger { border: 1.5px solid #4b5563 !important; }
+/* + New: black button, white text, bigger plus */
+.sidebar-create .create-menu-trigger { background: #111 !important; color: #fff !important; border-color: #111 !important; }
+.sidebar-create .create-menu-trigger:hover { background: #2b2b2b !important; }
+.sidebar-create .create-menu-trigger > span[aria-hidden="true"] { font-size: 30px; font-weight: 400; line-height: 0; margin-right: 4px; position: relative; top: -1px; }
