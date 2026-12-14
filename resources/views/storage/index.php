@@ -231,7 +231,6 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
                     </div>
                 <?php endif; ?>
                 <p class="gd-empty-box" data-gd-no-match hidden>No folders match your search.</p>
-                <p class="gd-hint">Right-click (or press ⋮) for Cut, Copy, Paste, Duplicate, Rename, Delete and Properties. Drag files onto a folder to move them.</p>
             </div>
 
             <?php if ($canManageDrive && $teamAccess !== []): ?>
