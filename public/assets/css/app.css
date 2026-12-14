@@ -2105,3 +2105,7 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .my-apps-card.is-expanded .my-apps-body { grid-row: 2; align-self: start; }
 .my-apps-gallery { min-width: 0; }
 .my-apps-gallery-main { height: auto; max-height: none; }
+
+/* My Apps: play icon instead of GO text */
+.my-apps-go { min-width: 64px; padding: 0 18px; }
+.my-apps-go .nav-icon { width: 20px; height: 20px; fill: currentColor; stroke: currentColor; stroke-linejoin: round; }

@@ -54,7 +54,7 @@ $formatDownloads = static function (int $n): string {
                                         aria-expanded="false" aria-controls="my-app-details-<?= e($app['key']) ?>"
                                         title="<?= e($app['label']) ?> details" aria-label="Show <?= e($app['label']) ?> details"><?= $myAppsIcon('info') ?></button>
                             </div>
-                            <a class="my-apps-go" href="<?= e($launch) ?>" aria-label="Open <?= e($app['label']) ?>">GO</a>
+                            <a class="my-apps-go" href="<?= e($launch) ?>" aria-label="Open <?= e($app['label']) ?>" title="Open <?= e($app['label']) ?>"><?= $myAppsIcon('play') ?></a>
                         </div>
                     </div>
                     <div class="my-apps-details" id="my-app-details-<?= e($app['key']) ?>" hidden>
@@ -101,7 +101,7 @@ $formatDownloads = static function (int $n): string {
                                     <div><dt>Updated</dt><dd><?= e($app['updated']) ?></dd></div>
                                     <div><dt>Language</dt><dd>English</dd></div>
                                 </dl>
-                                <a class="my-apps-go my-apps-go-wide" href="<?= e($launch) ?>">GO</a>
+                                <a class="my-apps-go my-apps-go-wide" href="<?= e($launch) ?>" aria-label="Open <?= e($app['label']) ?>" title="Open <?= e($app['label']) ?>"><?= $myAppsIcon('play') ?></a>
                             </aside>
                         </div>
                     </div>
