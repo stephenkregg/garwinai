@@ -2644,3 +2644,19 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-side-icon { width: 64px !important; height: 64px !important; border-radius: 8px !important; }
 .gd-side-icon .nav-icon { width: 34px !important; height: 34px !important; }
 .gd-side-head h1 { font-size: 22px !important; font-weight: 700; }
+
+/* Middle windows: a little narrower, content nudged left */
+.app-shell { --module-width: 220px; }
+.gd-layout { grid-template-columns: var(--gd-side-width, 264px) minmax(0, 1fr); }
+.gd-side-resizer { left: calc(var(--gd-side-width, 264px) - 3px); }
+.gd-side { padding-left: 6px !important; padding-right: 10px !important; }
+.gd-tree-folders { margin-left: 12px !important; padding-left: 8px !important; }
+.module-pane { padding-left: 6px !important; padding-right: 8px !important; }
+@media (max-width: 1000px) { .gd-layout { grid-template-columns: minmax(0, 1fr); } }
+.gd-tree-toggle { width: 16px !important; font-size: 12px; }
+.gd-tree-drive-row { gap: 0 !important; }
+.gd-drive-pill .gd-tree-drive { padding: 8px 4px 8px 6px !important; gap: 7px !important; }
+.gd-drive-badge { width: 22px !important; }
+.gd-drive-badge .nav-icon { width: 21px !important; height: 21px !important; }
+.gd-drive-pill { padding-right: 4px !important; }
+.gd-tree-drive-row .gd-tree-drive-text small { font-size: 9px !important; letter-spacing: -.01em; }

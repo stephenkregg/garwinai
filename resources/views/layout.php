@@ -467,7 +467,7 @@ if ($navigation !== null) {
                         <?php endif; ?>
                     </nav>
                 <?php endif; ?>
-                <div class="pane-resizer module-pane-resizer" data-pane-resizer data-pane-key="module" data-pane-property="--module-width" data-pane-side="left" data-pane-default="236" data-pane-min="175" data-pane-max="380" data-pane-main-min="360" data-pane-root="shell" data-pane-offset="0" role="separator" aria-orientation="vertical" aria-label="Resize module and main windows" aria-valuemin="175" aria-valuemax="380" aria-valuenow="236" tabindex="0" title="Drag to resize"></div>
+                <div class="pane-resizer module-pane-resizer" data-pane-resizer data-pane-key="module" data-pane-property="--module-width" data-pane-side="left" data-pane-default="220" data-pane-min="175" data-pane-max="380" data-pane-main-min="360" data-pane-root="shell" data-pane-offset="0" role="separator" aria-orientation="vertical" aria-label="Resize module and main windows" aria-valuemin="175" aria-valuemax="380" aria-valuenow="220" tabindex="0" title="Drag to resize"></div>
             </aside>
             <div class="module-pane-backdrop" data-module-pane-backdrop></div>
         <?php endif; ?>

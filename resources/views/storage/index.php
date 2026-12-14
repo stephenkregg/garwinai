@@ -54,7 +54,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
          data-can-write="<?= $canWriteDrive ? '1' : '0' ?>" data-can-manage="<?= $canManageDrive ? '1' : '0' ?>" data-csrf="<?= e($csrfToken) ?>">
     <div class="gd-layout">
         <div class="pane-resizer gd-side-resizer" data-pane-resizer data-pane-key="storage-side" data-pane-property="--gd-side-width" data-pane-side="left"
-             data-pane-default="292" data-pane-min="220" data-pane-max="480" data-pane-main-min="420" data-pane-offset="0"
+             data-pane-default="264" data-pane-min="210" data-pane-max="480" data-pane-main-min="420" data-pane-offset="0"
              role="separator" aria-orientation="vertical" aria-label="Resize the Storage window" tabindex="0" title="Drag to resize. Double-click to reset."></div>
         <aside class="gd-side" aria-label="Storage">
             <header class="gd-side-head">
