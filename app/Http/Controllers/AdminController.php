@@ -307,6 +307,7 @@ final class AdminController
             return;
         }
         try {
+            (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
             $targetId = (int) ($_POST['id'] ?? 0);
             $service = new \App\Services\RemoteViewService(app_db());
             $member = $service->member($targetId);
@@ -399,10 +400,8 @@ final class AdminController
             }
             $email = strtolower(trim((string) ($_POST['email'] ?? '')));
             $status = (string) ($_POST['account_status'] ?? 'active');
-            // Changing status or email is a major change: it needs the Admin PIN.
-            if ($status !== $member['account_status'] || $email !== strtolower((string) $member['email'])) {
-                (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
-            }
+            // Any edit to a member is a major change: it needs the Admin PIN.
+            (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
             $service->update((int) $admin['id'], $id, (string) ($_POST['first_name'] ?? ''), (string) ($_POST['last_name'] ?? ''), $email, $status);
             set_flash_message('success', 'Member details saved.');
         } catch (InvalidArgumentException | RuntimeException $exception) {
@@ -679,6 +678,9 @@ final class AdminController
         $page = (string) ($_POST['page'] ?? '');
         $action = (string) ($_POST['action'] ?? 'save');
         try {
+            if ($action === 'publish' || $action === 'unpublish') {
+                (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
+            }
             (new \App\Services\LegalPageService(app_db()))->save($page, (string) ($_POST['text'] ?? ''), $action === 'publish', $action === 'unpublish');
             $title = \App\Services\LegalPageService::PAGES[$page];
             $this->auditSafely((int) $admin['id'], 'legal.' . $action, $title);
@@ -715,6 +717,7 @@ final class AdminController
         }
 
         try {
+            (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
             (new MembershipPlanService(app_db()))->update(
                 $planKey,
                 (int) round((float) $priceInput * 100),
@@ -741,6 +744,7 @@ final class AdminController
         $configs = $this->integrationConfigs();
 
         try {
+            (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
             $configs->save($provider, $_POST);
             if (($_POST['action'] ?? '') === 'test') {
                 $credentials = $configs->requiredCredentials($provider);
@@ -769,6 +773,7 @@ final class AdminController
         }
 
         try {
+            (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
             $this->launchService($this->integrationConfigs())->markLaunchReady();
             set_flash_message(
                 'success',

@@ -29,7 +29,7 @@
             <span>Plan</span><span>Price / month (USD)</span><span>Storage (GB)</span><span>AI tokens / month</span><span>Team seats</span><span>New subscriptions</span><span></span>
         </div>
         <?php foreach ($membershipPlans as $plan): ?>
-            <form method="post" action="/admin/membership-plans" class="plan-row">
+            <form method="post" action="/admin/membership-plans" class="plan-row" data-pin>
                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
                 <input type="hidden" name="plan_key" value="<?= e($plan['plan_key']) ?>">
                 <div class="plan-name">
@@ -196,7 +196,7 @@
                 <h2><?= e($legalPage['title']) ?></h2>
                 <span class="member-status member-status-<?= $legalPage['published_at'] !== null ? 'active' : 'suspended' ?>"><?= $legalPage['published_at'] !== null ? 'Published ' . e(substr((string) $legalPage['published_at'], 0, 10)) : ($legalPage['is_draft_template'] ? 'Starter draft — not published' : 'Draft — not published') ?></span>
             </div>
-            <form method="post" action="/admin/legal">
+            <form method="post" action="/admin/legal" data-pin="publish unpublish">
                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
                 <input type="hidden" name="page" value="<?= e($legalPage['key']) ?>">
                 <textarea name="text" rows="18" maxlength="100000" class="legal-textarea"><?= e($legalPage['text']) ?></textarea>

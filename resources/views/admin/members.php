@@ -70,7 +70,7 @@ $memberLink = static fn (array $query): string => '/admin?' . http_build_query([
         <section class="admin-panel member-form-panel" id="edit">
             <p class="eyebrow">EDIT</p>
             <h2>Edit member</h2>
-            <form class="member-form" method="post" action="/admin/members/update">
+            <form class="member-form" method="post" action="/admin/members/update" data-pin>
                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
                 <input type="hidden" name="id" value="<?= e((string) $member['id']) ?>">
                 <label>First name <input name="first_name" value="<?= e((string) $member['first_name']) ?>" maxlength="100" required></label>
@@ -83,7 +83,6 @@ $memberLink = static fn (array $query): string => '/admin?' . http_build_query([
                     </select>
                     <?php if ($member['member_type'] === 'Admin'): ?><input type="hidden" name="account_status" value="active"><?php endif; ?>
                 </label>
-                <label>Admin PIN <small>(needed to change status or email)</small> <input class="pin-input" type="password" name="pin" inputmode="numeric" maxlength="4" autocomplete="off"></label>
                 <div><button class="button" type="submit">Save changes</button></div>
             </form>
         </section>
@@ -106,11 +105,10 @@ $memberLink = static fn (array $query): string => '/admin?' . http_build_query([
                 <p class="eyebrow">DELETE</p>
                 <h2>Delete this member</h2>
                 <p>Their account, files, and storage are removed. Their details are saved under <strong>Deleted</strong>.<?= $member['team_role'] === 'host' ? ' They host a team, so their Team Members lose access to the team.' : '' ?></p>
-                <form class="member-form" method="post" action="/admin/members/delete" data-confirm="Permanently delete <?= e($member['first_name'] . ' ' . $member['last_name']) ?> and their files?">
+                <form class="member-form" method="post" action="/admin/members/delete" data-pin data-confirm="Permanently delete <?= e($member['first_name'] . ' ' . $member['last_name']) ?> and their files?">
                     <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
                     <input type="hidden" name="id" value="<?= e((string) $member['id']) ?>">
                     <label class="member-form-wide">Reason <input name="reason" maxlength="500" required placeholder="e.g. Asked to close their account"></label>
-                    <label>Admin PIN <input class="pin-input" type="password" name="pin" inputmode="numeric" maxlength="4" autocomplete="off" required></label>
                     <label class="confirm-label"><input type="checkbox" name="confirm_delete" value="yes" required> I understand this can't be undone</label>
                     <div><button class="button button-danger" type="submit">Delete member</button></div>
                 </form>

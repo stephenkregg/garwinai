@@ -168,13 +168,12 @@ $person = static fn (array $row, string $prefix = ''): string => trim(($row[$pre
                     </div>
                     <div class="payout-amount"><strong><?= e($money($row['amount'])) ?></strong><small><?= e($money($row['gross'])) ?> sales − <?= e($money($row['fees'])) ?> fee</small></div>
                 </div>
-                <form class="member-form payout-form" method="post" action="/admin/financial/pay" data-confirm="Record that you paid <?= e($money($row['amount'])) ?> to <?= e($person($row)) ?> by Cash App?">
+                <form class="member-form payout-form" method="post" action="/admin/financial/pay" data-pin data-confirm="Record that you paid <?= e($money($row['amount'])) ?> to <?= e($person($row)) ?> by Cash App?">
                     <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
                     <input type="hidden" name="developer_id" value="<?= e((string) $row['developer_user_id']) ?>">
                     <label>Cash App $cashtag <input name="cashtag" maxlength="21" required placeholder="$JaneDoe" value="<?= e((string) ($row['last_cashtag'] ?? '')) ?>"></label>
                     <label>Date paid <input type="date" name="paid_on" required value="<?= e(gmdate('Y-m-d')) ?>" max="<?= e(gmdate('Y-m-d', time() + 86400)) ?>"></label>
                     <label>Note <small>(optional, sent to the developer)</small> <input name="note" maxlength="500"></label>
-                    <label>Admin PIN <input class="pin-input" type="password" name="pin" inputmode="numeric" maxlength="4" required></label>
                     <label class="confirm-label member-form-wide"><input type="checkbox" name="confirm_paid" value="yes" required> I already sent <?= e($money($row['amount'])) ?> to this $cashtag in Cash App</label>
                     <div><button class="button" type="submit">Mark as paid &amp; notify</button></div>
                 </form>

@@ -2757,3 +2757,25 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 @media (max-width: 1100px) {
     .admin-overview-grid { grid-template-columns: 1fr; }
 }
+/* Admin PIN pop-up */
+.pin-dialog { width: min(360px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 20px 50px #0f172a33; }
+.pin-dialog::backdrop { background: #0f172a66; }
+.pin-dialog form { display: flex; flex-direction: column; gap: 10px; padding: 22px; }
+.pin-dialog h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+.pin-dialog-message { margin: 0; color: var(--muted); font-size: 13px; }
+.pin-dialog-input { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 24px; letter-spacing: .6em; text-align: center; }
+.pin-dialog-help { margin: 0; color: var(--muted); font-size: 11.5px; }
+.pin-dialog-help a { color: var(--blue); }
+.pin-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.pin-dialog-actions .button { min-height: 38px; padding: 0 16px; font-size: 13px; }
+
+/* System Health: color code chart */
+.health-legend summary { color: var(--blue); font-size: 12px; }
+.color-code-chart { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 11.5px; }
+.color-code-chart th { padding: 6px 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-weight: 650; text-align: left; }
+.color-code-chart td { padding: 7px 8px; border-bottom: 1px solid #f0f1f3; color: var(--muted); vertical-align: top; }
+.color-code-chart td:first-child { white-space: nowrap; color: var(--ink, #111); }
+.color-code-chart td strong { color: var(--ink, #111); font-weight: 650; white-space: nowrap; }
+.color-code-chart tr.is-current td { background: #f5f8ff; }
+.color-swatch { display: inline-block; width: 14px; height: 14px; margin-right: 7px; border-radius: 4px; vertical-align: -2px; box-shadow: inset 0 0 0 1px #0000001a; }
+.color-now { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 10px; font-weight: 650; }
