@@ -2675,3 +2675,6 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-layout.gd-side-hidden { grid-template-columns: minmax(0, 1fr) !important; }
 .gd-layout.gd-side-hidden .gd-side, .gd-layout.gd-side-hidden .gd-side-resizer { display: none; }
 .gd-side-open[hidden] { display: none !important; }
+/* Help: black icon with white symbol */
+.module-pane-help .module-pane-identity > .icon-tile { background: #111 !important; color: #fff !important; }
+.module-pane-help .module-pane-identity > .icon-tile .icon-tile-svg { stroke: #fff !important; }
