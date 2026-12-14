@@ -85,6 +85,22 @@ final class StorageController
             $folderAccess[$folderName] = $this->folderPermissions($pdo, $drive, (int) $user['id'], $folderName);
         }
         $folders = array_values(array_filter($allFolders, static fn (string $name): bool => in_array('read', $folderAccess[$name], true)));
+        // Every other drive also lists its folders in the sidebar, so it expands like the open one.
+        $otherDriveFolders = [];
+        foreach ($drives as $otherDrive) {
+            if ((int) $otherDrive['id'] === (int) $drive['id']) {
+                continue;
+            }
+            try {
+                $otherAll = $this->ensureDefaultFolders($pdo, $otherDrive, $driveService->folders((int) $otherDrive['id']));
+                $otherDriveFolders[(int) $otherDrive['id']] = array_values(array_filter(
+                    $otherAll,
+                    fn (string $name): bool => in_array('read', $this->folderPermissions($pdo, $otherDrive, (int) $user['id'], $name), true)
+                ));
+            } catch (RuntimeException | PDOException) {
+                $otherDriveFolders[(int) $otherDrive['id']] = [];
+            }
+        }
         $folderInput = $_GET['folder'] ?? '';
         $selectedFolder = is_string($folderInput) ? trim($folderInput) : '';
         $contents = [];
@@ -159,6 +175,7 @@ final class StorageController
             'drives' => $drives,
             'drive' => $drive,
             'folders' => $folders,
+            'otherDriveFolders' => $otherDriveFolders,
             'selectedFolder' => $selectedFolder,
             'contents' => $contents,
             'account' => $account,

@@ -321,20 +321,23 @@ document.addEventListener('change', (event) => {
         });
     });
 
-    // ---------- Expand / collapse My Drive ----------
-    const treeToggle = page.querySelector('[data-gd-tree-toggle]');
-    const treeFolders = page.querySelector('[data-gd-tree-folders]');
-    if (treeToggle && treeFolders) {
+    // ---------- Expand / collapse each drive (each remembers its own state) ----------
+    page.querySelectorAll('[data-gd-tree-toggle]').forEach((treeToggle) => {
+        const treeFolders = document.getElementById(treeToggle.getAttribute('aria-controls') || '');
+        if (!treeFolders) {
+            return;
+        }
+        const key = 'onslo-storage-tree-open-' + (treeToggle.dataset.driveKey || 'main');
         const setOpen = (open) => {
             treeFolders.hidden = !open;
             treeToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-            try { localStorage.setItem('onslo-storage-tree-open', open ? '1' : '0'); } catch { /* ignore */ }
+            try { localStorage.setItem(key, open ? '1' : '0'); } catch { /* ignore */ }
         };
         let startOpen = true;
-        try { startOpen = localStorage.getItem('onslo-storage-tree-open') !== '0'; } catch { startOpen = true; }
+        try { startOpen = localStorage.getItem(key) !== '0'; } catch { startOpen = true; }
         setOpen(startOpen);
         treeToggle.addEventListener('click', () => setOpen(treeFolders.hidden));
-    }
+    });
 
     // ---------- Double-click My Drive to rename it ----------
     const driveLink = page.querySelector('[data-gd-drive-rename]');
@@ -569,7 +572,7 @@ document.addEventListener('change', (event) => {
                 ['Name', t.name],
                 ['Type', t.data.type || 'File'],
                 ['Size', t.data.size || '—'],
-                ['Location', `My Drive › ${currentFolder}`],
+                ['Location', `${page.dataset.driveTitle || 'My Drive'} › ${currentFolder}`],
                 ['Drive', page.dataset.driveTitle || ''],
                 ['Owner', page.dataset.owner || '—'],
                 ['Created', t.data.date || '—'],
