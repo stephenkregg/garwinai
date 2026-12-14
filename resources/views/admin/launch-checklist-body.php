@@ -73,7 +73,7 @@ require __DIR__ . '/provider-cards.php';
         <h3><?= $isLaunched ? 'ONSLO AI is marked launch-ready' : 'Ready to mark the platform launch-ready?' ?></h3>
         <p>This does not deploy code, configure DNS, or activate incomplete product integrations.</p>
     </div>
-    <form method="post" action="/admin/launch">
+    <form method="post" action="/admin/launch" data-pin data-confirm="Mark ONSLO AI as launched?">
         <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
         <button class="button" type="submit" <?= $isLaunched || count(array_filter($requirements, static fn (array $requirement): bool => $requirement['required'] && $requirement['ready'])) !== count(array_filter($requirements, static fn (array $requirement): bool => $requirement['required'])) ? 'disabled' : '' ?>>
             <?= $isLaunched ? 'Already launch-ready' : 'Launch ONSLO AI' ?>

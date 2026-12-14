@@ -2701,3 +2701,81 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
     .plan-name { grid-column: 1 / -1; justify-content: space-between; }
     .plan-row label:not(.confirm-label) > span { position: static; display: block; width: auto; height: auto; clip-path: none; margin-bottom: 4px; color: var(--muted); font-size: 11px; font-weight: 650; }
 }
+
+/* ---------- Super Admin: compact, efficient layout ---------- */
+.admin-console .admin-panel { padding: 18px 20px; }
+.admin-console .admin-panel h2 { font-size: 17px; }
+.admin-console-body { gap: 12px; }
+
+/* Overview: System Health card (colour light) and Website card side by side, each half width */
+.admin-overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.admin-overview-grid > .admin-panel { margin: 0; height: 100%; }
+.health-light-wrap { gap: 16px; align-items: flex-start; }
+.health-light { width: 52px; height: 52px; margin-top: 2px; }
+.health-light-wrap h2 { margin: 1px 0 3px; }
+.health-light-wrap p { font-size: 12px; }
+.health-fix-button { min-height: 32px; margin-top: 10px; padding: 0 12px; gap: 6px; font-size: 12px; }
+.health-issues { margin-top: 14px; }
+.health-issues li { gap: 10px; padding: 8px 0; }
+.health-issues strong { font-size: 12.5px; }
+.health-issues div span { font-size: 11.5px; }
+.health-issues .text-link { font-size: 12px; font-weight: 650; color: var(--blue); }
+.health-legend { margin-top: 12px; }
+.health-legend li { flex-wrap: wrap; }
+
+.site-panel-row { padding: 10px 0; flex-wrap: wrap; }
+.site-panel-row:first-child { padding-top: 0; }
+.site-panel-row h2 { font-size: 16px; }
+.site-panel-row h2 small { display: block; width: 100%; }
+.site-panel-row h2:has(small) { flex-wrap: wrap; gap: 0 8px; }
+.site-action .button { min-height: 34px; padding: 0 14px; font-size: 12px; }
+.site-action .pin-input { width: 64px; padding: 7px; }
+.admin-overview-grid .site-panel-row { align-items: flex-start; }
+.admin-overview-grid .site-action-note { align-items: flex-start; }
+.site-action-note small { max-width: 260px; }
+
+/* Stat tiles across Super Admin: short, and they fill the row */
+.admin-console .admin-summary-card { min-height: 0; padding: 13px 16px; }
+.admin-console .admin-summary-card strong { margin: 2px 0; font-size: 20px; }
+.admin-console .admin-summary-grid.fin-cards { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 0; }
+.admin-console .fin-cards .admin-summary-card > span:last-of-type { line-height: 1.35; }
+/* Overview stat row */
+.admin-stat-row { margin: 0; gap: 12px; }
+.admin-stat-row .admin-summary-card { min-height: 0; padding: 13px 16px; }
+.admin-stat-row .admin-summary-card strong { margin: 2px 0; font-size: 20px; }
+
+/* Settings tabs: compact pills that wrap, so every tab stays visible */
+.settings-tabs { flex-wrap: wrap; gap: 6px; padding-bottom: 14px; }
+.settings-tabs a { margin: 0; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 12.5px; white-space: nowrap; }
+.settings-tabs a:hover { border-color: #c7d2fe; color: var(--blue); }
+.settings-tabs a.selected { border-color: var(--blue); background: #eef3ff; color: #1d4ed8; }
+
+/* Tables: a little tighter, with row hover */
+.admin-table th, .admin-table td { padding: 9px 8px; }
+.admin-table tbody tr:hover td { background: #f8f9fb; }
+
+@media (max-width: 1100px) {
+    .admin-overview-grid { grid-template-columns: 1fr; }
+}
+/* Admin PIN pop-up */
+.pin-dialog { width: min(360px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 20px 50px #0f172a33; }
+.pin-dialog::backdrop { background: #0f172a66; }
+.pin-dialog form { display: flex; flex-direction: column; gap: 10px; padding: 22px; }
+.pin-dialog h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+.pin-dialog-message { margin: 0; color: var(--muted); font-size: 13px; }
+.pin-dialog-input { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 24px; letter-spacing: .6em; text-align: center; }
+.pin-dialog-help { margin: 0; color: var(--muted); font-size: 11.5px; }
+.pin-dialog-help a { color: var(--blue); }
+.pin-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.pin-dialog-actions .button { min-height: 38px; padding: 0 16px; font-size: 13px; }
+
+/* System Health: color code chart */
+.health-legend summary { color: var(--blue); font-size: 12px; }
+.color-code-chart { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 11.5px; }
+.color-code-chart th { padding: 6px 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-weight: 650; text-align: left; }
+.color-code-chart td { padding: 7px 8px; border-bottom: 1px solid #f0f1f3; color: var(--muted); vertical-align: top; }
+.color-code-chart td:first-child { white-space: nowrap; color: var(--ink, #111); }
+.color-code-chart td strong { color: var(--ink, #111); font-weight: 650; white-space: nowrap; }
+.color-code-chart tr.is-current td { background: #f5f8ff; }
+.color-swatch { display: inline-block; width: 14px; height: 14px; margin-right: 7px; border-radius: 4px; vertical-align: -2px; box-shadow: inset 0 0 0 1px #0000001a; }
+.color-now { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 10px; font-weight: 650; }

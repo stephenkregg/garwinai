@@ -1,5 +1,84 @@
+// Admin PIN: forms marked data-pin ask for the PIN in a pop-up when the button is pressed.
+// data-pin="publish unpublish" asks only when one of those buttons was pressed.
+function pinNeeded(form, submitter) {
+    if (!form.hasAttribute('data-pin')) {
+        return false;
+    }
+    const only = (form.dataset.pin || '').trim();
+    if (only === '') {
+        return true;
+    }
+    return only.split(/\s+/).includes(submitter?.value || '');
+}
+
+function askForPin(message) {
+    return new Promise((resolve) => {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'pin-dialog';
+        dialog.innerHTML = `
+            <form method="dialog">
+                <h2>Enter your Admin PIN</h2>
+                <p class="pin-dialog-message"></p>
+                <input class="pin-dialog-input" type="password" inputmode="numeric" maxlength="4" pattern="\\d{4}" autocomplete="off" aria-label="Admin PIN" required>
+                <p class="pin-dialog-help">No PIN yet? Create one on the <a href="/admin?section=terminal">Terminal</a> page.</p>
+                <div class="pin-dialog-actions">
+                    <button class="button button-secondary" type="button" value="cancel">Cancel</button>
+                    <button class="button" type="submit" value="ok">Continue</button>
+                </div>
+            </form>`;
+        dialog.querySelector('.pin-dialog-message').textContent = message || 'This is a major change.';
+        const input = dialog.querySelector('input');
+        const finish = (value) => { dialog.close(); dialog.remove(); resolve(value); };
+        input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 4); });
+        dialog.querySelector('button[value="cancel"]').addEventListener('click', () => finish(null));
+        dialog.addEventListener('cancel', (event) => { event.preventDefault(); finish(null); });
+        dialog.querySelector('form').addEventListener('submit', (event) => {
+            event.preventDefault();
+            if (/^\d{4}$/.test(input.value)) {
+                finish(input.value);
+            } else {
+                input.focus();
+            }
+        });
+        document.body.append(dialog);
+        dialog.showModal();
+        input.focus();
+    });
+}
+
+document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || form.dataset.pinPassed === '1' || !pinNeeded(form, event.submitter)) {
+        return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const submitter = event.submitter;
+    const pin = await askForPin(form.dataset.confirm);
+    if (pin === null) {
+        return;
+    }
+    let field = form.querySelector('input[name="pin"][data-pin-field]');
+    if (!field) {
+        field = document.createElement('input');
+        field.type = 'hidden';
+        field.name = 'pin';
+        field.dataset.pinField = '1';
+        form.append(field);
+    }
+    field.value = pin;
+    form.dataset.pinPassed = '1';
+    if (typeof form.requestSubmit === 'function') {
+        form.requestSubmit(submitter && submitter.form === form ? submitter : undefined);
+    } else {
+        form.submit();
+    }
+    delete form.dataset.pinPassed;
+}, true);
+
 document.addEventListener('submit', (event) => {
-    const message = event.target instanceof HTMLFormElement ? event.target.dataset.confirm : null;
+    const form = event.target;
+    const message = form instanceof HTMLFormElement && !form.hasAttribute('data-pin') ? form.dataset.confirm : null;
     if (message && !window.confirm(message)) {
         event.preventDefault();
         event.stopImmediatePropagation();

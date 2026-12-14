@@ -14,6 +14,7 @@
 <div class="admin-console">
     <div class="admin-console-body">
         <?php if ($section === 'overview' && $health !== null): ?>
+            <div class="admin-overview-grid">
             <section class="admin-panel health-panel">
                 <div class="health-light-wrap">
                     <span class="health-light health-<?= e($health['color']) ?>" role="img" aria-label="System health: <?= e($health['label']) ?>"></span>
@@ -22,7 +23,7 @@
                         <h2><?= e($health['label']) ?></h2>
                         <p><?= e($health['summary']) ?></p>
                         <?php if ($health['issues'] !== []): ?>
-                            <a class="button health-fix-button" href="#health-issues">Click here to fix now <span aria-hidden="true">→</span></a>
+                            <a class="button button-small health-fix-button" href="#health-issues"><?= e((string) count($health['issues'])) ?> to fix <span aria-hidden="true">↓</span></a>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -44,15 +45,26 @@
                 <?php endif; ?>
 
                 <details class="health-legend">
-                    <summary>What the colours mean</summary>
-                    <ul>
-                        <li><span class="health-dot health-dark-green"></span><strong>Dark green</strong> Online and running properly.</li>
-                        <li><span class="health-dot health-light-green"></span><strong>Light green</strong> Online, but something needs attention: Stripe or the Assistant not set up, or messages or support tickets waiting over 24 hours.</li>
-                        <li><span class="health-dot health-yellow"></span><strong>Yellow</strong> Messages or support tickets waiting over 48 hours, the website is slow, or the domain renews within 30 days.</li>
-                        <li><span class="health-dot health-orange"></span><strong>Orange</strong> Messages or support tickets waiting over 72 hours, or many more tickets than usual.</li>
-                        <li><span class="health-dot health-red"></span><strong>Red</strong> Missing website files, database update needed, user storage down, critical errors, or the domain expires within 14 days.</li>
-                        <li><span class="health-dot health-black"></span><strong>Black</strong> Website offline. This needs an outside uptime monitor, because a website can't report that it's offline.</li>
-                    </ul>
+                    <summary>View Color Code Chart</summary>
+                    <table class="color-code-chart">
+                        <thead><tr><th>Color</th><th>Status</th><th>What it means</th></tr></thead>
+                        <tbody>
+                            <?php foreach ([
+                                ['dark-green', 'Dark green', 'Healthy', 'Online and running properly.'],
+                                ['light-green', 'Light green', 'Needs attention', 'Online, but Stripe or the Assistant isn\'t set up, or messages or support tickets have waited over 24 hours.'],
+                                ['yellow', 'Yellow', 'Warning', 'Messages or tickets waiting over 48 hours, the website is slow, or the domain renews within 30 days.'],
+                                ['orange', 'Orange', 'Serious', 'Messages or tickets waiting over 72 hours, or many more tickets than usual.'],
+                                ['red', 'Red', 'Critical', 'Missing website files, database update needed, user storage down, critical errors, or the domain expires within 14 days.'],
+                                ['black', 'Black', 'Offline', 'Website offline. Needs an outside uptime monitor, because a site can\'t report that it\'s down.'],
+                            ] as [$colorKey, $colorName, $statusName, $meaning]): ?>
+                                <tr class="<?= $health['color'] === $colorKey ? 'is-current' : '' ?>">
+                                    <td><span class="color-swatch health-<?= e($colorKey) ?>" aria-hidden="true"></span><?= e($colorName) ?></td>
+                                    <td><strong><?= e($statusName) ?></strong><?= $health['color'] === $colorKey ? ' <span class="color-now">Now</span>' : '' ?></td>
+                                    <td><?= e($meaning) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
                 </details>
             </section>
 
@@ -63,10 +75,9 @@
                         <h2><span class="health-dot <?= $site['offline'] ? 'health-black' : 'health-dark-green' ?>"></span> <?= $site['offline'] ? 'Offline' : 'Online' ?></h2>
                         <p><?= $site['offline'] ? 'Visitors see a "back soon" page since ' . e((string) $site['offline_since']) . ' UTC. You can still use everything.' : 'Everyone can use the website.' ?></p>
                     </div>
-                    <form class="site-action" method="post" action="/admin/site-status" data-confirm="<?= $site['offline'] ? 'Turn the website back ON for everyone?' : 'Turn the website OFF? Visitors will see a back soon page.' ?>">
+                    <form class="site-action" method="post" action="/admin/site-status" data-pin data-confirm="<?= $site['offline'] ? 'Turn the website back ON for everyone?' : 'Turn the website OFF? Visitors will see a back soon page.' ?>">
                         <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
                         <input type="hidden" name="status" value="<?= $site['offline'] ? 'online' : 'offline' ?>">
-                        <input class="pin-input" type="password" name="pin" inputmode="numeric" maxlength="4" pattern="\d{4}" required placeholder="PIN" aria-label="Admin PIN">
                         <button class="button <?= $site['offline'] ? '' : 'button-danger' ?>" type="submit"><?= $site['offline'] ? 'Go online' : 'Go offline' ?></button>
                     </form>
                 </div>
@@ -75,16 +86,15 @@
                         <p class="eyebrow">LAST UPDATED</p>
                         <?php if ($site['last_update'] !== null): ?>
                             <h2><?= e(date('M j, Y g:i A', (int) strtotime($site['last_update']['deployed_at'] . ' UTC'))) ?> <small>(<?= e($site['last_update']['deployed_at']) ?> UTC)</small></h2>
-                            <p>Version <code><?= e($site['last_update']['commit']) ?></code> · <?= e($site['last_update']['message']) ?></p>
+                            <p>Version <code><?= e(substr($site['last_update']['commit'], 0, 7)) ?></code> · <?= e($site['last_update']['message']) ?></p>
                         <?php else: ?>
                             <h2>Not recorded yet</h2>
                             <p>The date and time appear here after the next update.</p>
                         <?php endif; ?>
                     </div>
                     <?php if ($site['can_update']): ?>
-                        <form class="site-action" method="post" action="/admin/update" data-confirm="Update the website with the newest version from GitHub?">
+                        <form class="site-action" method="post" action="/admin/update" data-pin data-confirm="Update the website with the newest version from GitHub?">
                             <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                            <input class="pin-input" type="password" name="pin" inputmode="numeric" maxlength="4" pattern="\d{4}" required placeholder="PIN" aria-label="Admin PIN">
                             <button class="button" type="submit">Update</button>
                         </form>
                     <?php else: ?>
@@ -95,11 +105,13 @@
                     <?php endif; ?>
                 </div>
                 <?php if (!$pinIsSet): ?>
-                    <p class="field-hint">These buttons need your Admin PIN. Create it on the <a href="/admin?section=terminal">Terminal</a> page first.</p>
+                    <p class="field-hint">These buttons ask for your Admin PIN. Create it on the <a href="/admin?section=terminal">Terminal</a> page first.</p>
                 <?php endif; ?>
             </section>
 
-            <section class="admin-summary-grid">
+            </div>
+
+            <section class="admin-summary-grid admin-stat-row">
                 <article class="admin-summary-card">
                     <span class="detail-label">Launch checklist</span>
                     <strong><?= e((string) count(array_filter($requirements, static fn (array $requirement): bool => $requirement['ready']))) ?>/<?= e((string) count($requirements)) ?></strong>
