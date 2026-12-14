@@ -14,6 +14,7 @@
 <div class="admin-console">
     <div class="admin-console-body">
         <?php if ($section === 'overview' && $health !== null): ?>
+            <div class="admin-overview-grid">
             <section class="admin-panel health-panel">
                 <div class="health-light-wrap">
                     <span class="health-light health-<?= e($health['color']) ?>" role="img" aria-label="System health: <?= e($health['label']) ?>"></span>
@@ -22,7 +23,7 @@
                         <h2><?= e($health['label']) ?></h2>
                         <p><?= e($health['summary']) ?></p>
                         <?php if ($health['issues'] !== []): ?>
-                            <a class="button health-fix-button" href="#health-issues">Click here to fix now <span aria-hidden="true">→</span></a>
+                            <a class="button button-small health-fix-button" href="#health-issues"><?= e((string) count($health['issues'])) ?> to fix <span aria-hidden="true">↓</span></a>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -75,7 +76,7 @@
                         <p class="eyebrow">LAST UPDATED</p>
                         <?php if ($site['last_update'] !== null): ?>
                             <h2><?= e(date('M j, Y g:i A', (int) strtotime($site['last_update']['deployed_at'] . ' UTC'))) ?> <small>(<?= e($site['last_update']['deployed_at']) ?> UTC)</small></h2>
-                            <p>Version <code><?= e($site['last_update']['commit']) ?></code> · <?= e($site['last_update']['message']) ?></p>
+                            <p>Version <code><?= e(substr($site['last_update']['commit'], 0, 7)) ?></code> · <?= e($site['last_update']['message']) ?></p>
                         <?php else: ?>
                             <h2>Not recorded yet</h2>
                             <p>The date and time appear here after the next update.</p>
@@ -99,7 +100,9 @@
                 <?php endif; ?>
             </section>
 
-            <section class="admin-summary-grid">
+            </div>
+
+            <section class="admin-summary-grid admin-stat-row">
                 <article class="admin-summary-card">
                     <span class="detail-label">Launch checklist</span>
                     <strong><?= e((string) count(array_filter($requirements, static fn (array $requirement): bool => $requirement['ready']))) ?>/<?= e((string) count($requirements)) ?></strong>
