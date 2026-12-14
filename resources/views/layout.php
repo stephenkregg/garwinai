@@ -60,7 +60,7 @@ if ($navigation !== null) {
         $currentPath === '/calendar' => 'calendar',
         $currentPath === '/storage' => 'storage',
         in_array($currentPath, ['/apps', '/appzone'], true) => 'apps',
-        $currentPath === '/help' => 'help',
+        $currentPath === '/help' || str_starts_with($currentPath, '/help/') => 'help',
         in_array($currentPath, ['/settings', '/billing', '/profile'], true) => 'settings',
         $currentPath === '/team' => 'team',
         $currentPath === '/wordbase' => 'wordbase',
@@ -97,7 +97,8 @@ if ($navigation !== null) {
         ]],
         'help' => ['label' => 'Help', 'icon' => 'help', 'links' => [
             ['label' => 'Documentation', 'href' => '/help#documentation', 'icon' => 'pages'],
-            ['label' => 'Contact support', 'href' => 'mailto:' . $supportEmail, 'icon' => 'headset'],
+            ['label' => 'Contact support', 'href' => '/help/tickets#new', 'icon' => 'headset'],
+            ['label' => 'My tickets', 'href' => '/help/tickets#my-tickets', 'icon' => 'mail-read'],
         ]],
         'settings' => ['label' => 'Settings', 'icon' => 'gear', 'links' => [
             ['label' => 'Workspace settings', 'href' => '/settings', 'icon' => 'gear'],

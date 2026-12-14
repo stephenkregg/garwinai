@@ -72,6 +72,14 @@ final class ActivityFeedService
             ['message', "SELECT m.created_at AS t, {$who} AS who, COALESCE(r.user_id, '?') AS extra FROM messages m
                          LEFT JOIN users u ON u.id = m.sender_user_id LEFT JOIN users r ON r.id = m.recipient_user_id
                          WHERE m.created_at > :since", static fn (array $r): string => $r['who'] . ' sent a message to ' . $r['extra']],
+            ['ticket', "SELECT t.created_at AS t, {$who} AS who, '#' || t.id || ' ' || t.subject AS extra FROM support_tickets t
+                        LEFT JOIN users u ON u.id = t.user_id WHERE t.created_at > :since", static fn (array $r): string => $r['who'] . ' opened ticket ' . $r['extra']],
+            ['ticket', "SELECT m.created_at AS t, {$who} AS who, '#' || m.ticket_id AS extra FROM support_ticket_messages m
+                        LEFT JOIN users u ON u.id = m.sender_user_id WHERE m.created_at > :since AND m.is_admin = 1 AND m.is_auto = 0",
+                static fn (array $r): string => $r['who'] . ' replied to ticket ' . $r['extra']],
+            ['ticket', "SELECT t.closed_at AS t, {$who} AS who, '#' || t.id AS extra FROM support_tickets t
+                        LEFT JOIN users u ON u.id = t.user_id WHERE t.closed_at IS NOT NULL AND t.closed_at > :since",
+                static fn (array $r): string => 'Ticket ' . $r['extra'] . ' from ' . $r['who'] . ' was closed'],
             ['admin', "SELECT l.created_at AS t, {$who} AS who, l.action || ' ' || COALESCE(l.target_user_id, '') || ': ' || l.detail AS extra
                        FROM admin_audit_log l LEFT JOIN users u ON u.id = l.admin_user_id WHERE l.created_at > :since",
                 static fn (array $r): string => $r['who'] . ' ' . $r['extra']],

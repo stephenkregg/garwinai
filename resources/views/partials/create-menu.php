@@ -31,7 +31,7 @@
                 <input type="hidden" name="kind" value="note">
                 <button type="submit"><?= icon_tile('note', 'sm') ?><span>Note</span></button>
             </form></li>
-            <li><a href="mailto:<?= e($supportEmail) ?>?subject=Support%20Ticket"><?= icon_tile('headset', 'sm') ?><span>Support Ticket</span></a></li>
+            <li><a href="/help/tickets#new"><?= icon_tile('headset', 'sm') ?><span>Support Ticket</span></a></li>
             <li><a href="/team"><?= icon_tile('users', 'sm') ?><span>Team Member</span></a></li>
         </ul>
     </div>

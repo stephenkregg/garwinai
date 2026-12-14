@@ -25,7 +25,7 @@ final class AdminController
         'overview' => ['System Overview', 'admin', true],
         'members' => ['Members', 'users', true],
         'plans' => ['Plans & Prices', 'billing', true],
-        'tickets' => ['Support Tickets', 'help', false],
+        'tickets' => ['Support Tickets', 'headset', true],
         'remote' => ['Remote View', 'eye', false],
         'financial' => ['Financial', 'billing', false],
         'storage' => ['USD (User Storage Drives)', 'storage', false],
@@ -62,12 +62,14 @@ final class AdminController
         if ($section === 'members') {
             $members = $this->membersData();
         }
+        $tickets = $section === 'tickets' ? $this->ticketsData() : null;
         $consoleEvents = $section === 'console'
             ? (new \App\Services\ActivityFeedService(app_db()))->since(gmdate('Y-m-d H:i:s', time() - 86400))
             : [];
         render('admin/dashboard', [
             'title' => 'Super Admin',
             'members' => $members,
+            'tickets' => $tickets,
             'consoleEvents' => $consoleEvents,
             'consoleTypes' => \App\Services\ActivityFeedService::TYPES,
             'consoleOnline' => $section === 'console' ? (new \App\Services\ActivityFeedService(app_db()))->onlineUsers() : [],
@@ -142,6 +144,101 @@ final class AdminController
         } catch (\PDOException) {
             return ['ready' => false];
         }
+    }
+
+    /** @return array<string, mixed> */
+    private function ticketsData(): array
+    {
+        $service = new \App\Services\SupportTicketService(app_db());
+        $filter = (string) ($_GET['filter'] ?? 'waiting');
+        $filter = array_key_exists($filter, \App\Services\SupportTicketService::FILTERS) ? $filter : 'waiting';
+        $query = trim(mb_substr((string) ($_GET['q'] ?? ''), 0, 100));
+        try {
+            $data = [
+                'ready' => true,
+                'filter' => $filter,
+                'query' => $query,
+                'counts' => $service->counts(),
+                'autopilot' => $service->autopilot(),
+            ];
+            if (isset($_GET['id'])) {
+                $data['ticket'] = $service->adminTicket((int) $_GET['id']);
+            } else {
+                $data['list'] = $service->adminList($filter, $query, max(1, (int) ($_GET['page'] ?? 1)));
+            }
+
+            return $data;
+        } catch (\PDOException) {
+            return ['ready' => false];
+        }
+    }
+
+    public function replyTicket(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        $id = (int) ($_POST['id'] ?? 0);
+        try {
+            $close = ($_POST['and_close'] ?? '') === '1';
+            (new \App\Services\SupportTicketService(app_db()))->adminReply((int) $admin['id'], $id, (string) ($_POST['body'] ?? ''), $close);
+            $this->auditSafely((int) $admin['id'], 'ticket.reply', 'Replied to ticket #' . $id . ($close ? ' and closed it' : ''));
+            set_flash_message('success', $close ? 'Reply sent and ticket closed.' : 'Reply sent. The member gets a notice.');
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin?section=tickets&id=' . $id);
+    }
+
+    public function setTicketStatus(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        $id = (int) ($_POST['id'] ?? 0);
+        $status = (string) ($_POST['status'] ?? '');
+        try {
+            (new \App\Services\SupportTicketService(app_db()))->setStatus($id, $status);
+            $this->auditSafely((int) $admin['id'], 'ticket.' . ($status === 'closed' ? 'close' : 'reopen'), 'Ticket #' . $id);
+            set_flash_message('success', $status === 'closed' ? 'Ticket closed.' : 'Ticket reopened.');
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin?section=tickets&id=' . $id);
+    }
+
+    public function setTicketAutopilot(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        try {
+            $service = new \App\Services\SupportTicketService(app_db());
+            $message = (string) ($_POST['message'] ?? '');
+            if (($_POST['action'] ?? '') === 'off') {
+                $service->setAutopilot(null, $message);
+                $this->auditSafely((int) $admin['id'], 'tickets.autopilot', 'Auto Pilot turned off');
+                set_flash_message('success', 'Auto Pilot is off.');
+            } else {
+                $local = (string) ($_POST['until'] ?? '');
+                $offsetMinutes = (int) ($_POST['tz_offset'] ?? 0);
+                $localTime = strtotime($local . ' UTC');
+                if ($local === '' || $localTime === false) {
+                    throw new InvalidArgumentException('Choose the date and time Auto Pilot should run until.');
+                }
+                // The browser sends its time-zone offset (minutes behind UTC), so the time you pick is your local time.
+                $untilUtc = gmdate('Y-m-d H:i:s', $localTime + $offsetMinutes * 60);
+                $service->setAutopilot($untilUtc, $message);
+                $this->auditSafely((int) $admin['id'], 'tickets.autopilot', 'Auto Pilot on until ' . $untilUtc . ' UTC');
+                set_flash_message('success', 'Auto Pilot is on. New tickets get your automatic reply until the time you chose.');
+            }
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin?section=tickets');
     }
 
     public function updateMember(): void

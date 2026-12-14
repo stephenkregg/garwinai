@@ -181,3 +181,14 @@ document.addEventListener('submit', async (event) => {
 document.querySelectorAll('.admin-term').forEach((term) => {
     if (!term.hasAttribute('data-console-feed')) term.scrollTop = term.scrollHeight;
 });
+
+// Support tickets: send the browser's time-zone offset with Auto Pilot, and show times in local time.
+document.querySelectorAll('[data-tz-offset]').forEach((input) => {
+    input.value = String(new Date().getTimezoneOffset());
+});
+document.querySelectorAll('time[data-local-time]').forEach((element) => {
+    const utc = new Date(element.dataset.localTime.replace(' ', 'T') + 'Z');
+    if (!Number.isNaN(utc.getTime())) {
+        element.textContent = utc.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    }
+});

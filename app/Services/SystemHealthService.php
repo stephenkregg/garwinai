@@ -13,9 +13,9 @@ use PDO;
  *
  * Levels, best to worst:
  *   0 dark green  - online and running properly
- *   1 light green - online, but something needs attention (setup missing, messages unread over 24h)
- *   2 yellow      - messages unread over 48h, slow responses
- *   3 orange      - messages unread over 72h
+ *   1 light green - online, but something needs attention (setup missing, messages or tickets waiting over 24h)
+ *   2 yellow      - messages or tickets waiting over 48h, slow responses
+ *   3 orange      - messages or tickets waiting over 72h, more tickets than usual
  *   4 red         - critical: missing files, pending database updates, storage down, domain about to expire
  *   5 black       - offline (needs an outside monitor; the site cannot report this about itself)
  */
@@ -124,6 +124,24 @@ final class SystemHealthService
             } elseif ($oldestUnread >= 24) {
                 $add(1, 'Messages unread over 24 hours', 'Someone has been waiting more than a day for a reply.', '/messenger');
             }
+        }
+
+        // Support tickets waiting for a reply, and unusually many new tickets.
+        try {
+            $tickets = (new SupportTicketService($this->pdo))->healthStats();
+            $waiting = $tickets['oldest_waiting_hours'];
+            if ($waiting !== null && $waiting >= 72) {
+                $add(3, 'Support tickets waiting over 72 hours', 'A member has waited more than 3 days for a reply.', '/admin?section=tickets');
+            } elseif ($waiting !== null && $waiting >= 48) {
+                $add(2, 'Support tickets waiting over 48 hours', 'A member has waited more than 2 days for a reply.', '/admin?section=tickets');
+            } elseif ($waiting !== null && $waiting >= 24) {
+                $add(1, 'Support tickets waiting over 24 hours', 'A member has waited more than a day for a reply.', '/admin?section=tickets');
+            }
+            if ($tickets['today'] >= 5 && $tickets['today'] > 2 * max(1.0, $tickets['daily_average'])) {
+                $add(3, 'More support tickets than usual', $tickets['today'] . ' tickets in the last 24 hours (usually about ' . round($tickets['daily_average'], 1) . ' a day). Something may be wrong.', '/admin?section=tickets');
+            }
+        } catch (\PDOException) {
+            // Support tickets arrive with a database update.
         }
 
         usort($issues, static fn (array $a, array $b): int => $b['level'] <=> $a['level']);

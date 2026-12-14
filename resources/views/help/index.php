@@ -21,6 +21,6 @@
     </div>
     <div class="settings-card">
         <h2>Still stuck?</h2>
-        <p>Email <a href="mailto:<?= e($supportEmail) ?>"><?= e($supportEmail) ?></a> or use the headset icon on the top bar.</p>
+        <p><a class="button" href="/help/tickets#new">Contact support</a> to open a ticket, or email <a href="mailto:<?= e($supportEmail) ?>"><?= e($supportEmail) ?></a>.</p>
     </div>
 </section>

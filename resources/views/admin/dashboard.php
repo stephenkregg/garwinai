@@ -47,9 +47,9 @@
                     <summary>What the colours mean</summary>
                     <ul>
                         <li><span class="health-dot health-dark-green"></span><strong>Dark green</strong> Online and running properly.</li>
-                        <li><span class="health-dot health-light-green"></span><strong>Light green</strong> Online, but something needs attention: Stripe or the Assistant not set up, or messages unread over 24 hours.</li>
-                        <li><span class="health-dot health-yellow"></span><strong>Yellow</strong> Messages unread over 48 hours, the website is slow, or the domain renews within 30 days.</li>
-                        <li><span class="health-dot health-orange"></span><strong>Orange</strong> Messages unread over 72 hours.</li>
+                        <li><span class="health-dot health-light-green"></span><strong>Light green</strong> Online, but something needs attention: Stripe or the Assistant not set up, or messages or support tickets waiting over 24 hours.</li>
+                        <li><span class="health-dot health-yellow"></span><strong>Yellow</strong> Messages or support tickets waiting over 48 hours, the website is slow, or the domain renews within 30 days.</li>
+                        <li><span class="health-dot health-orange"></span><strong>Orange</strong> Messages or support tickets waiting over 72 hours, or many more tickets than usual.</li>
                         <li><span class="health-dot health-red"></span><strong>Red</strong> Missing website files, database update needed, user storage down, critical errors, or the domain expires within 14 days.</li>
                         <li><span class="health-dot health-black"></span><strong>Black</strong> Website offline. This needs an outside uptime monitor, because a website can't report that it's offline.</li>
                     </ul>
@@ -118,6 +118,8 @@
             </section>
         <?php elseif ($section === 'members' && $members !== null): ?>
             <?php require __DIR__ . '/members.php'; ?>
+        <?php elseif ($section === 'tickets' && $tickets !== null): ?>
+            <?php require __DIR__ . '/tickets.php'; ?>
         <?php elseif ($section === 'console'): ?>
             <section class="admin-panel console-panel">
                 <div class="console-head">
