@@ -57,7 +57,17 @@ $formatDownloads = static function (int $n): string {
         </ul>
     <?php endif; ?>
 
-    <div class="my-apps-find">
-        <a class="my-apps-find-button" href="/appzone"><?= icon_tile('appzone', 'sm') ?><span>Find a New App</span></a>
-    </div>
+    <a class="my-apps-banner" href="/appzone" aria-label="Browse Hundreds of Apps on AppZone. Click Here">
+        <div class="my-apps-banner-text">
+            <span class="my-apps-banner-eyebrow"><?= icon_tile('appzone', 'sm') ?> AppZone</span>
+            <h2>Browse Hundreds of Apps on AppZone</h2>
+            <p>Find new tools for writing, planning, money, learning and more.</p>
+            <span class="my-apps-banner-button">Click Here <span aria-hidden="true">→</span></span>
+        </div>
+        <div class="my-apps-banner-collage" aria-hidden="true">
+            <?php foreach ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as $n): ?>
+                <img src="/assets/images/appzone/demo/demo-<?= $n ?>.svg" alt="" width="64" height="64" loading="lazy" decoding="async">
+            <?php endforeach; ?>
+        </div>
+    </a>
 </section>
