@@ -62,6 +62,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
             <nav class="gd-tree" aria-label="Drives and folders">
                 <div class="gd-tree-drive-row">
                 <button class="gd-tree-toggle" type="button" data-gd-tree-toggle aria-expanded="true" aria-controls="gd-tree-folders" aria-label="Show or hide folders">▾</button>
+                <div class="gd-drive-pill<?= $selectedFolder === '' ? ' is-active' : '' ?>">
                 <a class="gd-tree-drive is-open<?= $selectedFolder === '' ? ' is-active' : '' ?>" href="/storage?drive_id=<?= $driveId ?>#gd-big" data-gd-drop-root
                    <?= $isDriveOwner ? 'data-gd-drive-rename title="Double-click to rename this drive"' : '' ?>>
                     <span class="gd-drive-badge"><?= $gdIcon('drive') ?></span>
@@ -78,6 +79,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
                         <button type="button" class="gd-drive-tool" data-gd-open-dialog="settings" title="Settings" aria-label="Drive settings"><?= $gdIcon('gear') ?></button>
                     </div>
                 <?php endif; ?>
+                </div>
                 <div class="gd-tree-folders" id="gd-tree-folders" data-gd-tree-folders>
                     <?php foreach ($sortedFolders as $folder): ?>
                         <a class="gd-tree-link<?= $selectedFolder === $folder ? ' is-active' : '' ?><?= $folder === $trashFolder ? ' is-trash' : '' ?>"

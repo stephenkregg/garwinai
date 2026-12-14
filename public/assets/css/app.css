@@ -2531,3 +2531,9 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-tree-drive-row .gd-tree-drive { padding: 8px 6px; gap: 8px; }
 .gd-tree-drive-row .gd-tree-drive-text small { font-size: 9.5px; }
 .gd-layout { grid-template-columns: 292px minmax(0, 1fr); } @media (max-width: 1000px) { .gd-layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* My Drive: name and tools share one light grey box */
+.gd-drive-pill { flex: 1; min-width: 0; display: flex; align-items: center; border-radius: 8px; padding-right: 6px; }
+.gd-drive-pill.is-active, .gd-drive-pill:hover { background: #eceef1; }
+.gd-drive-pill .gd-tree-drive, .gd-drive-pill .gd-tree-drive:hover, .gd-drive-pill .gd-tree-drive.is-active { background: transparent; }
+.gd-drive-pill .gd-drive-tool:hover { background: #dfe3e8; }
