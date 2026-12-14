@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Services\ApiSecretCipher;
+use App\Services\AppPackageService;
 use App\Services\IntegrationConfigService;
 use App\Services\NavigationService;
 use App\Services\StripeBillingService;
@@ -76,9 +77,7 @@ final class AppZoneController
         foreach ($installedApps as &$app) {
             $id = str_starts_with($app['key'], 'appzone-') ? (int) substr($app['key'], 8) : 0;
             $image = $details[$id]['image_path'] ?? null;
-            $app['image'] = is_string($image) && str_starts_with($image, '/assets/images/appzone/')
-                ? $image
-                : '/assets/images/appzone/' . ($builtInImages[$app['key']] ?? 'default.svg');
+            $app['image'] = appzone_image_url($image, '/assets/images/appzone/' . ($builtInImages[$app['key']] ?? 'default.svg'));
             $developer = trim((string) ($details[$id]['developer'] ?? ''));
             $app['developer'] = $developer !== '' ? $developer : 'ONSLO AI';
             // Showcase numbers: fixed per app so they don't change on reload.
@@ -331,6 +330,9 @@ final class AppZoneController
             );
         }
         $install->execute(['app_id' => $appId, 'user_id' => $user['id'], 'installed_at' => $now]);
+        if ($install->rowCount() > 0) {
+            AppPackageService::addMenuLinkAfterInstall($pdo, (int) $user['id'], (int) $appId);
+        }
         set_flash_message('success', 'Free app added to your workspace.');
         redirect('/appzone');
     }
@@ -556,6 +558,154 @@ final class AppZoneController
         }
 
         return is_file(dirname(__DIR__, 3) . '/public' . $imagePath);
+    }
+
+    /** Open an uploaded .app in window 1 (big window), 2 (with the narrow My Apps window) or 3 (full screen). */
+    public function openPackage(): void
+    {
+        $user = $this->requireWorkspaceUser();
+        $appId = filter_var($_GET['app'] ?? '', FILTER_VALIDATE_INT);
+        $pdo = app_db();
+        $packages = new AppPackageService($pdo, dirname(__DIR__, 3));
+        $package = $appId === false || $appId === null ? null : $packages->packageForApp((int) $appId);
+        if ($package === null || !$this->canRunPackage($pdo, (int) $user['id'], (bool) $user['is_admin'], $package)) {
+            set_flash_message('error', 'Install this app from AppZone to open it.');
+            redirect('/appzone');
+        }
+        $item = $pdo->prepare('SELECT name FROM appzone_items WHERE id = :id');
+        $item->execute(['id' => $package['app_id']]);
+        render('appzone/open', [
+            'title' => (string) $item->fetchColumn(),
+            'user' => $user,
+            'package' => $package,
+            'appWindowMode' => (int) $package['window_mode'],
+            'runUrl' => '/appzone/run/' . (int) $package['app_id'] . '/' . self::runToken((int) $package['app_id'], (int) $user['id']) . '/'
+                . implode('/', array_map('rawurlencode', explode('/', (string) $package['entry_path']))),
+        ]);
+    }
+
+    /** Serve one file of an uploaded app, sandboxed: /appzone/run/<app id>/<token>/<path>. */
+    public function runPackageFile(string $rest): void
+    {
+        $parts = explode('/', $rest, 3);
+        $notFound = static function (): void {
+            http_response_code(404);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo 'Not found';
+        };
+        if (count($parts) < 3 || !ctype_digit($parts[0])) {
+            $notFound();
+            return;
+        }
+        [$appId, $token, $relative] = [(int) $parts[0], $parts[1], rawurldecode($parts[2])];
+        $userId = self::checkRunToken($appId, $token);
+        $pdo = app_db();
+        $packages = new AppPackageService($pdo, dirname(__DIR__, 3));
+        $package = $userId === null ? null : $packages->packageForApp($appId);
+        if ($package === null) {
+            $notFound();
+            return;
+        }
+        $owner = $pdo->prepare("SELECT CASE WHEN role_key = 'super_admin' THEN 1 ELSE 0 END FROM admin_users WHERE user_id = :id");
+        $owner->execute(['id' => $userId]);
+        if (!$this->canRunPackage($pdo, $userId, (bool) $owner->fetchColumn(), $package)) {
+            $notFound();
+            return;
+        }
+        $file = $packages->packageFile((string) $package['package_name'], $relative === '' ? (string) $package['entry_path'] : $relative);
+        $base = strtolower(basename($relative));
+        if ($file === null || in_array($base, ['appzone.json'], true)) {
+            $notFound();
+            return;
+        }
+        $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+        $type = AppPackageService::SERVE_TYPES[$extension] ?? 'application/octet-stream';
+        header_remove('X-Frame-Options');
+        header('X-Frame-Options: SAMEORIGIN');
+        // The sandbox gives the app its own blank origin: it cannot read ONSLO AI cookies, pages or data.
+        header("Content-Security-Policy: sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads; default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src https:; frame-src https:; form-action https:; base-uri 'self'; frame-ancestors 'self'");
+        header('Content-Type: ' . $type);
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=300');
+        header('Referrer-Policy: no-referrer');
+        if ($type === 'application/octet-stream') {
+            header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9._-]/', '_', basename($file)) . '"');
+        }
+        header('Content-Length: ' . (string) filesize($file));
+        readfile($file);
+    }
+
+    /** README, Terms of Service or Privacy Policy of an uploaded app. */
+    public function packageDocument(): void
+    {
+        $user = $this->requireWorkspaceUser();
+        $appId = filter_var($_GET['app'] ?? '', FILTER_VALIDATE_INT);
+        $doc = is_string($_GET['doc'] ?? null) ? (string) $_GET['doc'] : 'readme';
+        $pdo = app_db();
+        $packages = new AppPackageService($pdo, dirname(__DIR__, 3));
+        $package = $appId === false || $appId === null ? null : $packages->packageForApp((int) $appId);
+        $column = ['readme' => 'documentation_path', 'terms' => 'terms_path', 'privacy' => 'privacy_path'][$doc] ?? null;
+        $file = $package !== null && $column !== null ? $packages->packageFile((string) $package['package_name'], (string) $package[$column]) : null;
+        if ($file === null) {
+            render('error', ['title' => 'Not found', 'message' => 'That document is not available.'], 404);
+            return;
+        }
+        $item = $pdo->prepare('SELECT name FROM appzone_items WHERE id = :id');
+        $item->execute(['id' => $package['app_id']]);
+        $packageAppName = (string) $item->fetchColumn();
+        $titles = ['readme' => 'Documentation', 'terms' => 'Terms of Service', 'privacy' => 'Privacy Policy'];
+        render('appzone/document', [
+            'title' => $titles[$doc] . ' · ' . $packageAppName,
+            'user' => $user,
+            'packageAppName' => $packageAppName,
+            'docTitle' => $titles[$doc],
+            'package' => $package,
+            'bodyHtml' => DeveloperController::markdownToHtml(mb_substr((string) file_get_contents($file, false, null, 0, 300000), 0, 300000)),
+        ]);
+    }
+
+    private function canRunPackage(PDO $pdo, int $userId, bool $isAdmin, array $package): bool
+    {
+        if ($isAdmin || (int) ($package['owner_user_id'] ?? 0) === $userId) {
+            return true;
+        }
+        $installed = $pdo->prepare('SELECT 1 FROM appzone_installs WHERE app_id = :app_id AND user_id = :user_id');
+        $installed->execute(['app_id' => $package['app_id'], 'user_id' => $userId]);
+
+        return $installed->fetchColumn() !== false;
+    }
+
+    /** A signed, per-person token in the app's address (valid for about a day) so sandboxed files load without cookies. */
+    public static function runToken(int $appId, int $userId, ?int $day = null): string
+    {
+        $day ??= intdiv(time(), 86400);
+        $signature = substr(hash_hmac('sha256', 'appzone-run|' . $appId . '|' . $userId . '|' . $day, self::runKey()), 0, 32);
+
+        return $userId . '-' . $day . '-' . $signature;
+    }
+
+    private static function checkRunToken(int $appId, string $token): ?int
+    {
+        if (preg_match('/\A(\d+)-(\d+)-([a-f0-9]{32})\z/', $token, $match) !== 1) {
+            return null;
+        }
+        $today = intdiv(time(), 86400);
+        $day = (int) $match[2];
+        if ($day < $today - 1 || $day > $today) {
+            return null;
+        }
+
+        return hash_equals(self::runToken($appId, (int) $match[1], $day), $token) ? (int) $match[1] : null;
+    }
+
+    private static function runKey(): string
+    {
+        $key = \App\Support\Env::get('APP_KEY', '');
+        if ($key === '') {
+            throw new RuntimeException('APP_KEY is required to open AppZone apps.');
+        }
+
+        return $key;
     }
 
     private function isAppLaunchUrl(string $launchUrl): bool

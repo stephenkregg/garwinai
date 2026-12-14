@@ -11,9 +11,6 @@ $uploadFolder = $selectedFolder !== '' && $selectedFolder !== $trashFolder ? $se
 $folderOrder = array_flip($defaultFolders);
 $sortedFolders = $folders;
 usort($sortedFolders, static fn (string $a, string $b): int => [isset($folderOrder[$a]) ? 0 : 1, $folderOrder[$a] ?? 0, strtolower($a)] <=> [isset($folderOrder[$b]) ? 0 : 1, $folderOrder[$b] ?? 0, strtolower($b)]);
-$folderIconName = static fn (string $name): string => match ($name) {
-    'Apps' => 'apps', 'Documents' => 'file', 'Audio' => 'music', 'Video' => 'video', 'System' => 'gear', 'Trash Bin' => 'trash', default => '',
-};
 $fileKind = static function (string $name): string {
     $type = \App\Http\Controllers\StorageController::previewType($name);
     if ($type !== null) {
@@ -165,7 +162,6 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
                             <?php
                             $isTrash = $folder === $trashFolder;
                             $stats = $folderStats[$folder] ?? null;
-                            $badge = $folderIconName($folder);
                             ?>
                             <div class="gd-item gd-item-folder<?= $isTrash ? ' is-trash' : '' ?>" tabindex="0" draggable="true"
                                  data-gd-item="folder" data-name="<?= e($folder) ?>" data-default="<?= in_array($folder, $defaultFolders, true) ? '1' : '0' ?>"
@@ -176,7 +172,6 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
                                             <span class="gd-trash-art"><?= $gdIcon('trash') ?></span>
                                         <?php else: ?>
                                             <?= $folderSvg ?>
-                                            <?php if ($badge !== ''): ?><span class="gd-folder-badge"><?= $gdIcon($badge) ?></span><?php endif; ?>
                                         <?php endif; ?>
                                     </span>
                                     <span class="gd-item-name"><?= e($folder) ?></span>

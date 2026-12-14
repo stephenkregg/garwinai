@@ -1,8 +1,5 @@
 <?php
-$imagePath = is_string($item['image_path'] ?? null)
-    && str_starts_with($item['image_path'], '/assets/images/appzone/')
-    ? $item['image_path']
-    : '/assets/images/appzone/default.svg';
+$imagePath = appzone_image_url($item['image_path'] ?? null);
 $priceCents = (int) $item['price_cents'];
 $subscribeLabel = $priceCents === 0
     ? 'Subscribe FREE'

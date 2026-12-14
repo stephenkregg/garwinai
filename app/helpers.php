@@ -152,3 +152,14 @@ function user_avatar(int|string $userId, string $name, string $size = ''): strin
 
     return '<span class="' . $class . '" title="' . e($name) . '" aria-label="' . e($name) . '">' . e($initials) . '</span>';
 }
+
+/** A safe AppZone picture path: a built-in AppZone image or an uploaded .app listing image. */
+function appzone_image_url(mixed $path, string $fallback = '/assets/images/appzone/default.svg'): string
+{
+    if (!is_string($path) || str_contains($path, '..') || preg_match('/[\s"<>\\\\]/', $path) === 1) {
+        return $fallback;
+    }
+
+    return str_starts_with($path, '/assets/images/appzone/') || str_starts_with($path, '/uploads/appzone/') ? $path : $fallback;
+}
+

@@ -42,9 +42,7 @@
                 <thead><tr><th>App</th><th>Monthly price</th><th>Ratings</th><th>Views</th><th>Installs</th><th>Status</th><th>Action</th></tr></thead>
                 <tbody>
                     <?php foreach ($items as $item): ?>
-                        <?php $itemImage = is_string($item['image_path'] ?? null) && str_starts_with($item['image_path'], '/assets/images/appzone/')
-                            ? $item['image_path']
-                            : '/assets/images/appzone/default.svg'; ?>
+                        <?php $itemImage = appzone_image_url($item['image_path'] ?? null); ?>
                         <tr>
                             <td class="appzone-admin-app-cell">
                                 <img src="<?= e($itemImage) ?>" alt="" width="36" height="36" loading="lazy">

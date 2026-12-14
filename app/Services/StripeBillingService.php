@@ -1302,6 +1302,7 @@ final class StripeBillingService
             'installed_at' => gmdate('Y-m-d H:i:s'),
         ]);
         if ($install->rowCount() > 0) {
+            AppPackageService::addMenuLinkAfterInstall($this->pdo, (int) $userId, (int) $appId);
             $this->pdo->prepare(
                 'UPDATE appzone_items SET purchase_count = purchase_count + 1 WHERE id = :app_id'
             )->execute(['app_id' => $appId]);
@@ -1364,6 +1365,7 @@ final class StripeBillingService
             'installed_at' => gmdate('Y-m-d H:i:s'),
         ]);
         if ($install->rowCount() > 0) {
+            AppPackageService::addMenuLinkAfterInstall($this->pdo, (int) $purchase['user_id'], (int) $purchase['app_id']);
             $this->pdo->prepare(
                 'UPDATE appzone_items SET purchase_count = purchase_count + 1 WHERE id = :app_id'
             )->execute(['app_id' => $purchase['app_id']]);

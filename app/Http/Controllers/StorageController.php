@@ -1024,11 +1024,35 @@ final class StorageController
      */
     private function ensureDefaultFolders(PDO $pdo, array $drive, array $folders): array
     {
+        $storage = $this->storageProvisioner($pdo);
+        // Old starting folders (Media, Themes, Widgets) are retired: their files move to
+        // Audio / Video / Documents, then the folder is removed.
+        foreach (array_intersect(['Media', 'Themes', 'Widgets'], $folders) as $legacy) {
+            try {
+                foreach ($storage->listContents((string) $drive['storage_key'], $legacy) as $entry) {
+                    if ($entry['type'] === 'folder') {
+                        continue;
+                    }
+                    $kind = self::previewType((string) $entry['name'])[0] ?? '';
+                    $target = $kind === 'audio' ? 'Audio' : ($kind === 'video' ? 'Video' : 'Documents');
+                    if (!in_array($target, $folders, true)) {
+                        $storage->createFolderForUser((string) $drive['storage_key'], $target);
+                    }
+                    $name = $this->freeFileName($storage, $drive, $target, (string) $entry['name']);
+                    $this->transferFile($pdo, $drive, $legacy, (string) $entry['name'], $drive, $target, $name, true);
+                }
+                $storage->removeEmptyFolderForUser((string) $drive['storage_key'], $legacy);
+                $pdo->prepare('DELETE FROM storage_drive_folders WHERE drive_id = :drive_id AND folder_name = :folder_name')
+                    ->execute(['drive_id' => $drive['id'], 'folder_name' => $legacy]);
+                $folders = array_values(array_diff($folders, [$legacy]));
+            } catch (\Throwable $exception) {
+                error_log('Could not retire the ' . $legacy . ' folder: ' . $exception->getMessage());
+            }
+        }
         $missing = array_values(array_diff(StorageProvisioner::DEFAULT_FOLDERS, $folders));
         if ($missing === []) {
             return $folders;
         }
-        $storage = $this->storageProvisioner($pdo);
         foreach ($missing as $folderName) {
             try {
                 try {

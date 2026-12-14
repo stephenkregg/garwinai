@@ -142,6 +142,7 @@ assertTrue(
         '031_remote_view.php',
         '032_financial_ledger.php',
         '033_storage_folder_permissions.php',
+        '034_appzone_packages.php',
     ],
     'Foundation, admin, and workspace migrations must apply.'
 );
@@ -545,7 +546,8 @@ ob_start();
 (new App\Http\Controllers\DeveloperController())->index();
 $developerHtml = (string) ob_get_clean();
 assertTrue(
-    str_contains($developerHtml, '<h1>Developer</h1>') && str_contains($developerHtml, 'manifest.json')
+    str_contains($developerHtml, '<h1>Developer</h1>') && str_contains($developerHtml, 'appzone.json')
+        && str_contains($developerHtml, 'action="/developer/apps/upload"')
         && str_contains($developerHtml, 'Never execute developer-supplied PHP')
         && str_contains($developerHtml, '<pre><code>')
         && str_contains($developerHtml, 'action="/developer/apps/create"')

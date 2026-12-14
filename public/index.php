@@ -8,7 +8,7 @@ $publicRoot = __DIR__;
 $candidate = realpath($publicRoot . $assetPath);
 
 if (
-    str_starts_with($assetPath, '/assets/')
+    (str_starts_with($assetPath, '/assets/') || str_starts_with($assetPath, '/uploads/appzone/') || str_starts_with($assetPath, '/downloads/'))
     && is_string($candidate)
     && str_starts_with($candidate, $publicRoot . DIRECTORY_SEPARATOR)
     && is_file($candidate)
@@ -25,6 +25,7 @@ if (
         'webp' => 'image/webp',
         'woff' => 'font/woff',
         'woff2' => 'font/woff2',
+        'app' => 'application/zip',
     ];
     header('Content-Type: ' . ($contentTypes[$extension] ?? 'application/octet-stream'));
     header('Cache-Control: public, max-age=3600');
@@ -131,6 +132,9 @@ $router->post('/assistant/rename', [$assistant, 'rename']);
 $router->post('/assistant/delete', [$assistant, 'delete']);
 $router->get('/developer', [$developer, 'index']);
 $router->post('/developer/apps/create', [$developer, 'createApp']);
+$router->post('/developer/apps/upload', [$developer, 'uploadPackage']);
+$router->get('/appzone/app', [$appZone, 'openPackage']);
+$router->get('/appzone/document', [$appZone, 'packageDocument']);
 $router->post('/developer/apps/premium', [$developer, 'upgradeAppToPremium']);
 $router->get('/messenger', [$messenger, 'index']);
 $router->get('/messenger/message', [$messenger, 'show']);
@@ -255,4 +259,9 @@ if (!$offlineAllowed && (new App\Services\SiteStatusService(app_db(), dirname(__
     }
 }
 
+if (is_string($path) && str_starts_with($path, '/appzone/run/') && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+    // Uploaded .app files: /appzone/run/<app id>/<token>/<path>, served sandboxed.
+    $appZone->runPackageFile(substr($path, strlen('/appzone/run/')));
+    return;
+}
 $router->dispatch((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), is_string($path) ? $path : '/');

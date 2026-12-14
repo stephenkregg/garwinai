@@ -60,6 +60,7 @@ if ($navigation !== null) {
         $currentPath === '/calendar' => 'calendar',
         $currentPath === '/storage' => 'storage',
         $currentPath === '/appzone' => 'apps',
+        $currentPath === '/appzone/app' && (int) ($appWindowMode ?? 1) === 2 => 'apps',
         $currentPath === '/help' || str_starts_with($currentPath, '/help/') => 'help',
         in_array($currentPath, ['/settings', '/billing', '/profile'], true) => 'settings',
         $currentPath === '/team' => 'team',
@@ -173,7 +174,9 @@ if ($navigation !== null) {
     if ($moduleKey === 'calendar' && ($calendarSetup ?? null) !== null) {
         $modulePane = null;
     }
-    if ($currentPath === '/apps' || $currentPath === '/storage') {
+    if ($currentPath === '/apps' || $currentPath === '/storage'
+        || ($currentPath === '/appzone/app' && (int) ($appWindowMode ?? 1) !== 2)
+        || in_array($currentPath, ['/media-player', '/image-viewer', '/pdf-viewer'], true)) {
         // Apps home and Storage fill the big window, so no narrow pane.
         $modulePane = null;
     }
@@ -182,7 +185,7 @@ if ($navigation !== null) {
     }
 }
 ?>
-    <div class="app-shell<?= $modulePane !== null ? ' has-module-pane' : '' ?>" data-app-shell>
+    <div class="app-shell<?= $modulePane !== null ? ' has-module-pane' : '' ?><?= (int) ($appWindowMode ?? 0) === 3 ? ' is-app-fullscreen' : '' ?>" data-app-shell>
         <aside class="sidebar" id="app-sidebar" aria-label="Main navigation">
             <div class="sidebar-head">
                 <a class="brand sidebar-brand" href="/assistant" aria-label="ONSLO AI home"><img src="/assets/images/logo.png?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/images/logo.png') ?>" alt=""></a>

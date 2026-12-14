@@ -133,8 +133,7 @@ $formatDownloads = static function (int $n): string {
 
     <?php if (!empty($featuredApp)): ?>
         <?php
-        $featuredImage = is_string($featuredApp['image_path'] ?? null) && str_starts_with($featuredApp['image_path'], '/assets/images/appzone/')
-            ? $featuredApp['image_path'] : '/assets/images/appzone/default.svg';
+        $featuredImage = appzone_image_url($featuredApp['image_path'] ?? null);
         $featuredText = (string) ($featuredApp['description'] ?? '');
         $featuredCategory = 'Premium';
         if (str_contains($featuredText, ' · ')) {

@@ -16,10 +16,28 @@
     <div class="admin-alert" role="status">Premium checkout was canceled. Your app remains listed without premium placement.</div>
 <?php endif; ?>
 
+<section class="admin-panel developer-package-upload" id="upload-app">
+    <div>
+        <p class="eyebrow">APPZONE PACKAGE FORMAT 1.0</p>
+        <h2>Upload an .app package</h2>
+        <p>Build your app, add <code>appzone.json</code>, your listing images, README and legal files, ZIP it and rename it to <code>.app</code>. AppZone checks the package and lists it for you. Upload the same app <code>name</code> again with a new <code>version</code> to update it.</p>
+        <p class="field-hint">Up to 50 MB. See the AppZone Developers guide below for the exact format, or <a href="/downloads/hello-appzone.app" download>download the sample Hello AppZone .app</a> and unzip it to see a working example.</p>
+    </div>
+    <form class="settings-form developer-package-form" method="post" action="/developer/apps/upload" enctype="multipart/form-data">
+        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+        <label class="developer-package-drop">
+            <span class="developer-package-icon" aria-hidden="true">.app</span>
+            <span><strong>Choose your .app file</strong><small>MyApp.app</small></span>
+            <input type="file" name="package" accept=".app,.zip,application/zip" required>
+        </label>
+        <button class="button" type="submit">Upload and publish</button>
+    </form>
+</section>
+
 <section class="admin-panel developer-app-upload">
     <div>
         <p class="eyebrow">APPZONE PUBLISHING</p>
-        <h2>Submit an app</h2>
+        <h2>Or list an app that lives on your own website</h2>
         <p>Publish a listing with a monthly user price. Premium placement costs an additional 20% of that price each month and is available for paid apps.</p>
     </div>
     <form class="settings-form" method="post" action="/developer/apps/create">
@@ -48,7 +66,7 @@
                 <tbody>
                     <?php foreach ($apps as $app): ?>
                         <tr>
-                            <td><strong><?= e($app['name']) ?></strong><br><span class="field-hint"><?= e($app['description']) ?></span></td>
+                            <td><strong><?= e($app['name']) ?></strong><?php if (!empty($app['package_version'])): ?> <span class="developer-version">.app v<?= e((string) $app['package_version']) ?></span><?php endif; ?><br><span class="field-hint"><?= e($app['description']) ?></span></td>
                             <td><?= (int) $app['price_cents'] === 0 ? 'Free' : '$' . number_format((int) $app['price_cents'] / 100, 2) . '/mo' ?></td>
                             <td>
                                 <?php if ((int) $app['is_premium'] === 1): ?>

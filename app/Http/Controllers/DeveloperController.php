@@ -17,14 +17,20 @@ final class DeveloperController
     public function index(): void
     {
         $user = $this->requireDeveloper();
-        $statement = app_db()->prepare(
-            'SELECT i.id, i.name, i.description, i.launch_url, i.image_path, i.price_cents, i.is_published,
+        $listSql = 'SELECT i.id, i.name, i.description, i.launch_url, i.image_path, i.price_cents, i.is_published,
+                    %s AS package_version,
                     CASE WHEN i.is_premium = TRUE THEN 1 ELSE 0 END AS is_premium,
                     (SELECT s.status FROM appzone_premium_subscriptions s
                      WHERE s.app_id = i.id ORDER BY s.created_at DESC LIMIT 1) AS premium_status
-             FROM appzone_items i WHERE i.owner_user_id = :user_id ORDER BY i.created_at DESC, i.id DESC'
-        );
-        $statement->execute(['user_id' => $user['id']]);
+             FROM appzone_items i WHERE i.owner_user_id = :user_id ORDER BY i.created_at DESC, i.id DESC';
+        try {
+            $statement = app_db()->prepare(sprintf($listSql, '(SELECT p.version FROM appzone_packages p WHERE p.app_id = i.id)'));
+            $statement->execute(['user_id' => $user['id']]);
+        } catch (\PDOException) {
+            // Before the appzone_packages update has run.
+            $statement = app_db()->prepare(sprintf($listSql, 'NULL'));
+            $statement->execute(['user_id' => $user['id']]);
+        }
         $apps = $statement->fetchAll(PDO::FETCH_ASSOC);
         foreach ($apps as &$app) {
             $app['premium_fee_cents'] = (int) $app['price_cents'] > 0
@@ -33,7 +39,7 @@ final class DeveloperController
         }
         unset($app);
 
-        $guidePath = dirname(__DIR__, 3) . '/docs/developer-platform.md';
+        $guidePath = dirname(__DIR__, 3) . '/resources/docs/appzone-developers.md';
         $markdown = file_get_contents($guidePath);
         if (!is_string($markdown)) {
             throw new RuntimeException('Developer documentation could not be loaded.');
@@ -112,6 +118,49 @@ final class DeveloperController
         }
         set_flash_message('success', 'Your app is now listed in AppZone.');
         redirect('/developer');
+    }
+
+    /** Upload an .app package (Package Format 1.0): validate it, store it and list it in AppZone. */
+    public function uploadPackage(): void
+    {
+        $user = $this->requireDeveloper();
+        if (!$this->validateCsrf()) {
+            return;
+        }
+        $upload = $_FILES['package'] ?? null;
+        if (!is_array($upload) || !is_int($upload['error'] ?? null)) {
+            set_flash_message('error', 'Choose an .app file to upload.');
+            redirect('/developer#upload-app');
+        }
+        if ($upload['error'] !== UPLOAD_ERR_OK) {
+            $message = match ($upload['error']) {
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'That .app file is bigger than this server accepts (' . ini_get('upload_max_filesize') . '). Make it smaller.',
+                UPLOAD_ERR_NO_FILE => 'Choose an .app file to upload.',
+                default => 'The upload did not finish. Try again.',
+            };
+            set_flash_message('error', $message);
+            redirect('/developer#upload-app');
+        }
+        if (!is_uploaded_file((string) $upload['tmp_name'])) {
+            set_flash_message('error', 'The upload could not be verified. Try again.');
+            redirect('/developer#upload-app');
+        }
+        try {
+            $result = (new \App\Services\AppPackageService(app_db(), dirname(__DIR__, 3)))
+                ->install((int) $user['id'], (string) $upload['tmp_name'], (string) ($upload['name'] ?? 'package.app'));
+        } catch (\InvalidArgumentException $exception) {
+            set_flash_message('error', 'Package rejected: ' . $exception->getMessage());
+            redirect('/developer#upload-app');
+        } catch (\PDOException) {
+            set_flash_message('error', 'AppZone packages need a database update first. Run "migrate" in Super Admin → Terminal.');
+            redirect('/developer#upload-app');
+        } catch (\Throwable $exception) {
+            error_log('AppZone package upload failed: ' . $exception->getMessage());
+            set_flash_message('error', 'The package could not be installed right now. Try again.');
+            redirect('/developer#upload-app');
+        }
+        set_flash_message('success', ($result['updated'] ? 'Updated ' : 'Published ') . $result['name'] . ' version ' . $result['version'] . ' in AppZone.');
+        redirect('/developer#upload-app');
     }
 
     public function upgradeAppToPremium(): void
@@ -203,6 +252,12 @@ final class DeveloperController
         render('error', ['title' => 'Request expired', 'message' => 'Refresh the page and try again.'], 419);
 
         return false;
+    }
+
+    /** Turn a simple Markdown document (headings, lists, code blocks, bold, code) into safe HTML. */
+    public static function markdownToHtml(string $markdown): string
+    {
+        return (new self())->renderMarkdown($markdown);
     }
 
     private function renderMarkdown(string $markdown): string
