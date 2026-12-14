@@ -2607,3 +2607,9 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-quota-link { background: #1a73e8 !important; } .gd-quota-link:hover { background: #1557b0 !important; }
 .sidebar-create .create-menu-trigger { background: #111 !important; border-color: #111 !important; color: #fff !important; } .sidebar-create .create-menu-trigger:hover { background: #2b2b2b !important; }
 .gd-quota-link { background: #0b3d91 !important; } .gd-quota-link:hover { background: #082c6c !important; }
+/* Storage: adjustable middle window */
+.gd-layout { position: relative; grid-template-columns: var(--gd-side-width, 292px) minmax(0, 1fr); }
+.gd-side-resizer { position: absolute; top: 0; bottom: 0; left: calc(var(--gd-side-width, 292px) - 3px); z-index: 6; width: 7px; cursor: col-resize; background: transparent; }
+.gd-side-resizer:hover, .gd-side-resizer:focus-visible, .pane-resizing .gd-side-resizer { background: #246bce55; outline: 0; }
+.pane-resizing .gd-page { user-select: none; }
+@media (max-width: 1000px) { .gd-layout { grid-template-columns: minmax(0, 1fr); } .gd-side-resizer { display: none; } }
