@@ -1691,3 +1691,8 @@ img, svg { max-width: 100%; }
 .admin-settings-link small { color: var(--muted); }
 .admin-coming-soon { display: flex; align-items: center; gap: 16px; }
 @media (max-width: 860px) { .admin-console { grid-template-columns: 1fr; } .admin-menu { position: static; flex-direction: row; overflow-x: auto; } .admin-menu-item span:nth-of-type(1) { white-space: nowrap; } }
+
+/* Admin item in the main menu is red */
+.sidebar-nav .nav-link[href="/admin"], .sidebar-nav .nav-link[href="/admin"]:hover, .sidebar-nav .nav-link[href="/admin"].active { color: #dc2626; }
+.sidebar-nav .nav-link[href="/admin"] svg, .sidebar-nav .nav-link[href="/admin"] .icon-tile, .sidebar-nav .nav-link[href="/admin"].active .icon-tile { color: #dc2626; }
+.sidebar-nav .nav-link[href="/admin"].active { background: #fdecea; }
