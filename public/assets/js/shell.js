@@ -365,3 +365,38 @@
         }
     });
 }());
+
+// Narrow My Apps window: search and 10 apps per page with page numbers.
+(function () {
+    var list = document.querySelector('[data-pane-app-list]');
+    if (!list) { return; }
+    var search = document.querySelector('[data-pane-app-search]');
+    var pages = list.querySelector('[data-pane-app-pages]');
+    var empty = list.querySelector('[data-pane-app-empty]');
+    var rows = Array.prototype.slice.call(list.querySelectorAll('[data-pane-app-row]'));
+    var perPage = 10;
+    var page = 1;
+    function render() {
+        var term = search ? search.value.trim().toLowerCase() : '';
+        var matches = rows.filter(function (row) { return term === '' || (row.getAttribute('data-name') || '').indexOf(term) !== -1; });
+        var total = Math.max(1, Math.ceil(matches.length / perPage));
+        if (page > total) { page = total; }
+        rows.forEach(function (row) { row.hidden = true; });
+        matches.slice((page - 1) * perPage, page * perPage).forEach(function (row) { row.hidden = false; });
+        if (empty) { empty.hidden = matches.length !== 0; }
+        if (!pages) { return; }
+        pages.textContent = '';
+        pages.hidden = total <= 1;
+        for (var i = 1; i <= total; i++) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = String(i);
+            button.setAttribute('aria-label', 'Page ' + i);
+            if (i === page) { button.setAttribute('aria-current', 'page'); }
+            button.addEventListener('click', (function (n) { return function () { page = n; render(); }; }(i)));
+            pages.appendChild(button);
+        }
+    }
+    if (search) { search.addEventListener('input', function () { page = 1; render(); }); }
+    render();
+}());

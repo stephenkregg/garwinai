@@ -2146,3 +2146,29 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .appzone-store-identity > .icon-tile .icon-tile-svg { width: 34px; height: 34px; }
 .appzone-store-identity h1 { font-size: 38px; line-height: 1.1; }
 @media (max-width: 860px) { .appzone-store-identity > .icon-tile { width: 54px; height: 54px; } .appzone-store-identity h1 { font-size: 31px; } }
+
+/* AppZone results: grid, 12 per page, Previous / Next */
+.appzone-results-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; padding-top: 6px; }
+.appzone-results-grid .appzone-item-feature { height: 100%; }
+.appzone-pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 26px 0 8px; flex-wrap: wrap; }
+.appzone-pager-button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border: 1px solid #d1d5db; border-radius: 999px; background: #fff; color: #111827; font-weight: 600; text-decoration: none; transition: background .15s, border-color .15s; }
+.appzone-pager-button:hover { background: #f3f4f6; border-color: #9ca3af; }
+.appzone-pager-button.is-disabled { color: #9ca3af; border-color: #e5e7eb; background: #f9fafb; cursor: default; }
+.appzone-pager-status { color: #4b5563; font-size: 14px; }
+@media (max-width: 520px) { .appzone-results-grid { grid-template-columns: minmax(0, 1fr); } .appzone-pager-button { padding: 10px 16px; } }
+
+/* Narrow My Apps window: search and page numbers */
+.module-pane-app-search { position: relative; margin: 4px 10px 8px; }
+.module-pane-app-search .nav-icon { position: absolute; left: 10px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: #6b7280; pointer-events: none; }
+.module-pane-app-search input { width: 100%; height: 36px; padding: 0 10px 0 32px; border: 1px solid #e2e5e9; border-radius: 10px; background: #fff; font: inherit; font-size: 13.5px; }
+.module-pane-app-search input:focus { outline: 2px solid #2563eb33; border-color: #2563eb; }
+.module-pane-app-row[hidden] { display: none !important; }
+.module-pane-app-empty { margin: 8px 12px; color: #6b7280; font-size: 13px; }
+.module-pane-app-pages { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 8px 6px 4px; }
+.module-pane-app-pages[hidden] { display: none; }
+.module-pane-app-pages button { min-width: 30px; height: 30px; padding: 0 6px; border: 1px solid #e2e5e9; border-radius: 8px; background: #fff; color: #374151; font: inherit; font-size: 13px; cursor: pointer; }
+.module-pane-app-pages button:hover { background: #f3f4f6; }
+.module-pane-app-pages button[aria-current="page"] { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 700; }
+.appzone-results-grid .appzone-item * { min-width: 0; }
+.appzone-results-grid .appzone-item form, .appzone-results-grid .appzone-item [class*="actions"] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.appzone-results-grid .appzone-purchase-required { white-space: normal; }

@@ -170,6 +170,13 @@ final class AppZoneController
         $priceInput = $_GET['price'] ?? 'all';
         $priceFilter = is_string($priceInput) && in_array($priceInput, ['all', 'free', 'paid'], true) ? $priceInput : 'all';
         $apps = $this->apps($user['id'], $sort, 0, $search, $priceFilter);
+        $catalogTotal = count($apps);
+        $catalogPerPage = 12;
+        $catalogPages = max(1, (int) ceil($catalogTotal / $catalogPerPage));
+        $pageInput = $_GET['page'] ?? '1';
+        $catalogPage = is_string($pageInput) && ctype_digit($pageInput) ? (int) $pageInput : 1;
+        $catalogPage = min(max(1, $catalogPage), $catalogPages);
+        $apps = array_slice($apps, ($catalogPage - 1) * $catalogPerPage, $catalogPerPage);
         $premiumApps = $this->apps($user['id'], 'random', 2, '', 'premium');
         $topItems = $this->apps($user['id'], 'top', 4);
         $mostViewed = $this->apps($user['id'], 'viewed', 4);
@@ -190,6 +197,9 @@ final class AppZoneController
             'mostViewed' => $mostViewed,
             'mostPurchased' => $mostPurchased,
             'installedApps' => $installedApps,
+            'catalogTotal' => $catalogTotal,
+            'catalogPage' => $catalogPage,
+            'catalogPages' => $catalogPages,
             'sort' => $sort,
             'search' => $search,
             'priceFilter' => $priceFilter,

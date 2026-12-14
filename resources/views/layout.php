@@ -411,10 +411,17 @@ if ($navigation !== null) {
                         <?php endif; ?>
                     </div>
                 <?php else: ?>
-                    <nav class="module-pane-nav" aria-label="<?= e($modulePane['label']) ?> links">
+                    <?php if ($moduleKey === 'apps'): ?>
+                        <div class="module-pane-app-search">
+                            <label class="sr-only" for="module-pane-app-search">Search my apps</label>
+                            <?= $icon('search') ?>
+                            <input id="module-pane-app-search" type="search" placeholder="Search my apps" autocomplete="off" data-pane-app-search>
+                        </div>
+                    <?php endif; ?>
+                    <nav class="module-pane-nav" aria-label="<?= e($modulePane['label']) ?> links"<?= $moduleKey === 'apps' ? ' data-pane-app-list' : '' ?>>
                         <?php foreach ($modulePane['links'] as $moduleLink): ?>
                             <?php if ($moduleKey === 'apps'): ?>
-                                <div class="module-pane-app-row">
+                                <div class="module-pane-app-row" data-pane-app-row data-name="<?= e(mb_strtolower($moduleLink['label'])) ?>">
                                     <a class="module-pane-link" href="<?= e($moduleLink['launchHref']) ?>" title="Launch <?= e($moduleLink['label']) ?>">
                                         <?= icon_tile($moduleLink['icon'], 'sm') ?>
                                         <span class="module-pane-link-label"><?= e($moduleLink['label']) ?></span>
@@ -433,6 +440,10 @@ if ($navigation !== null) {
                                 </a>
                             <?php endif; ?>
                         <?php endforeach; ?>
+                        <?php if ($moduleKey === 'apps'): ?>
+                            <p class="module-pane-app-empty" data-pane-app-empty hidden>No apps match your search.</p>
+                            <nav class="module-pane-app-pages" data-pane-app-pages aria-label="My Apps pages" hidden></nav>
+                        <?php endif; ?>
                         <?php if ($moduleKey === 'team' && isset($teamSummary)): ?>
                             <?php $teamMembers = array_filter($teamSummary['members'], static fn (array $member): bool => $member['role_key'] !== 'host'); ?>
                             <?php if ($teamMembers !== []): ?>

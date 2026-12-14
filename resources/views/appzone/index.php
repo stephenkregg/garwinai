@@ -97,7 +97,7 @@ $topItems = array_values(array_filter($topItems, static fn (array $item): bool =
         <div>
             <p class="eyebrow">APP COLLECTION</p>
             <h2><?= $search === '' ? 'Browse apps' : 'Search results' ?></h2>
-            <p class="appzone-results-copy"><?= count($apps) ?> <?= count($apps) === 1 ? 'app' : 'apps' ?> available</p>
+            <p class="appzone-results-copy"><?= (int) $catalogTotal ?> <?= (int) $catalogTotal === 1 ? 'app' : 'apps' ?> available<?= $catalogPages > 1 ? ' · Page ' . (int) $catalogPage . ' of ' . (int) $catalogPages : '' ?></p>
         </div>
         <form class="appzone-filter-controls" method="get" action="<?= e($catalogAction) ?>">
             <input type="hidden" name="q" value="<?= e($search) ?>">
@@ -123,10 +123,30 @@ $topItems = array_values(array_filter($topItems, static fn (array $item): bool =
             <p>Try another search or choose a different price filter.</p>
         </section>
     <?php else: ?>
-        <div class="appzone-catalog-grid">
+        <div class="appzone-results-grid">
             <?php foreach ($apps as $item): ?>
-                <?php $sectionKey = 'all'; require __DIR__ . '/item-card.php'; ?>
+                <?php $sectionKey = 'results'; require __DIR__ . '/item-card.php'; ?>
             <?php endforeach; ?>
         </div>
+        <?php if ($catalogPages > 1): ?>
+            <?php
+            $pageHref = static fn (int $page): string => '/appzone?' . http_build_query(array_filter([
+                'q' => $search, 'price' => $priceFilter !== 'all' ? $priceFilter : '', 'sort' => $sort !== 'top' ? $sort : '', 'page' => $page > 1 ? (string) $page : '',
+            ], static fn (string $v): bool => $v !== '')) . '#all-items';
+            ?>
+            <nav class="appzone-pager" aria-label="App pages">
+                <?php if ($catalogPage > 1): ?>
+                    <a class="appzone-pager-button" href="<?= e($pageHref($catalogPage - 1)) ?>" rel="prev"><span aria-hidden="true">←</span> Previous</a>
+                <?php else: ?>
+                    <span class="appzone-pager-button is-disabled" aria-disabled="true"><span aria-hidden="true">←</span> Previous</span>
+                <?php endif; ?>
+                <span class="appzone-pager-status">Page <?= (int) $catalogPage ?> of <?= (int) $catalogPages ?></span>
+                <?php if ($catalogPage < $catalogPages): ?>
+                    <a class="appzone-pager-button" href="<?= e($pageHref($catalogPage + 1)) ?>" rel="next">Next <span aria-hidden="true">→</span></a>
+                <?php else: ?>
+                    <span class="appzone-pager-button is-disabled" aria-disabled="true">Next <span aria-hidden="true">→</span></span>
+                <?php endif; ?>
+            </nav>
+        <?php endif; ?>
     <?php endif; ?>
 </section>
