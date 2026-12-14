@@ -2542,3 +2542,4 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-drive-pill .gd-drive-tools { margin-top: 9px; }
 .gd-drive-pill .gd-drive-tool { color: #1f1f1f; }
 .gd-drive-pill .gd-drive-tool .nav-icon { stroke-width: 2.2; }
+.gd-drive-pill.is-active, .gd-drive-pill:hover { background: #f3f4f6; } .gd-drive-pill .gd-drive-tool:hover { background: #e5e7eb; }
