@@ -2505,3 +2505,6 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-trash-button.is-drop { outline: 2px dashed #b3261e; outline-offset: 2px; background: #fce8e6; color: #b3261e; }
 .gd-trash-button .nav-icon { width: 20px; height: 20px; }
 @media (max-width: 1000px) { .gd-trash-button { order: 2; } }
+/* Storage: icon-only New Folder and Upload buttons (name shows on hover) */
+.gd-toolbar .gd-tool { width: 40px; padding: 0; justify-content: center; }
+.gd-toolbar .gd-tool span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
