@@ -60,12 +60,15 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
             </header>
 
             <nav class="gd-tree" aria-label="Drives and folders">
+                <div class="gd-tree-drive-row">
+                <button class="gd-tree-toggle" type="button" data-gd-tree-toggle aria-expanded="true" aria-controls="gd-tree-folders" aria-label="Show or hide folders">▾</button>
                 <a class="gd-tree-drive is-open<?= $selectedFolder === '' ? ' is-active' : '' ?>" href="/storage?drive_id=<?= $driveId ?>" data-gd-drop-root
                    <?= $isDriveOwner ? 'data-gd-drive-rename title="Double-click to rename this drive"' : '' ?>>
                     <span class="gd-drive-badge"><?= $gdIcon('drive') ?></span>
                     <span class="gd-tree-drive-text"><strong><?= e($drive['title']) ?></strong><small><?= e($driveLabel) ?></small></span>
                 </a>
-                <div class="gd-tree-folders">
+                </div>
+                <div class="gd-tree-folders" id="gd-tree-folders" data-gd-tree-folders>
                     <?php foreach ($sortedFolders as $folder): ?>
                         <a class="gd-tree-link<?= $selectedFolder === $folder ? ' is-active' : '' ?><?= $folder === $trashFolder ? ' is-trash' : '' ?>"
                            href="/storage?folder=<?= rawurlencode($folder) ?>&amp;drive_id=<?= $driveId ?>"

@@ -274,6 +274,21 @@ document.addEventListener('change', (event) => {
     });
     markCut();
 
+    // ---------- Expand / collapse My Drive ----------
+    const treeToggle = page.querySelector('[data-gd-tree-toggle]');
+    const treeFolders = page.querySelector('[data-gd-tree-folders]');
+    if (treeToggle && treeFolders) {
+        const setOpen = (open) => {
+            treeFolders.hidden = !open;
+            treeToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            try { localStorage.setItem('onslo-storage-tree-open', open ? '1' : '0'); } catch { /* ignore */ }
+        };
+        let startOpen = true;
+        try { startOpen = localStorage.getItem('onslo-storage-tree-open') !== '0'; } catch { startOpen = true; }
+        setOpen(startOpen);
+        treeToggle.addEventListener('click', () => setOpen(treeFolders.hidden));
+    }
+
     // ---------- Double-click My Drive to rename it ----------
     const driveLink = page.querySelector('[data-gd-drive-rename]');
     const driveForm = page.querySelector('[data-gd-drive-rename-form]');
