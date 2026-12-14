@@ -67,8 +67,8 @@
             <form class="demo-create-form" method="post" action="/admin/demo-users/create">
                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
                 <input type="hidden" name="amount" value="100">
-                <button class="button" type="submit">Add 100 random Demo Host Members &amp; Team Members</button>
-                <small class="field-hint">Can take a minute or two.</small>
+                <button class="button" type="submit">Add Demo Users</button>
+                <small class="field-hint">Adds 100 at a time. Can take a minute or two.</small>
             </form>
             <form class="demo-remove-form" method="post" action="/admin/demo-users/remove" data-confirm="Permanently remove every demo user, their teams, and their private files?">
                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
