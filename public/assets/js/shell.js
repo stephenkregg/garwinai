@@ -12,7 +12,7 @@
     const SNAP_TO_ICONS = 110;
     // Always leave room for the main window.
     const MIN_MAIN = 360;
-    const DEFAULT_WIDTH = 248;
+    const DEFAULT_WIDTH = 212;
     const mobileQuery = window.matchMedia('(max-width: 680px)');
     const toggles = shell.querySelectorAll('[data-sidebar-toggle]');
     const resizer = shell.querySelector('[data-sidebar-resizer]');
@@ -31,6 +31,10 @@
     }, load());
     if (!Array.isArray(state.closed)) {
         state.closed = [];
+    }
+    if (Number(state.width) === 248) {
+        // The old default width: move to the new, narrower default.
+        state.width = DEFAULT_WIDTH;
     }
     const save = () => {
         try {
