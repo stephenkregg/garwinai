@@ -2570,3 +2570,9 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-tree-link.is-trash .gd-tree-icon .nav-icon,
 .gd-item-folder.is-trash .gd-trash-art .nav-icon,
 .gd-trash-button .nav-icon { color: #1a73e8 !important; }
+/* Storage: much bigger trash icons */
+.gd-item-folder.is-trash .gd-trash-art { width: 80%; }
+.gd-item-folder.is-trash .gd-trash-art .nav-icon { width: 92%; height: 92%; }
+.gd-tree-link.is-trash .gd-tree-icon .nav-icon { width: 22px; height: 22px; }
+.gd-trash-button .nav-icon { width: 25px; height: 25px; }
+.gd-items[data-view="list"] .gd-item-folder.is-trash .gd-trash-art { width: 32px; }
