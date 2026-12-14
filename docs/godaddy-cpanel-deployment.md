@@ -219,6 +219,22 @@ The app only ever reads and writes inside the signed-in user's own folders.
 Files uploaded after the switch exist only in R2, so run the copy command
 before switching, not after.
 
+To check the R2 settings at any time (key lengths only, never the keys):
+
+```bash
+php bin/console storage:check-r2
+```
+
+### Admin password
+
+Set or reset the admin password (default account `support@onsloai.com`). The
+password is typed at a hidden prompt, so it is not saved in the shell history:
+
+```bash
+php bin/console admin:set-password
+php bin/console admin:set-password someone@example.com
+```
+
 ## 7. Enable SSL and DNS
 
 - In cPanel SSL/TLS or GoDaddy's SSL control, install and verify the domain
