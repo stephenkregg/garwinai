@@ -60,17 +60,17 @@
     <section class="admin-panel demo-user-panel">
         <div>
             <p class="eyebrow">TEST ACCOUNTS</p>
-            <h2>Create demo users</h2>
-            <p>Demo accounts use reserved <code>.invalid</code> email addresses and random passwords, cannot be mistaken for real users, and are tagged separately from customer accounts.</p>
+            <h2>Add random Demo Host Members &amp; Team Members</h2>
+            <p>Creates realistic test accounts: about 4 in 10 are paid Host Members with their own team, most teams get Team Members who joined them, and the rest are free members (a few cancelled a paid plan). Names and sign-up dates are random. Demo accounts use reserved <code>.invalid</code> email addresses and random passwords, so they can't be mistaken for real users and never receive email.</p>
         </div>
         <form class="demo-create-form" method="post" action="/admin/demo-users/create">
             <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
             <label for="demo-amount">Number to add</label>
             <div class="demo-create-controls">
-                <input id="demo-amount" type="number" name="amount" min="1" max="100" value="5" required>
-                <button class="button" type="submit">Add demo users</button>
+                <input id="demo-amount" type="number" name="amount" min="1" max="100" value="100" required>
+                <button class="button" type="submit">Add 100 random Demo Host Members &amp; Team Members</button>
             </div>
-            <small class="field-hint">Add 1–100 accounts per request.</small>
+            <small class="field-hint">Add 1–100 accounts per request. 100 accounts can take a minute or two.</small>
         </form>
     </section>
 
@@ -97,13 +97,15 @@
         <?php else: ?>
             <div class="table-wrap">
                 <table class="admin-table">
-                    <thead><tr><th>Name</th><th>Email</th><th>Created</th></tr></thead>
+                    <thead><tr><th>Name</th><th>Email</th><th>Plan</th><th>Team</th><th>Joined</th></tr></thead>
                     <tbody>
                     <?php foreach ($demoUsers as $demoUser): ?>
                         <tr>
                             <td><?= e($demoUser['first_name'] . ' ' . $demoUser['last_name']) ?></td>
                             <td><code><?= e($demoUser['email']) ?></code></td>
-                            <td><?= e($demoUser['created_at']) ?></td>
+                            <td><?= e($demoUser['plan']) ?><?= $demoUser['membership_status'] === 'canceled' ? ' <span class="demo-tag">cancelled</span>' : '' ?></td>
+                            <td><?= e(match ($demoUser['team_role']) { 'host' => 'Host', 'member' => 'Team Member', default => '—' }) ?></td>
+                            <td><?= e(substr($demoUser['created_at'], 0, 10)) ?></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>

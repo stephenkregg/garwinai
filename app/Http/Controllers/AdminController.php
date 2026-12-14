@@ -183,8 +183,18 @@ final class AdminController
             if ($amount === false) {
                 throw new InvalidArgumentException('Enter a whole number between 1 and 100.');
             }
-            $created = $this->demoUsers()->create($amount);
-            set_flash_message('success', "Created {$created} demo user accounts.");
+            if (function_exists('set_time_limit')) {
+                @set_time_limit(600);
+            }
+            $stats = $this->demoUsers()->createRealistic($amount);
+            set_flash_message('success', sprintf(
+                'Created %d demo users: %d paid Host Members, %d Team Members, %d free members, and %d who cancelled a paid plan.',
+                $stats['created'],
+                $stats['hosts'],
+                $stats['members'],
+                $stats['free'],
+                $stats['cancelled']
+            ));
         } catch (InvalidArgumentException | RuntimeException $exception) {
             set_flash_message('error', $exception->getMessage());
         }

@@ -2101,7 +2101,7 @@ $pdo->prepare('DELETE FROM admin_users WHERE user_id = :user_id')->execute(['use
 $demoUsers = new DemoUserService($pdo, $registration, $storage);
 assertTrue($demoUsers->create(3) === 3 && $demoUsers->count() === 3, 'Admin demo-user creation must create the requested count.');
 assertTrue(
-    count(array_filter($demoUsers->list(), static fn (array $demo): bool => str_ends_with($demo['email'], '@example.invalid'))) === 3,
+    count(array_filter($demoUsers->list(), static fn (array $demo): bool => str_ends_with($demo['email'], '@demo.invalid'))) === 3,
     'Demo accounts must use reserved non-deliverable email addresses.'
 );
 assertTrue($demoUsers->removeAll() === 3 && $demoUsers->count() === 0, 'Removing demo users must delete all and only marked demo accounts.');

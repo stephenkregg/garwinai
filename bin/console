@@ -109,6 +109,23 @@ if ($command === 'admin:set-password') {
     exit(0);
 }
 
+if ($command === 'demo:seed') {
+    // Adds realistic demo accounts (paid Host Members with teams, Team Members, and free members).
+    $amount = (int) ($argv[2] ?? 100);
+    $storage = new App\Services\StorageProvisioner(dirname(__DIR__));
+    $registration = new App\Services\RegistrationService($pdo, new App\Services\UserIdGenerator($pdo), $storage);
+    $stats = (new App\Services\DemoUserService($pdo, $registration, $storage))->createRealistic($amount);
+    fwrite(STDOUT, sprintf(
+        "Created %d demo users: %d paid Host Members, %d Team Members, %d free members, %d who cancelled a paid plan.\n",
+        $stats['created'],
+        $stats['hosts'],
+        $stats['members'],
+        $stats['free'],
+        $stats['cancelled']
+    ));
+    exit(0);
+}
+
 if ($command === 'storage:check-r2') {
     // Checks the Cloudflare R2 settings in .env and whether every drive has its folder in the bucket.
     // Shows only the length of each key, never the key itself.
@@ -264,5 +281,5 @@ if ($command === 'storage:copy-to-r2') {
     exit($skipped > 0 ? 1 : 0);
 }
 
-fwrite(STDERR, "Usage: php bin/console migrate|key:generate|admin:bootstrap|admin:set-password [email]|storage:check-r2|storage:copy-to-r2 [--dry-run] [--folders-only [--reset-usage]]\n");
+fwrite(STDERR, "Usage: php bin/console migrate|key:generate|admin:bootstrap|admin:set-password [email]|demo:seed [count]|storage:check-r2|storage:copy-to-r2 [--dry-run] [--folders-only [--reset-usage]]\n");
 exit(2);
