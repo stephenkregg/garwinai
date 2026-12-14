@@ -194,7 +194,7 @@ if ($navigation !== null) {
                     <?= $navRow('/storage', 'Storage', 'storage', null, null, $isActive('/storage')) ?>
                     <?= $item('team') ?>
                     <?php if ($user['is_admin']): ?>
-                        <?= $navRow('/admin', 'Admin', 'lock', null, null, $isActive('/admin')) ?>
+                        <?= $navRow('/admin', 'Super Admin', 'lock', null, null, $isActive('/admin')) ?>
                     <?php endif; ?>
                     <?= $navRow('/help', 'Help', 'help', null, null, $isActive('/help')) ?>
                     <?= $navRow('/settings', 'Settings', 'gear', null, null, $isActive('/settings')) ?>
