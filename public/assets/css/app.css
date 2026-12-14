@@ -2660,3 +2660,9 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-drive-badge .nav-icon { width: 21px !important; height: 21px !important; }
 .gd-drive-pill { padding-right: 4px !important; }
 .gd-tree-drive-row .gd-tree-drive-text small { font-size: 9px !important; letter-spacing: -.01em; }
+/* Team: purple icon with white symbol */
+.module-pane-team .module-pane-identity > .icon-tile, .team-page .page-heading .icon-tile { background: #7c3aed !important; color: #fff !important; }
+.module-pane-team .module-pane-identity > .icon-tile .icon-tile-svg, .team-page .page-heading .icon-tile .icon-tile-svg { stroke: #fff !important; }
+/* Messenger: orange icon with white symbol */
+.module-pane-messenger .module-pane-identity > .icon-tile { background: #f97316 !important; color: #fff !important; }
+.module-pane-messenger .module-pane-identity > .icon-tile .icon-tile-svg { stroke: #fff !important; }
