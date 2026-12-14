@@ -274,6 +274,29 @@ document.addEventListener('change', (event) => {
     });
     markCut();
 
+    // ---------- Double-click My Drive to rename it ----------
+    const driveLink = page.querySelector('[data-gd-drive-rename]');
+    const driveForm = page.querySelector('[data-gd-drive-rename-form]');
+    if (driveLink && driveForm) {
+        let clickTimer = 0;
+        driveLink.addEventListener('click', (event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) { return; }
+            event.preventDefault();
+            window.clearTimeout(clickTimer);
+            if (event.detail > 1) { return; }
+            clickTimer = window.setTimeout(() => { window.location.href = driveLink.href; }, 260);
+        });
+        driveLink.addEventListener('dblclick', async (event) => {
+            event.preventDefault();
+            window.clearTimeout(clickTimer);
+            const titleInput = driveForm.querySelector('input[name="title"]');
+            const name = await askName('Rename drive', titleInput.value, 'Up to 64 characters. Your drive ID stays the same.', false);
+            if (!name || name === titleInput.value) { return; }
+            titleInput.value = name.slice(0, 64);
+            driveForm.submit();
+        });
+    }
+
     // ---------- Views ----------
     page.querySelectorAll('[data-gd-view]').forEach((button) => {
         button.addEventListener('click', () => {

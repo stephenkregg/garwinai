@@ -60,7 +60,8 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
             </header>
 
             <nav class="gd-tree" aria-label="Drives and folders">
-                <a class="gd-tree-drive is-open<?= $selectedFolder === '' ? ' is-active' : '' ?>" href="/storage?drive_id=<?= $driveId ?>" data-gd-drop-root>
+                <a class="gd-tree-drive is-open<?= $selectedFolder === '' ? ' is-active' : '' ?>" href="/storage?drive_id=<?= $driveId ?>" data-gd-drop-root
+                   <?= $isDriveOwner ? 'data-gd-drive-rename title="Double-click to rename this drive"' : '' ?>>
                     <span class="gd-drive-badge"><?= $gdIcon('drive') ?></span>
                     <span class="gd-tree-drive-text"><strong><?= e($drive['title']) ?></strong><small><?= e($driveLabel) ?></small></span>
                 </a>
@@ -255,16 +256,11 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
             <?php endif; ?>
 
             <?php if ($isDriveOwner): ?>
-                <details class="gd-team-access gd-drive-settings">
-                    <summary>Rename drive</summary>
-                    <form class="gd-drive-rename" method="post" action="/storage/drives/rename">
-                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                        <input type="hidden" name="drive_id" value="<?= $driveId ?>">
-                        <label for="drive-title">Drive name (shown above <?= e($driveLabel) ?>)</label>
-                        <input id="drive-title" type="text" name="title" value="<?= e($drive['title']) ?>" maxlength="64" required>
-                        <button class="button button-small" type="submit">Rename drive</button>
-                    </form>
-                </details>
+                <form method="post" action="/storage/drives/rename" hidden data-gd-drive-rename-form>
+                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                    <input type="hidden" name="drive_id" value="<?= $driveId ?>">
+                    <input type="hidden" name="title" value="<?= e($drive['title']) ?>">
+                </form>
             <?php endif; ?>
         </div>
     </div>
