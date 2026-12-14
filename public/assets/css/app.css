@@ -2591,3 +2591,7 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .app-shell:not(.sidebar-collapsed) .sidebar-create .create-menu, .app-shell:not(.sidebar-collapsed) .sidebar-create .create-menu-trigger { width: 100% !important; } .app-shell:not(.sidebar-collapsed) .sidebar-create .create-menu-trigger { justify-content: center !important; }
 .sidebar .sidebar-brand img { height: 24px !important; max-width: 160px; }
 .sidebar .sidebar-brand img { height: 22px !important; }
+/* Left menu: bigger links and icons */
+.app-shell:not(.sidebar-collapsed) .sidebar-nav .nav-link { font-size: 15px; padding: 10px 10px; gap: 12px; }
+.sidebar-nav .nav-link .icon-tile { width: 26px; height: 26px; }
+.sidebar-nav .nav-link .icon-tile-svg { width: 21px; height: 21px; }
