@@ -135,6 +135,11 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
                     <label class="visually-hidden" for="storage-search">Search</label>
                     <input id="storage-search" type="search" name="q" value="<?= e($searchQuery) ?>" placeholder="<?= $selectedFolder !== '' ? 'Search in ' . e($selectedFolder) : 'Search folders' ?>" data-gd-search>
                 </form>
+                <?php if (in_array($trashFolder, $folders, true)): ?>
+                    <a class="gd-trash-button<?= $selectedFolder === $trashFolder ? ' is-active' : '' ?>" href="/storage?folder=<?= rawurlencode($trashFolder) ?>&amp;drive_id=<?= $driveId ?>#gd-big"
+                       title="Trash Bin (drag files here to delete)" aria-label="Open the Trash Bin"
+                       data-gd-item="folder" data-name="<?= e($trashFolder) ?>" data-default="1" data-perms="<?= e(implode(',', $folderAccess[$trashFolder] ?? [])) ?>" data-gd-drop><?= $gdIcon('trash') ?></a>
+                <?php endif; ?>
                 <div class="gd-views" role="group" aria-label="View">
                     <?php foreach ($views as $viewKey => $viewName): ?>
                         <button type="button" class="gd-view-button<?= $storageView === $viewKey ? ' is-active' : '' ?>" data-gd-view="<?= $viewKey ?>"
@@ -281,6 +286,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
         <button type="button" role="menuitem" data-gd-act="newfolder"><?= $gdIcon('folder-plus') ?>New Folder</button>
         <button type="button" role="menuitem" data-gd-act="rename"><?= $gdIcon('pencil') ?>Rename</button>
         <button type="button" role="menuitem" data-gd-act="delete" class="is-danger"><?= $gdIcon('trash') ?><span data-gd-delete-label>Delete</span></button>
+        <button type="button" role="menuitem" data-gd-act="emptytrash" class="is-danger"><?= $gdIcon('trash') ?>Empty Trash</button>
         <hr data-gd-sep="props">
         <button type="button" role="menuitem" data-gd-act="properties"><?= $gdIcon('info') ?>Properties</button>
     </div>

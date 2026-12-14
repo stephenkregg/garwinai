@@ -164,6 +164,10 @@ document.addEventListener('change', (event) => {
             submit({ op: 'file_delete', folder: currentFolder, file: t.name });
         },
         properties(t) { openProperties(t); },
+        emptytrash() {
+            confirmBox('Empty Trash?', 'Everything in the Trash Bin will be deleted forever. This can\'t be undone.', 'Empty Trash')
+                .then((ok) => { if (ok) { submit({ op: 'empty_trash', folder: trash }); } });
+        },
     };
 
     // ---------- Right-click menu ----------
@@ -206,6 +210,16 @@ document.addEventListener('change', (event) => {
         setItem('rename', isItem, isItem && has(t, 'rename') && !t.isDefault);
         setItem('delete', isItem, isItem && has(t, 'delete') && !t.isDefault);
         menu.querySelector('[data-gd-delete-label]').textContent = isFile && currentFolder === trash ? 'Delete forever' : 'Delete';
+        const isTrash = isFolder && t.name === trash;
+        setItem('emptytrash', isTrash, isTrash && has(t, 'delete'));
+        if (isTrash) {
+            setItem('cut', false, false);
+            setItem('copy', false, false);
+            setItem('duplicate', false, false);
+            setItem('rename', false, false);
+            setItem('delete', false, false);
+            setItem('paste', false, false);
+        }
         menu.querySelector('[data-gd-sep="props"]').hidden = !isItem;
         setItem('properties', isItem, true);
         menu.hidden = false;
