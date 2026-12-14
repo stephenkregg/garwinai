@@ -27,7 +27,7 @@ final class SystemHealthService
         2 => ['key' => 'yellow', 'label' => 'Warning', 'summary' => 'Application is online, but things are being left waiting.'],
         3 => ['key' => 'orange', 'label' => 'Serious', 'summary' => 'Application is online, but people have been waiting days for a reply.'],
         4 => ['key' => 'red', 'label' => 'Critical', 'summary' => 'Critical problems need fixing now.'],
-        5 => ['key' => 'black', 'label' => 'Offline', 'summary' => 'Website is offline.'],
+        5 => ['key' => 'black', 'label' => 'Offline', 'summary' => 'Website is offline. Visitors can\'t use it.'],
     ];
 
     private const DOMAIN = 'onsloai.com';
@@ -50,6 +50,11 @@ final class SystemHealthService
         $add = static function (int $level, string $title, string $detail, string $fixUrl) use (&$issues): void {
             $issues[] = ['level' => $level, 'title' => $title, 'detail' => $detail, 'fix_url' => $fixUrl];
         };
+
+        // Black: the admin has turned the website off.
+        if ((new SiteStatusService($this->pdo, $this->projectRoot))->isOffline()) {
+            $add(5, 'Website is offline', 'Visitors see a "back soon" page. Use Go online below to turn it back on.', '/admin?section=overview#website-status');
+        }
 
         // Red: missing files the site needs.
         $missing = [];

@@ -24,6 +24,7 @@ final class AdminController
     public const SECTIONS = [
         'overview' => ['System Overview', 'admin', true],
         'members' => ['Members', 'users', false],
+        'plans' => ['Plans & Prices', 'billing', true],
         'tickets' => ['Support Tickets', 'help', false],
         'remote' => ['Remote View', 'eye', false],
         'financial' => ['Financial', 'billing', false],
@@ -43,6 +44,9 @@ final class AdminController
         $configs = $this->integrationConfigs();
         $launch = $this->launchService($configs);
         $section = (string) ($_GET['section'] ?? 'overview');
+        if ($section === 'plans') {
+            redirect('/admin/settings?tab=plans');
+        }
         if (!array_key_exists($section, self::SECTIONS)) {
             $section = 'overview';
         }
@@ -64,6 +68,16 @@ final class AdminController
             'terminalHistory' => $section === 'terminal' ? array_reverse((array) ($_SESSION['_admin_terminal'] ?? [])) : [],
             'terminalCommands' => \App\Services\AdminTerminalService::COMMANDS,
             'pinIsSet' => (new \App\Services\AdminPinService(app_db()))->isSet(),
+            'site' => $section === 'overview' ? (function (): array {
+                $status = new \App\Services\SiteStatusService(app_db(), dirname(__DIR__, 3));
+
+                return [
+                    'offline' => $status->isOffline(),
+                    'offline_since' => $status->offlineSince(),
+                    'last_update' => $status->lastUpdate(),
+                    'can_update' => $status->canUpdate(),
+                ];
+            })() : null,
             'user' => $admin,
             'sections' => self::SECTIONS,
             'section' => $section,
@@ -95,6 +109,43 @@ final class AdminController
             'now' => gmdate('Y-m-d H:i:s'),
             'events' => (new \App\Services\ActivityFeedService(app_db()))->since($since, 100),
         ], JSON_THROW_ON_ERROR);
+    }
+
+    public function setSiteStatus(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        try {
+            (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
+            $offline = ($_POST['status'] ?? '') === 'offline';
+            (new \App\Services\SiteStatusService(app_db(), dirname(__DIR__, 3)))->setOffline($offline);
+            $this->auditSafely((int) $admin['id'], 'site.' . ($offline ? 'offline' : 'online'), 'Website turned ' . ($offline ? 'offline' : 'online'));
+            set_flash_message('success', $offline
+                ? 'The website is now OFFLINE. Visitors see a "back soon" page; you can still use everything.'
+                : 'The website is back ONLINE.');
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin?section=overview');
+    }
+
+    public function startUpdate(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        try {
+            (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
+            (new \App\Services\SiteStatusService(app_db(), dirname(__DIR__, 3)))->startUpdate();
+            $this->auditSafely((int) $admin['id'], 'site.update', 'Started an update from GitHub');
+            set_flash_message('success', 'Update started. It usually takes 1–3 minutes; refresh this page to see the new "Last updated" time.');
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin?section=overview');
     }
 
     public function runTerminal(): void

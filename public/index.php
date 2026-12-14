@@ -172,6 +172,8 @@ $router->post('/admin/appzone/create', [$appZone, 'create']);
 $router->post('/admin/appzone/publish', [$appZone, 'togglePublished']);
 $router->get('/admin', [$admin, 'index']);
 $router->get('/admin/console/feed', [$admin, 'consoleFeed']);
+$router->post('/admin/site-status', [$admin, 'setSiteStatus']);
+$router->post('/admin/update', [$admin, 'startUpdate']);
 $router->post('/admin/terminal/run', [$admin, 'runTerminal']);
 $router->post('/admin/terminal/clear', [$admin, 'clearTerminal']);
 $router->post('/admin/pin', [$admin, 'setPin']);
@@ -187,4 +189,19 @@ $router->post('/admin/demo-apps/remove', [$admin, 'removeDemoApps']);
 $router->post('/admin/membership-plans', [$admin, 'saveMembershipPlan']);
 
 $path = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+
+// Offline mode: visitors see a "back soon" page; admins can still sign in and use everything.
+$offlineAllowed = is_string($path) && (
+    in_array($path, ['/login', '/logout', '/webhooks/stripe'], true) || str_starts_with($path, '/admin')
+);
+if (!$offlineAllowed && (new App\Services\SiteStatusService(app_db(), dirname(__DIR__)))->isOffline()) {
+    $offlineUser = current_user();
+    if ($offlineUser === null || !$offlineUser['is_admin']) {
+        http_response_code(503);
+        header('Retry-After: 1800');
+        require dirname(__DIR__) . '/resources/views/offline.php';
+        exit;
+    }
+}
+
 $router->dispatch((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), is_string($path) ? $path : '/');

@@ -56,6 +56,49 @@
                 </details>
             </section>
 
+            <section class="admin-panel site-panel" id="website-status">
+                <div class="site-panel-row">
+                    <div>
+                        <p class="eyebrow">WEBSITE</p>
+                        <h2><span class="health-dot <?= $site['offline'] ? 'health-black' : 'health-dark-green' ?>"></span> <?= $site['offline'] ? 'Offline' : 'Online' ?></h2>
+                        <p><?= $site['offline'] ? 'Visitors see a "back soon" page since ' . e((string) $site['offline_since']) . ' UTC. You can still use everything.' : 'Everyone can use the website.' ?></p>
+                    </div>
+                    <form class="site-action" method="post" action="/admin/site-status" data-confirm="<?= $site['offline'] ? 'Turn the website back ON for everyone?' : 'Turn the website OFF? Visitors will see a back soon page.' ?>">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <input type="hidden" name="status" value="<?= $site['offline'] ? 'online' : 'offline' ?>">
+                        <input class="pin-input" type="password" name="pin" inputmode="numeric" maxlength="4" pattern="\d{4}" required placeholder="PIN" aria-label="Admin PIN">
+                        <button class="button <?= $site['offline'] ? '' : 'button-danger' ?>" type="submit"><?= $site['offline'] ? 'Go online' : 'Go offline' ?></button>
+                    </form>
+                </div>
+                <div class="site-panel-row">
+                    <div>
+                        <p class="eyebrow">LAST UPDATED</p>
+                        <?php if ($site['last_update'] !== null): ?>
+                            <h2><?= e(date('M j, Y g:i A', (int) strtotime($site['last_update']['deployed_at'] . ' UTC'))) ?> <small>(<?= e($site['last_update']['deployed_at']) ?> UTC)</small></h2>
+                            <p>Version <code><?= e($site['last_update']['commit']) ?></code> · <?= e($site['last_update']['message']) ?></p>
+                        <?php else: ?>
+                            <h2>Not recorded yet</h2>
+                            <p>The date and time appear here after the next update.</p>
+                        <?php endif; ?>
+                    </div>
+                    <?php if ($site['can_update']): ?>
+                        <form class="site-action" method="post" action="/admin/update" data-confirm="Update the website with the newest version from GitHub?">
+                            <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                            <input class="pin-input" type="password" name="pin" inputmode="numeric" maxlength="4" pattern="\d{4}" required placeholder="PIN" aria-label="Admin PIN">
+                            <button class="button" type="submit">Update</button>
+                        </form>
+                    <?php else: ?>
+                        <div class="site-action site-action-note">
+                            <button class="button" type="button" disabled>Update</button>
+                            <small>Needs a GitHub token in <code>.env</code> (<code>GITHUB_DEPLOY_TOKEN</code>).</small>
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <?php if (!$pinIsSet): ?>
+                    <p class="field-hint">These buttons need your Admin PIN. Create it on the <a href="/admin?section=terminal">Terminal</a> page first.</p>
+                <?php endif; ?>
+            </section>
+
             <section class="admin-summary-grid">
                 <article class="admin-summary-card">
                     <span class="detail-label">Launch checklist</span>

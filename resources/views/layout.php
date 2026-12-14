@@ -131,7 +131,11 @@ if ($navigation !== null) {
         ]],
     ];
     if ($moduleKey === 'admin') {
-        $adminSection = $currentPath === '/admin' ? (string) ($_GET['section'] ?? 'overview') : 'settings';
+        $adminSection = match (true) {
+            $currentPath === '/admin' => (string) ($_GET['section'] ?? 'overview'),
+            $currentPath === '/admin/settings' && ($_GET['tab'] ?? '') === 'plans' => 'plans',
+            default => 'settings',
+        };
         $adminLinks = [];
         foreach (App\Http\Controllers\AdminController::SECTIONS as $sectionKey => [$sectionLabel, $sectionIcon, $sectionReady]) {
             $adminLinks[] = [

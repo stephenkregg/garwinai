@@ -44,6 +44,12 @@ jobs:
       - name: Check PHP files for syntax errors
         run: find app bin public bootstrap.php index.php database -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
 
+      - name: Record the update date and version (shown in Admin → System Overview)
+        run: |
+          jq -n --arg commit "$GITHUB_SHA" --arg message "$(git log -1 --pretty=%s)" \
+                --arg deployed_at "$(date -u +'%Y-%m-%d %H:%M:%S')" \
+                '{commit: $commit, message: $message, deployed_at: $deployed_at}' > deploy-info.json
+
       - name: Upload to GoDaddy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:

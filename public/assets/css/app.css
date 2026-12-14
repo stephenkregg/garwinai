@@ -1735,3 +1735,19 @@ img, svg { max-width: 100%; }
 .demo-tool p { color: var(--muted); font-size: 12px; }
 .demo-tool .demo-create-form, .demo-tool .demo-remove-form { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .demo-tool .button[disabled] { opacity: .45; cursor: not-allowed; }
+.admin-panel.site-panel { display: block; }
+.site-panel-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #f0f1f3; }
+.site-panel-row:last-of-type { border-bottom: 0; }
+.site-panel-row h2 { display: flex; align-items: center; gap: 8px; margin: 2px 0; font-size: 18px; }
+.site-panel-row h2 small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.site-panel-row p { margin: 0; color: var(--muted); font-size: 12px; }
+.site-action { display: flex; align-items: center; gap: 8px; flex: none; }
+.site-action-note { flex-direction: column; align-items: flex-end; }
+.site-action-note small { color: var(--muted); font-size: 11px; }
+.pin-input { width: 72px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; text-align: center; letter-spacing: .25em; }
+body.offline-page { min-height: 100vh; display: grid; place-items: center; margin: 0; background: #f6f7f9; }
+.offline-card { max-width: 440px; padding: 40px 32px; border: 1px solid #e5e7eb; border-radius: 18px; background: #fff; text-align: center; }
+.offline-logo { width: 180px; height: auto; }
+.offline-card h1 { margin: 22px 0 8px; font-size: 24px; }
+.offline-card p { margin: 0 0 20px; color: #6b7280; }
+.offline-admin-link { color: #9ca3af; font-size: 12px; }
