@@ -19,8 +19,63 @@ final class PlatformLaunchService
     ) {
     }
 
-    /** @return list<array{key: string, label: string, ready: bool, detail: string, fix: string, required: bool}> */
+    /**
+     * The launch checklist: Claude for the Assistant, Stripe for subscription payments,
+     * and Cloudflare R2 for User Storage Drives. All three must be ready to launch.
+     *
+     * @return list<array{key: string, label: string, ready: bool, detail: string, fix: string, required: bool}>
+     */
     public function requirements(): array
+    {
+        $providers = [];
+        foreach ($this->integrations->statuses() as $provider) {
+            $providers[$provider['key']] = $provider;
+        }
+
+        $requirements = [];
+        foreach ([
+            'claude' => ['Claude API credentials for Assistant', 'Claude (Anthropic)'],
+            'stripe' => ['Stripe subscription payments', 'Stripe'],
+        ] as $key => [$label, $name]) {
+            $provider = $providers[$key] ?? ['configured' => false, 'verified_at' => null, 'last_test_message' => null];
+            $verified = $provider['configured'] && $provider['verified_at'] !== null;
+            $requirements[] = [
+                'key' => $key,
+                'label' => $label,
+                'ready' => $verified,
+                'detail' => !$provider['configured']
+                    ? 'Enter the ' . $name . ' credentials below.'
+                    : ($verified
+                        ? (string) ($provider['last_test_message'] ?? 'Connection verified.')
+                        : 'Save the credentials and select Save & verify.'),
+                'fix' => 'Enter the ' . $name . ' credentials in the card below, then select Save & verify. If the test fails, check the key is live and has the right permissions in the ' . $name . ' dashboard.',
+                'required' => true,
+            ];
+        }
+
+        $driver = strtolower(trim((string) Env::get('APP_STORAGE_DRIVER', 'local')));
+        $storage = $driver === 'r2' ? $this->storage->readiness($this->pdo) : null;
+        $requirements[] = [
+            'key' => 'cloudflare_r2',
+            'label' => 'Cloudflare R2 for User Storage Drives',
+            'ready' => $storage !== null && $storage['ready'],
+            'detail' => $storage === null
+                ? 'User storage is not using Cloudflare R2 yet (APP_STORAGE_DRIVER is "' . ($driver === '' ? 'local' : $driver) . '").'
+                : $storage['detail'],
+            'fix' => 'Add R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET to the server .env, run php bin/console storage:check-r2, then set APP_STORAGE_DRIVER=r2. See docs/godaddy-cpanel-deployment.md.',
+            'required' => true,
+        ];
+
+        return $requirements;
+    }
+
+    /**
+     * Server health checks shown under the launch checklist. They help spot deployment problems
+     * (such as pending migrations) but do not block launch.
+     *
+     * @return list<array{key: string, label: string, ready: bool, detail: string, fix: string, required: bool}>
+     */
+    public function serverChecks(): array
     {
         $missingExtensions = [];
         foreach (['pdo', 'mbstring', 'session', 'curl', 'openssl', 'simplexml'] as $extension) {
@@ -49,7 +104,6 @@ final class PlatformLaunchService
         $documentRoot = realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
         $publicRoot = realpath(dirname(__DIR__, 2) . '/public');
         $webRootReady = $documentRoot !== false && $documentRoot === $publicRoot;
-        $storageReadiness = $this->storage->readiness($this->pdo);
         $dependenciesReady = is_file(dirname(__DIR__, 2) . '/vendor/autoload.php')
             && is_file(dirname(__DIR__, 2) . '/public/assets/css/bootstrap.min.css')
             && is_file(dirname(__DIR__, 2) . '/public/assets/js/admin.js');
@@ -101,14 +155,6 @@ final class PlatformLaunchService
                 'required' => true,
             ],
             [
-                'key' => 'private_storage',
-                'label' => 'Private storage',
-                'ready' => $storageReadiness['ready'],
-                'detail' => $storageReadiness['detail'],
-                'fix' => $storageReadiness['fix'],
-                'required' => true,
-            ],
-            [
                 'key' => 'app_key',
                 'label' => 'Credential encryption key',
                 'ready' => $this->cipher->isConfigured(),
@@ -140,54 +186,12 @@ final class PlatformLaunchService
                 'fix' => 'Set APP_DEBUG=false in the server environment and restart the application before launch.',
                 'required' => true,
             ],
-            [
-                'key' => 'database_storage_api',
-                'label' => 'Optional database-backed Storage API',
-                'ready' => strtolower(trim((string) Env::get('APP_STORAGE_DRIVER', 'local'))) !== 'database'
-                    || $storageReadiness['ready'],
-                'detail' => strtolower(trim((string) Env::get('APP_STORAGE_DRIVER', 'local'))) === 'database'
-                    ? 'Database-backed file storage is selected.'
-                    : 'Optional; the current storage driver remains active.',
-                'fix' => 'To store uploaded file contents in the application database, back up data and set APP_STORAGE_DRIVER=database. This item is optional and does not block launch.',
-                'required' => false,
-            ],
         ];
 
-        foreach ($this->integrations->statuses() as $provider) {
-            $verified = $provider['configured'] && $provider['verified_at'] !== null;
-            $detail = !$provider['configured']
-                ? 'Complete all credential fields.'
-                : ($verified
-                    ? (string) ($provider['last_test_message'] ?? 'Provider connection verified.')
-                    : 'Save credentials and run a live connection test.');
-            $requirements[] = [
-                'key' => $provider['key'],
-                'label' => match ($provider['key']) {
-                    'openai' => 'Assistant API (OpenAI) connection',
-                    'claude' => 'Claude API credentials for Assistant',
-                    'cloudflare_r2' => 'Cloudflare R2 credentials for User Storage Drives',
-                    'stripe' => 'Stripe credentials for subscription billing',
-                    'twilio' => 'Twilio SMS for phone invitations',
-                    default => $provider['label'] . ' connection',
-                },
-                'ready' => $verified,
-                'detail' => $detail,
-                'fix' => 'Enter/update the ' . $provider['label'] . ' credentials below, then select Save & verify. Check the provider account permissions and verified sender/domain settings if the test fails.',
-                'required' => true,
-            ];
+        foreach ($requirements as &$check) {
+            $check['required'] = false;
         }
-
-        $connectReady = Env::bool('APP_STRIPE_CONNECT_ENABLED');
-        $requirements[] = [
-            'key' => 'stripe_connect_payouts',
-            'label' => 'Stripe Connect developer payouts',
-            'ready' => $connectReady,
-            'detail' => $connectReady
-                ? 'The Stripe Connect setup flag is enabled; developer payout processing is not implemented.'
-                : 'Stripe Connect setup is not marked complete. Developer payout processing is not implemented.',
-            'fix' => 'Configure and verify Stripe Connect transfers, implement and test the developer payout flow, then set APP_STRIPE_CONNECT_ENABLED=true to mark setup complete.',
-            'required' => true,
-        ];
+        unset($check);
 
         return $requirements;
     }

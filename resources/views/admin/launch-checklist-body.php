@@ -2,7 +2,7 @@
     <div>
         <p class="eyebrow">PLATFORM READINESS</p>
         <h2>Launch checklist</h2>
-        <p>Check runtime, deployment, storage, security, and provider requirements. Expand “How to fix” on any failed item for remediation steps. Provider credentials are encrypted before database storage and never shown again.</p>
+        <p>Three things must be ready to launch: Claude for the Assistant, Stripe for subscription payments, and Cloudflare R2 for User Storage Drives. Expand “How to fix” on any item that isn’t ready. Credentials are encrypted before they are stored and are never shown again.</p>
     </div>
     <span class="launch-count"><?= e((string) count(array_filter($requirements, static fn (array $requirement): bool => $requirement['required'] && $requirement['ready']))) ?> / <?= e((string) count(array_filter($requirements, static fn (array $requirement): bool => $requirement['required']))) ?> required ready</span>
 </div>
@@ -26,8 +26,14 @@
     <?php endforeach; ?>
 </div>
 
+<?php
+$launchProviderKeys = ['claude', 'stripe'];
+$otherProviderKeys = array_values(array_diff(array_keys($providerDefinitions), [...$launchProviderKeys, 'cloudflare_r2']));
+$renderProviderCards = static function (array $keys) use ($providerDefinitions, $providerStatuses, $csrfToken): void {
+?>
 <div class="provider-grid">
-    <?php foreach ($providerDefinitions as $providerKey => $definition): ?>
+    <?php foreach ($keys as $providerKey): ?>
+        <?php $definition = $providerDefinitions[$providerKey]; ?>
         <?php $status = $providerStatuses[$providerKey]; ?>
         <article class="provider-card">
             <div class="provider-card-heading">
@@ -84,6 +90,44 @@
         </article>
     <?php endforeach; ?>
 </div>
+<?php
+};
+$renderProviderCards($launchProviderKeys);
+?>
+
+<div class="launch-storage-note">
+    <strong>Cloudflare R2</strong>
+    <p>R2 keys are kept in the server <code>.env</code> file, not here. Check them in Terminal with <code>php bin/console storage:check-r2</code>.</p>
+</div>
+
+<details class="launch-more">
+    <summary>Server health <span><?= e((string) count(array_filter($serverChecks ?? [], static fn (array $check): bool => $check['ready']))) ?> / <?= e((string) count($serverChecks ?? [])) ?> OK · does not block launch</span></summary>
+    <div class="requirements-list">
+        <?php foreach ($serverChecks ?? [] as $check): ?>
+            <div class="requirement-row">
+                <span class="requirement-icon <?= $check['ready'] ? 'ready' : '' ?>"><?= $check['ready'] ? '✓' : '•' ?></span>
+                <div class="requirement-copy">
+                    <strong><?= e($check['label']) ?></strong>
+                    <span><?= e($check['detail']) ?></span>
+                    <?php if (!$check['ready']): ?>
+                        <details class="requirement-fix">
+                            <summary>How to fix</summary>
+                            <p><?= e($check['fix']) ?></p>
+                        </details>
+                    <?php endif; ?>
+                </div>
+                <span class="requirement-status"><?= $check['ready'] ? 'OK' : 'Check' ?></span>
+            </div>
+        <?php endforeach; ?>
+    </div>
+</details>
+
+<?php if ($otherProviderKeys !== []): ?>
+<details class="launch-more">
+    <summary>Other integrations <span>OpenAI, email, SMS · optional</span></summary>
+    <?php $renderProviderCards($otherProviderKeys); ?>
+</details>
+<?php endif; ?>
 
 <div class="launch-action-panel">
     <div>

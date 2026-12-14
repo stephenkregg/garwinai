@@ -1205,14 +1205,16 @@ foreach ($launchIntegrationRequirements as $requirement) {
     }
 }
 assertTrue(
-    count($launchIntegrationChecks) === 3
+    count($launchIntegrationRequirements) === 3
+        && count($launchIntegrationChecks) === 3
         && $launchIntegrationChecks['stripe']['ready']
         && $launchIntegrationChecks['claude']['ready']
-        && $launchIntegrationChecks['cloudflare_r2']['ready']
-        && str_contains($launchIntegrationChecks['stripe']['label'], 'subscription billing')
+        && !$launchIntegrationChecks['cloudflare_r2']['ready']
+        && str_contains($launchIntegrationChecks['cloudflare_r2']['detail'], 'not using Cloudflare R2')
+        && str_contains($launchIntegrationChecks['stripe']['label'], 'subscription payments')
         && str_contains($launchIntegrationChecks['claude']['label'], 'Assistant')
         && str_contains($launchIntegrationChecks['cloudflare_r2']['label'], 'User Storage Drives'),
-    'The admin launch checklist must expose verified Stripe, Claude, and Cloudflare R2 requirements with clear purposes.'
+    'The launch checklist must be exactly Claude for Assistant, Stripe subscriptions, and Cloudflare R2 storage, with R2 ready only when user storage really uses it.'
 );
 $plans = new MembershipPlanService($pdo);
 $proPlan = $plans->get('pro');
@@ -2036,34 +2038,34 @@ assertTrue(
 
 $launch = new PlatformLaunchService($pdo, $integrationConfigs, $cipher, $storage);
 $requirements = $launch->requirements();
+$serverChecks = $launch->serverChecks();
 assertTrue(
-    array_diff(['php_runtime', 'database', 'migrations', 'web_root', 'private_storage'], array_column($requirements, 'key')) === [],
-    'Launch checklist must cover runtime, database, migration, web-root, and storage requirements.'
+    array_column($requirements, 'key') === ['claude', 'stripe', 'cloudflare_r2'],
+    'Launch checklist must be Claude for Assistant, Stripe for subscriptions, and Cloudflare R2 for User Storage Drives.'
 );
 assertTrue(
-    array_diff(['claude', 'cloudflare_r2', 'stripe'], array_column($requirements, 'key')) === [],
-    'Launch checklist must require Claude for Assistant, Cloudflare R2 for User Storage Drives, and Stripe for subscriptions.'
+    array_diff(['php_runtime', 'database', 'migrations', 'web_root'], array_column($serverChecks, 'key')) === []
+        && array_filter($serverChecks, static fn (array $check): bool => $check['required']) === [],
+    'Server health checks must still cover runtime, database, migrations, and web root without blocking launch.'
 );
 assertTrue(
-    count(array_filter($requirements, static fn (array $requirement): bool => $requirement['fix'] === '')) === 0,
+    count(array_filter([...$requirements, ...$serverChecks], static fn (array $requirement): bool => $requirement['fix'] === '')) === 0,
     'Every launch checklist item must include repair guidance.'
 );
 assertTrue(
-    count(array_filter($requirements, static fn (array $requirement): bool => !$requirement['ready'])) === 0,
-    'A fully configured local platform must pass the runtime launch checks.'
+    count(array_filter($serverChecks, static fn (array $check): bool => !$check['ready'])) === 0,
+    'A fully configured local platform must pass the server health checks.'
 );
 $_SERVER['DOCUMENT_ROOT'] = sys_get_temp_dir();
 $webRootRequirement = array_values(array_filter(
-    $launch->requirements(),
+    $launch->serverChecks(),
     static fn (array $requirement): bool => $requirement['key'] === 'web_root'
 ))[0];
-assertTrue(!$webRootRequirement['ready'], 'The launch checklist must flag a web root outside public/.');
+assertTrue(!$webRootRequirement['ready'], 'Server health must flag a web root outside public/.');
 $_SERVER['DOCUMENT_ROOT'] = dirname(__DIR__) . '/public';
-assertTrue($launch->isLaunchReady(), 'Launch requires secure app configuration and verified provider credentials.');
-$launch->markLaunchReady();
-assertTrue($launch->isLaunched(), 'A ready platform must persist its in-app launch state.');
+assertTrue(!$launch->isLaunchReady(), 'Launch must wait until user storage really uses Cloudflare R2.');
 $integrationConfigs->save('stripe', ['secret_key' => 'sk_test_rotated_fixture_secret']);
-assertTrue(!$launch->isLaunched(), 'Changing provider credentials must invalidate the launch-ready state until reverified.');
+assertTrue(!$launch->isLaunched(), 'An unverified provider must keep the platform from being launch-ready.');
 
 $adminRegistration = new RegistrationService($pdo, $generator, $storage);
 $adminBootstrap = new AdminBootstrapService($pdo, $adminRegistration);
