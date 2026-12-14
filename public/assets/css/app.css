@@ -2131,3 +2131,11 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 /* AppZone: logo, title and search closer to the top */
 .appzone-store-header { margin-top: -22px; }
 @media (max-width: 860px) { .appzone-store-header { margin-top: -8px; } }
+
+/* Premium apps: black text (orange background and badges stay) */
+.appzone-premium-section .appzone-section-heading .eyebrow,
+.appzone-premium-section .appzone-section-heading h2,
+.appzone-premium-section .appzone-section-heading .text-link,
+.appzone-premium-intro,
+.appzone-item.is-premium h3, .appzone-item.is-premium p, .appzone-item.is-premium .appzone-item-meta,
+.my-apps-featured h2, .my-apps-featured-meta, .my-apps-featured-stars, .my-apps-featured-text, .my-apps-featured-price { color: #111 !important; }
