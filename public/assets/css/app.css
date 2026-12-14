@@ -2550,3 +2550,12 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-drive-pill { padding-right: 8px; }
 .gd-drive-pill .gd-drive-tools { margin-top: 12px; } .gd-drive-pill .gd-drive-tool { color: #5f6368; } .gd-drive-pill .gd-drive-tool .nav-icon { stroke-width: 1.7; }
 .gd-drive-pill .gd-drive-tools { margin-top: 10px; }
+/* Storage meter: thicker, used space in blue (turns orange/red when nearly full) */
+.gd-quota progress { height: 12px; border: 0; border-radius: 8px; background: #e3e6ea; overflow: hidden; appearance: none; -webkit-appearance: none; }
+.gd-quota progress::-webkit-progress-bar { background: #e3e6ea; border-radius: 8px; }
+.gd-quota progress::-webkit-progress-value { background: #1a73e8; border-radius: 8px; }
+.gd-quota progress::-moz-progress-bar { background: #1a73e8; border-radius: 8px; }
+.gd-quota progress.meter-warning::-webkit-progress-value { background: #f59e0b; }
+.gd-quota progress.meter-warning::-moz-progress-bar { background: #f59e0b; }
+.gd-quota progress.meter-danger::-webkit-progress-value { background: #d93025; }
+.gd-quota progress.meter-danger::-moz-progress-bar { background: #d93025; }
