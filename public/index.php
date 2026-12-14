@@ -79,6 +79,7 @@ $developer = new App\Http\Controllers\DeveloperController();
 $home = new App\Http\Controllers\HomeController();
 $admin = new App\Http\Controllers\AdminController();
 $support = new App\Http\Controllers\SupportController();
+$remoteView = new App\Http\Controllers\RemoteViewController();
 $billing = new App\Http\Controllers\BillingController();
 $messenger = new App\Http\Controllers\MessengerController();
 $team = new App\Http\Controllers\TeamController();
@@ -178,6 +179,10 @@ $router->get('/admin', [$admin, 'index']);
 $router->get('/admin/console/feed', [$admin, 'consoleFeed']);
 $router->post('/admin/site-status', [$admin, 'setSiteStatus']);
 $router->post('/admin/members/update', [$admin, 'updateMember']);
+$router->post('/admin/remote/request', [$admin, 'requestRemoteView']);
+$router->post('/admin/remote/start', [$admin, 'startRemoteView']);
+$router->post('/remote-view/respond', [$remoteView, 'respond']);
+$router->post('/remote-view/stop', [$remoteView, 'stop']);
 $router->post('/admin/tickets/reply', [$admin, 'replyTicket']);
 $router->post('/admin/tickets/status', [$admin, 'setTicketStatus']);
 $router->post('/admin/tickets/autopilot', [$admin, 'setTicketAutopilot']);
@@ -201,6 +206,31 @@ $router->post('/admin/demo/batch', [$admin, 'demoBatch']);
 $router->post('/admin/membership-plans', [$admin, 'saveMembershipPlan']);
 
 $path = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+
+// Remote View is read-only and lasts at most an hour. Logging out while viewing just stops viewing.
+if (isset($_SESSION['remote_view']) && is_array($_SESSION['remote_view'])) {
+    $remoteStarted = (int) ($_SESSION['remote_view']['started'] ?? 0);
+    $remoteMethod = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    if ($remoteStarted < time() - App\Services\RemoteViewService::SESSION_MINUTES * 60) {
+        App\Http\Controllers\RemoteViewController::end('Ended automatically after 1 hour');
+        set_flash_message('success', 'Remote View ended automatically after 1 hour.');
+        redirect('/admin?section=remote');
+    }
+    if ($path === '/logout') {
+        App\Http\Controllers\RemoteViewController::end('Stopped viewing (log out)');
+        redirect('/admin?section=remote');
+    }
+    if ($remoteMethod !== 'GET' && $remoteMethod !== 'HEAD' && $path !== '/remote-view/stop') {
+        http_response_code(403);
+        if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
+            header('Content-Type: application/json');
+            echo json_encode(['error' => 'Remote View is read-only. Stop viewing to make changes.']);
+            exit;
+        }
+        render('error', ['title' => 'Read-only', 'message' => 'Remote View is read-only: you can look but not change anything. Use Stop viewing in the red bar to go back to your own account.'], 403);
+        exit;
+    }
+}
 
 // Offline mode: visitors see a "back soon" page; admins can still sign in and use everything.
 $offlineAllowed = is_string($path) && (

@@ -139,6 +139,7 @@ assertTrue(
         '028_admin_host_plan.php',
         '029_admin_members.php',
         '030_support_tickets.php',
+        '031_remote_view.php',
     ],
     'Foundation, admin, and workspace migrations must apply.'
 );

@@ -118,6 +118,8 @@
             </section>
         <?php elseif ($section === 'members' && $members !== null): ?>
             <?php require __DIR__ . '/members.php'; ?>
+        <?php elseif ($section === 'remote' && $remote !== null): ?>
+            <?php require __DIR__ . '/remote.php'; ?>
         <?php elseif ($section === 'tickets' && $tickets !== null): ?>
             <?php require __DIR__ . '/tickets.php'; ?>
         <?php elseif ($section === 'console'): ?>

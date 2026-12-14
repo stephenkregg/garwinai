@@ -64,6 +64,9 @@ $memberLink = static fn (array $query): string => '/admin?' . http_build_query([
             </article>
         </section>
 
+        <?php if ($member['member_type'] !== 'Admin'): ?>
+            <p class="member-quick-links"><a class="button button-secondary" href="/admin?section=remote&amp;q=<?= e(rawurlencode((string) $member['user_id'])) ?>"><?= icon_svg('eye', 'nav-icon') ?> Remote View this member</a></p>
+        <?php endif; ?>
         <section class="admin-panel member-form-panel" id="edit">
             <p class="eyebrow">EDIT</p>
             <h2>Edit member</h2>

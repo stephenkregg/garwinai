@@ -479,20 +479,40 @@ if ($navigation !== null) {
 <?php if ($user !== null): ?>
     <script src="/assets/js/shell.js?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/js/shell.js') ?>" defer></script>
 <?php endif; ?>
-<?php $notices = $user !== null ? (new App\Services\UserNotificationService(app_db()))->unread((int) $user['id']) : []; ?>
+<?php $remoteViewing = isset($_SESSION['remote_view']) && is_array($_SESSION['remote_view']) ? $_SESSION['remote_view'] : null; ?>
+<?php if ($remoteViewing !== null): ?>
+    <div class="remote-banner" role="alert">
+        <span><?= icon_svg('eye', 'nav-icon') ?> Admin is currently viewing as <strong><?= e((string) $remoteViewing['target_public_id']) ?></strong> · read-only<?= !empty($remoteViewing['override']) ? ' · override' : '' ?></span>
+        <form method="post" action="/remote-view/stop">
+            <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+            <button type="submit">Stop viewing</button>
+        </form>
+    </div>
+<?php endif; ?>
+<?php $notices = $user !== null && $remoteViewing === null ? (new App\Services\UserNotificationService(app_db()))->unread((int) $user['id']) : []; ?>
 <?php if ($notices !== []): ?>
     <div class="notice-stack" role="region" aria-label="Notices">
         <?php foreach ($notices as $notice): ?>
             <section class="notice-card" role="alertdialog" aria-labelledby="notice-<?= (int) $notice['id'] ?>">
-                <p class="eyebrow"><?= $notice['kind'] === 'admin_message' ? 'MESSAGE FROM ONSLO AI SUPPORT' : 'NOTICE' ?></p>
+                <p class="eyebrow"><?= match ($notice['kind']) { 'admin_message', 'ticket_reply' => 'MESSAGE FROM ONSLO AI SUPPORT', 'remote_request' => 'PERMISSION REQUEST', default => 'NOTICE' } ?></p>
                 <h3 id="notice-<?= (int) $notice['id'] ?>"><?= e((string) $notice['title']) ?></h3>
                 <p><?= e((string) $notice['body']) ?></p>
-                <form method="post" action="/notifications/read">
-                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                    <input type="hidden" name="id" value="<?= (int) $notice['id'] ?>">
-                    <input type="hidden" name="return" value="<?= e((string) ($_SERVER['REQUEST_URI'] ?? '/assistant')) ?>">
-                    <button class="button" type="submit">OK</button>
-                </form>
+                <?php if ($notice['kind'] === 'remote_request' && $notice['ref_id'] !== null): ?>
+                    <form class="notice-answer" method="post" action="/remote-view/respond">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <input type="hidden" name="id" value="<?= (int) $notice['ref_id'] ?>">
+                        <input type="hidden" name="return" value="<?= e((string) ($_SERVER['REQUEST_URI'] ?? '/assistant')) ?>">
+                        <button class="button" type="submit" name="answer" value="allow">Allow</button>
+                        <button class="button button-secondary" type="submit" name="answer" value="deny">Deny</button>
+                    </form>
+                <?php else: ?>
+                    <form method="post" action="/notifications/read">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <input type="hidden" name="id" value="<?= (int) $notice['id'] ?>">
+                        <input type="hidden" name="return" value="<?= e((string) ($_SERVER['REQUEST_URI'] ?? '/assistant')) ?>">
+                        <button class="button" type="submit">OK</button>
+                    </form>
+                <?php endif; ?>
             </section>
         <?php endforeach; ?>
     </div>

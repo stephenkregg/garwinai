@@ -26,7 +26,7 @@ final class AdminController
         'members' => ['Members', 'users', true],
         'plans' => ['Plans & Prices', 'billing', true],
         'tickets' => ['Support Tickets', 'headset', true],
-        'remote' => ['Remote View', 'eye', false],
+        'remote' => ['Remote View', 'eye', true],
         'financial' => ['Financial', 'billing', false],
         'storage' => ['USD (User Storage Drives)', 'storage', false],
         'console' => ['Console', 'activity', true],
@@ -63,6 +63,16 @@ final class AdminController
             $members = $this->membersData();
         }
         $tickets = $section === 'tickets' ? $this->ticketsData() : null;
+        $remote = null;
+        if ($section === 'remote') {
+            try {
+                $remoteService = new \App\Services\RemoteViewService(app_db());
+                $remoteQuery = trim(mb_substr((string) ($_GET['q'] ?? ''), 0, 100));
+                $remote = ['ready' => true, 'query' => $remoteQuery, 'results' => $remoteService->search($remoteQuery), 'recent' => $remoteService->recent()];
+            } catch (\PDOException) {
+                $remote = ['ready' => false];
+            }
+        }
         $consoleEvents = $section === 'console'
             ? (new \App\Services\ActivityFeedService(app_db()))->since(gmdate('Y-m-d H:i:s', time() - 86400))
             : [];
@@ -70,6 +80,7 @@ final class AdminController
             'title' => 'Super Admin',
             'members' => $members,
             'tickets' => $tickets,
+            'remote' => $remote,
             'consoleEvents' => $consoleEvents,
             'consoleTypes' => \App\Services\ActivityFeedService::TYPES,
             'consoleOnline' => $section === 'console' ? (new \App\Services\ActivityFeedService(app_db()))->onlineUsers() : [],
@@ -239,6 +250,63 @@ final class AdminController
             set_flash_message('error', $exception->getMessage());
         }
         redirect('/admin?section=tickets');
+    }
+
+    public function requestRemoteView(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        try {
+            $targetId = (int) ($_POST['id'] ?? 0);
+            $service = new \App\Services\RemoteViewService(app_db());
+            $member = $service->member($targetId);
+            $service->requestPermission((int) $admin['id'], $targetId, (string) ($_POST['reason'] ?? ''));
+            $this->auditSafely((int) $admin['id'], 'remote.request', 'Asked ' . $member['user_id'] . ' for permission to view their account');
+            set_flash_message('success', 'Request sent. ' . $member['first_name'] . ' will see a pop-up asking to allow it. This page shows their answer.');
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin?section=remote');
+    }
+
+    public function startRemoteView(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        try {
+            (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
+            $service = new \App\Services\RemoteViewService(app_db());
+            $override = ($_POST['mode'] ?? '') === 'override';
+            if ($override) {
+                $targetId = (int) ($_POST['id'] ?? 0);
+                $service->override((int) $admin['id'], $targetId, (string) ($_POST['reason'] ?? ''));
+            } else {
+                $targetId = $service->startApproved((int) $admin['id'], (int) ($_POST['request_id'] ?? 0));
+            }
+            $member = $service->member($targetId);
+            $this->auditSafely(
+                (int) $admin['id'],
+                $override ? 'remote.override' : 'remote.start',
+                ($override ? 'OVERRIDE (member not notified) ' : '') . 'Viewing ' . $member['user_id'] . ($override ? ' — reason: ' . trim((string) ($_POST['reason'] ?? '')) : ' with permission')
+            );
+            session_regenerate_id(true);
+            $_SESSION['remote_view'] = [
+                'admin_id' => (int) $admin['id'],
+                'target_id' => $targetId,
+                'target_public_id' => (string) $member['user_id'],
+                'started' => time(),
+                'override' => $override,
+            ];
+            $_SESSION['user_id'] = $targetId;
+            redirect('/assistant');
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin?section=remote');
     }
 
     public function updateMember(): void

@@ -51,7 +51,7 @@ function current_user(): ?array
     }
 
     // Remember when the member was last active (at most once a minute), for "Online" in Admin → Members.
-    if (array_key_exists('last_seen_at', $user)
+    if (array_key_exists('last_seen_at', $user) && !isset($_SESSION['remote_view'])
         && (!is_string($user['last_seen_at']) || strtotime($user['last_seen_at'] . ' UTC') < time() - 60)) {
         try {
             $pdo->prepare('UPDATE users SET last_seen_at = :now WHERE id = :id')
