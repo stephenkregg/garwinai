@@ -2543,3 +2543,8 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-drive-pill .gd-drive-tool { color: #1f1f1f; }
 .gd-drive-pill .gd-drive-tool .nav-icon { stroke-width: 2.2; }
 .gd-drive-pill.is-active, .gd-drive-pill:hover { background: #f3f4f6; } .gd-drive-pill .gd-drive-tool:hover { background: #e5e7eb; }
+/* My Drive tools: closer together, right-aligned */
+.gd-drive-pill .gd-tree-drive { flex: 1 1 auto; }
+.gd-drive-pill .gd-drive-tools { margin-left: auto; gap: 0; }
+.gd-drive-pill .gd-drive-tool { width: 18px; height: 20px; flex: 0 0 18px; border-radius: 4px; }
+.gd-drive-pill { padding-right: 8px; }
