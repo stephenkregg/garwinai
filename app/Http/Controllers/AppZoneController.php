@@ -342,7 +342,7 @@ final class AppZoneController
             $where[] = 'i.is_premium = TRUE';
         }
         $statement = app_db()->prepare(
-            'SELECT i.id, i.name, i.description, i.launch_url, i.image_path, i.price_cents, i.view_count, i.purchase_count,
+            'SELECT i.id, i.name, i.description, i.launch_url, i.image_path, i.price_cents, i.view_count, i.purchase_count, i.is_premium,
                     (SELECT COUNT(*) FROM appzone_installs x WHERE x.app_id = i.id) AS install_count,
                     COALESCE((SELECT AVG(r.rating) FROM appzone_ratings r WHERE r.app_id = i.id), 0) AS avg_rating,
                     (SELECT COUNT(*) FROM appzone_ratings r WHERE r.app_id = i.id) AS rating_count,

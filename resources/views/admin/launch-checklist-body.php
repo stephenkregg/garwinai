@@ -2,7 +2,7 @@
     <div>
         <p class="eyebrow">PLATFORM READINESS</p>
         <h2>Launch checklist</h2>
-        <p>Three things must be ready to launch: Claude for the Assistant, Stripe for subscription payments, and Cloudflare R2 for User Storage Drives. Expand “How to fix” on any item that isn’t ready. Credentials are encrypted before they are stored and are never shown again.</p>
+        <p>Everything here must be ready to launch: Claude for the Assistant, Stripe for subscription payments, Resend for email, Cloudflare R2 for User Storage Drives, and a published Terms of Service and Privacy Policy (Settings → Terms &amp; Privacy). Expand “How to fix” on any item that isn’t ready. Credentials are encrypted before they are stored and are never shown again.</p>
     </div>
     <span class="launch-count"><?= e((string) count(array_filter($requirements, static fn (array $requirement): bool => $requirement['required'] && $requirement['ready']))) ?> / <?= e((string) count(array_filter($requirements, static fn (array $requirement): bool => $requirement['required']))) ?> required ready</span>
 </div>
@@ -27,7 +27,7 @@
 </div>
 
 <?php
-$launchProviderKeys = ['claude', 'stripe'];
+$launchProviderKeys = ['claude', 'stripe', 'resend'];
 $otherProviderKeys = array_values(array_diff(array_keys($providerDefinitions), [...$launchProviderKeys, 'cloudflare_r2']));
 $cardKeys = $launchProviderKeys;
 require __DIR__ . '/provider-cards.php';
@@ -62,7 +62,7 @@ require __DIR__ . '/provider-cards.php';
 
 <?php if ($otherProviderKeys !== []): ?>
 <details class="launch-more">
-    <summary>Other integrations <span>OpenAI, email, SMS · optional</span></summary>
+    <summary>Other integrations <span>OpenAI, SMS · optional</span></summary>
     <?php $cardKeys = $otherProviderKeys; require __DIR__ . '/provider-cards.php'; ?>
 </details>
 <?php endif; ?>

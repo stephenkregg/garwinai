@@ -483,7 +483,7 @@ $premiumRowHtml = $premiumRowStart !== false && $topItemsStart !== false
     ? substr($appZoneHtml, $premiumRowStart, $topItemsStart - $premiumRowStart)
     : '';
 assertTrue(
-    substr_count($premiumRowHtml, 'class="appzone-item appzone-item-feature"') === 2,
+    substr_count($premiumRowHtml, 'class="appzone-item appzone-item-feature') === 2,
     'The Premium Apps showcase must display exactly two randomly selected paid premium listings.'
 );
 $originalAppsRequestUri = $_SERVER['REQUEST_URI'] ?? null;
@@ -1210,7 +1210,7 @@ foreach ($launchIntegrationRequirements as $requirement) {
     }
 }
 assertTrue(
-    count($launchIntegrationRequirements) === 3
+    array_column($launchIntegrationRequirements, 'key') === ['claude', 'stripe', 'resend', 'cloudflare_r2', 'terms', 'privacy']
         && count($launchIntegrationChecks) === 3
         && $launchIntegrationChecks['stripe']['ready']
         && $launchIntegrationChecks['claude']['ready']
@@ -2045,7 +2045,7 @@ $launch = new PlatformLaunchService($pdo, $integrationConfigs, $cipher, $storage
 $requirements = $launch->requirements();
 $serverChecks = $launch->serverChecks();
 assertTrue(
-    array_column($requirements, 'key') === ['claude', 'stripe', 'cloudflare_r2'],
+    array_column($requirements, 'key') === ['claude', 'stripe', 'resend', 'cloudflare_r2', 'terms', 'privacy'],
     'Launch checklist must be Claude for Assistant, Stripe for subscriptions, and Cloudflare R2 for User Storage Drives.'
 );
 assertTrue(

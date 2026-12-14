@@ -180,6 +180,36 @@
             </dl>
         </div>
     </section>
+<?php elseif ($tab === 'legal'): ?>
+    <section class="admin-panel settings-group">
+        <div>
+            <p class="eyebrow">TERMS &amp; PRIVACY</p>
+            <h2>Legal pages</h2>
+            <p>These start as drafts written for ONSLO AI (including the support-access / Remote View part). <strong>They are a starting point, not legal advice</strong> — read them carefully, fill in every [square-bracket] placeholder, and ideally have a lawyer review them. Once published they appear at <code>/terms</code> and <code>/privacy</code>, in the website footer, and in the sign-up box.</p>
+            <p class="field-hint">Formatting: a line starting with <code># </code> is a heading, a line starting with <code>- </code> is a bullet, and a blank line starts a new paragraph.</p>
+        </div>
+    </section>
+    <?php foreach ($groupInfo as $legalPage): ?>
+        <section class="admin-panel settings-group legal-editor" id="legal-<?= e($legalPage['key']) ?>">
+            <div class="legal-editor-head">
+                <h2><?= e($legalPage['title']) ?></h2>
+                <span class="member-status member-status-<?= $legalPage['published_at'] !== null ? 'active' : 'suspended' ?>"><?= $legalPage['published_at'] !== null ? 'Published ' . e(substr((string) $legalPage['published_at'], 0, 10)) : ($legalPage['is_draft_template'] ? 'Starter draft — not published' : 'Draft — not published') ?></span>
+            </div>
+            <form method="post" action="/admin/legal">
+                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                <input type="hidden" name="page" value="<?= e($legalPage['key']) ?>">
+                <textarea name="text" rows="18" maxlength="100000" class="legal-textarea"><?= e($legalPage['text']) ?></textarea>
+                <div class="legal-buttons">
+                    <button class="button button-secondary" type="submit" name="action" value="save">Save draft</button>
+                    <button class="button" type="submit" name="action" value="publish"><?= $legalPage['published_at'] !== null ? 'Publish changes' : 'Publish' ?></button>
+                    <?php if ($legalPage['published_at'] !== null): ?>
+                        <a class="text-link" href="/<?= e($legalPage['key']) ?>" target="_blank" rel="noopener">View page</a>
+                        <button class="button button-danger" type="submit" name="action" value="unpublish" formnovalidate>Take down</button>
+                    <?php endif; ?>
+                </div>
+            </form>
+        </section>
+    <?php endforeach; ?>
 <?php elseif ($tab === 'calendars'): ?>
     <?php $info = $groupInfo; ?>
     <section class="admin-panel settings-group">

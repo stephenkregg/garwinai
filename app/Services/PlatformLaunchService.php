@@ -20,8 +20,8 @@ final class PlatformLaunchService
     }
 
     /**
-     * The launch checklist: Claude for the Assistant, Stripe for subscription payments,
-     * and Cloudflare R2 for User Storage Drives. All three must be ready to launch.
+     * The launch checklist: Claude for the Assistant, Stripe for subscription payments, Resend for email,
+     * Cloudflare R2 for User Storage Drives, and published Terms of Service and Privacy Policy. All must be ready to launch.
      *
      * @return list<array{key: string, label: string, ready: bool, detail: string, fix: string, required: bool}>
      */
@@ -36,6 +36,7 @@ final class PlatformLaunchService
         foreach ([
             'claude' => ['Claude API credentials for Assistant', 'Claude (Anthropic)'],
             'stripe' => ['Stripe subscription payments', 'Stripe'],
+            'resend' => ['Resend email (receipts, payout and support emails)', 'Resend'],
         ] as $key => [$label, $name]) {
             $provider = $providers[$key] ?? ['configured' => false, 'verified_at' => null, 'last_test_message' => null];
             $verified = $provider['configured'] && $provider['verified_at'] !== null;
@@ -65,6 +66,19 @@ final class PlatformLaunchService
             'fix' => 'Add R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET to the server .env, run php bin/console storage:check-r2, then set APP_STORAGE_DRIVER=r2. See docs/godaddy-cpanel-deployment.md.',
             'required' => true,
         ];
+
+        $legal = new LegalPageService($this->pdo);
+        foreach (['terms' => 'Terms of Service published', 'privacy' => 'Privacy Policy published'] as $page => $label) {
+            $published = $legal->isPublished($page);
+            $requirements[] = [
+                'key' => $page,
+                'label' => $label,
+                'ready' => $published,
+                'detail' => $published ? 'Live at /' . $page . ' and linked from sign-up and the footer.' : 'A starter draft is ready to review and publish.',
+                'fix' => 'Go to Settings → Terms & Privacy, read the draft, fill in the [square-bracket] details, and click Publish.',
+                'required' => true,
+            ];
+        }
 
         return $requirements;
     }

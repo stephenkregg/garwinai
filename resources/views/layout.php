@@ -473,7 +473,12 @@ if ($navigation !== null) {
     <main class="public-main"><?= $content ?></main>
     <footer class="public-footer">
         <span>© <?= gmdate('Y') ?> ONSLO AI</span>
-        <a href="mailto:<?= e($supportEmail) ?>"><?= e($supportEmail) ?></a>
+        <span class="public-footer-links">
+            <?php $legalPages = new App\Services\LegalPageService(app_db()); ?>
+            <?php if ($legalPages->isPublished('terms')): ?><a href="/terms">Terms of Service</a><?php endif; ?>
+            <?php if ($legalPages->isPublished('privacy')): ?><a href="/privacy">Privacy Policy</a><?php endif; ?>
+            <a href="mailto:<?= e($supportEmail) ?>"><?= e($supportEmail) ?></a>
+        </span>
     </footer>
 <?php endif; ?>
 <?php if ($user !== null): ?>

@@ -32,7 +32,12 @@
             </label>
             <label class="checkbox-label">
                 <input type="checkbox" name="terms" value="accepted" required>
-                <span>I agree to create an account and understand ONSLO AI is currently in its foundation phase.</span>
+                <?php $legalPages = new App\Services\LegalPageService(app_db()); ?>
+                <?php if ($legalPages->isPublished('terms') && $legalPages->isPublished('privacy')): ?>
+                    <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
+                <?php else: ?>
+                    <span>I agree to create an account and understand ONSLO AI is currently in its foundation phase.</span>
+                <?php endif; ?>
             </label>
             <?php if (isset($errors['terms'])): ?><small class="field-error"><?= e($errors['terms']) ?></small><?php endif; ?>
             <button class="button button-full" type="submit">Get Started FREE <span aria-hidden="true">→</span></button>

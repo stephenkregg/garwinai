@@ -8,7 +8,9 @@ $subscribeLabel = $priceCents === 0
     ? 'Subscribe FREE'
     : 'Subscribe $' . number_format($priceCents / 100, 2) . '/mo';
 ?>
-<article class="appzone-item <?= $sectionKey === 'all' ? 'appzone-item-row' : 'appzone-item-feature' ?>">
+<?php $isPremium = !empty($item['is_premium']); ?>
+<article class="appzone-item <?= $sectionKey === 'all' ? 'appzone-item-row' : 'appzone-item-feature' ?><?= $isPremium ? ' is-premium' : '' ?>">
+    <?php if ($isPremium): ?><span class="appzone-premium-badge">★ PREMIUM</span><?php endif; ?>
     <img class="appzone-app-image" src="<?= e($imagePath) ?>" alt="Preview image for <?= e($item['name']) ?>" width="480" height="270" loading="lazy" decoding="async">
     <div class="appzone-item-content">
         <div class="appzone-item-heading">

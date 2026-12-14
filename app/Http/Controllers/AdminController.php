@@ -29,6 +29,7 @@ final class AdminController
         'calendars' => 'Calendars',
         'apps' => 'Apps & AppZone',
         'integrations' => 'Email & Integrations',
+        'legal' => 'Terms & Privacy',
         'security' => 'Security',
         'website' => 'Website',
         'demo-users' => 'Demo Data',
@@ -618,6 +619,10 @@ final class AdminController
                     'packages' => \App\Services\StoragePackageService::all(),
                 ];
             })(),
+            'legal' => [
+                'terms' => (new \App\Services\LegalPageService($pdo))->get('terms'),
+                'privacy' => (new \App\Services\LegalPageService($pdo))->get('privacy'),
+            ],
             'calendars' => [
                 'personal' => $count('SELECT COUNT(*) FROM user_calendars WHERE team_id IS NULL'),
                 'team' => $count('SELECT COUNT(*) FROM user_calendars WHERE team_id IS NOT NULL'),
@@ -663,6 +668,29 @@ final class AdminController
             })(),
             default => [],
         };
+    }
+
+    public function saveLegal(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        $page = (string) ($_POST['page'] ?? '');
+        $action = (string) ($_POST['action'] ?? 'save');
+        try {
+            (new \App\Services\LegalPageService(app_db()))->save($page, (string) ($_POST['text'] ?? ''), $action === 'publish', $action === 'unpublish');
+            $title = \App\Services\LegalPageService::PAGES[$page];
+            $this->auditSafely((int) $admin['id'], 'legal.' . $action, $title);
+            set_flash_message('success', match ($action) {
+                'publish' => $title . ' published at /' . $page . '.',
+                'unpublish' => $title . ' taken down.',
+                default => $title . ' draft saved.',
+            });
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin/settings?tab=legal#legal-' . preg_replace('/[^a-z]/', '', $page));
     }
 
     public function saveMembershipPlan(): void
