@@ -118,6 +118,8 @@
             </section>
         <?php elseif ($section === 'members' && $members !== null): ?>
             <?php require __DIR__ . '/members.php'; ?>
+        <?php elseif ($section === 'storage' && $usd !== null): ?>
+            <?php require __DIR__ . '/storage.php'; ?>
         <?php elseif ($section === 'financial' && $financial !== null): ?>
             <?php require __DIR__ . '/financial.php'; ?>
         <?php elseif ($section === 'remote' && $remote !== null): ?>

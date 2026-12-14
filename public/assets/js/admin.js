@@ -192,3 +192,8 @@ document.querySelectorAll('time[data-local-time]').forEach((element) => {
         element.textContent = utc.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
     }
 });
+
+// Storage bars: set each bar's width from its data-width (percent).
+document.querySelectorAll('.usd-fill[data-width]').forEach((bar) => {
+    bar.style.width = Math.max(0, Math.min(100, Number(bar.dataset.width) || 0)) + '%';
+});

@@ -1,8 +1,8 @@
 <section class="page-heading">
     <div>
         <p class="eyebrow">SUPER ADMIN</p>
-        <h1>Admin settings</h1>
-        <p class="page-subtitle">Configure launch integrations and isolated demo accounts.</p>
+        <h1>Settings</h1>
+        <p class="page-subtitle">Every Super Admin setting, grouped by area.</p>
     </div>
 </section>
 
@@ -11,9 +11,9 @@
 <?php endif; ?>
 
 <nav class="settings-tabs" aria-label="Admin settings">
-    <a href="/admin/settings?tab=launch" class="<?= $tab === 'launch' ? 'selected' : '' ?>" <?= $tab === 'launch' ? 'aria-current="page"' : '' ?>>Launch checklist</a>
-    <a href="/admin/settings?tab=plans" class="<?= $tab === 'plans' ? 'selected' : '' ?>" <?= $tab === 'plans' ? 'aria-current="page"' : '' ?>>Membership plans</a>
-    <a href="/admin/settings?tab=demo-users" class="<?= $tab === 'demo-users' ? 'selected' : '' ?>" <?= $tab === 'demo-users' ? 'aria-current="page"' : '' ?>>Demo Users <span class="tab-count"><?= e((string) $demoUserCount) ?></span></a>
+    <?php foreach ($settingsTabs as $tabKey => $tabLabel): ?>
+        <a href="/admin/settings?tab=<?= e($tabKey) ?>" class="<?= $tab === $tabKey ? 'selected' : '' ?>" <?= $tab === $tabKey ? 'aria-current="page"' : '' ?>><?= e($tabLabel) ?><?php if ($tabKey === 'demo-users'): ?> <span class="tab-count"><?= e((string) $demoUserCount) ?></span><?php endif; ?></a>
+    <?php endforeach; ?>
 </nav>
 
 <?php if ($tab === 'plans'): ?>
@@ -141,6 +141,143 @@
                 <p class="field-hint">Showing the newest <?= e((string) count($demoUsers)) ?> accounts. Remove all deletes every demo account.</p>
             <?php endif; ?>
         <?php endif; ?>
+    </section>
+<?php elseif ($tab === 'storage'): ?>
+    <?php $info = $groupInfo; $gbText = static fn (int $bytes): string => number_format($bytes / 1073741824, $bytes >= 10737418240 ? 0 : 1) . ' GB'; ?>
+    <section class="admin-panel settings-group">
+        <div>
+            <p class="eyebrow">STORAGE</p>
+            <h2>Where files are kept</h2>
+            <dl class="settings-list">
+                <dt>Storage system</dt><dd><?= e(['r2' => 'Cloudflare R2', 'local' => 'Server folders', 'database' => 'Database', 'webdav' => 'WebDAV'][$info['driver']] ?? $info['driver']) ?> <small>(APP_STORAGE_DRIVER in .env)</small></dd>
+                <?php if ($info['driver'] === 'r2'): ?><dt>R2 bucket</dt><dd><code><?= e($info['bucket']) ?></code></dd><?php endif; ?>
+                <dt>Status</dt><dd><span class="member-status member-status-<?= $info['readiness']['ready'] ? 'active' : 'suspended' ?>"><?= $info['readiness']['ready'] ? 'Working' : 'Needs attention' ?></span> — <?= e($info['readiness']['detail']) ?></dd>
+                <dt>Folder layout</dt><dd><code>USD-&lt;user id&gt;/USD-&lt;user id&gt;-001</code>, <code>-002</code> … one folder per member, one per drive</dd>
+                <dt>Check it</dt><dd>Run <code>storage:check-r2</code> in <a href="/admin?section=terminal">Terminal</a></dd>
+            </dl>
+        </div>
+    </section>
+    <section class="admin-panel settings-group">
+        <div>
+            <p class="eyebrow">PLANS</p>
+            <h2>Storage included with each plan</h2>
+            <dl class="settings-list">
+                <?php foreach ($info['plans'] as $plan): ?>
+                    <dt><?= e($plan['display_name']) ?></dt><dd><?= e($gbText((int) $plan['storage_quota_bytes'])) ?><?= $plan['plan_key'] === 'admin' ? ' (Super Admin)' : '' ?></dd>
+                <?php endforeach; ?>
+            </dl>
+            <p class="field-hint">Change these on <a href="/admin/settings?tab=plans">Payment &amp; Plans</a>. See actual use on <a href="/admin?section=storage">USD (User Storage Drives)</a>.</p>
+        </div>
+    </section>
+    <section class="admin-panel settings-group">
+        <div>
+            <p class="eyebrow">ADD-ONS</p>
+            <h2>Extra storage packages (monthly)</h2>
+            <dl class="settings-list">
+                <?php foreach ($info['packages'] as $package): ?>
+                    <dt><?= e($package['label']) ?></dt><dd>$<?= e(number_format($package['price_cents'] / 100, 2)) ?> / month</dd>
+                <?php endforeach; ?>
+            </dl>
+        </div>
+    </section>
+<?php elseif ($tab === 'calendars'): ?>
+    <?php $info = $groupInfo; ?>
+    <section class="admin-panel settings-group">
+        <div>
+            <p class="eyebrow">CALENDARS</p>
+            <h2>Calendar rules and use</h2>
+            <dl class="settings-list">
+                <dt>Personal calendars</dt><dd>Free members: 1 · Paid Host Members and Super Admin: up to 5</dd>
+                <dt>Team calendar</dt><dd>Every paid Host Member's team gets one shared Team Calendar</dd>
+                <dt>Personal calendars made</dt><dd><?= e(number_format($info['personal'])) ?></dd>
+                <dt>Team calendars</dt><dd><?= e(number_format($info['team'])) ?></dd>
+                <dt>Events</dt><dd><?= e(number_format($info['events'])) ?> total · <?= e(number_format($info['upcoming'])) ?> upcoming</dd>
+            </dl>
+        </div>
+    </section>
+<?php elseif ($tab === 'apps'): ?>
+    <?php $info = $groupInfo; ?>
+    <section class="admin-panel settings-group">
+        <div>
+            <p class="eyebrow">APPZONE</p>
+            <h2>Apps &amp; AppZone</h2>
+            <dl class="settings-list">
+                <dt>Apps in AppZone</dt><dd><?= e((string) $info['total']) ?> (<?= e((string) $info['published']) ?> published, <?= e((string) $info['paid']) ?> paid, <?= e((string) $info['premium']) ?> premium)</dd>
+                <dt>Made by developers</dt><dd><?= e((string) $info['developer_apps']) ?></dd>
+                <dt>Installs</dt><dd><?= e(number_format($info['installs'])) ?></dd>
+                <dt>Demo apps</dt><dd><?= e((string) $info['demo']) ?> · <a href="/admin/settings?tab=demo-users">Demo Data</a></dd>
+                <dt>ONSLO AI fee</dt><dd><?= App\Services\FinancialLedgerService::FEE_PERCENT ?>% of each app sale</dd>
+                <dt>Developer payouts</dt><dd>After <?= App\Services\FinancialLedgerService::HOLD_DAYS ?> days, on the 1st and 15th of each month, by Cash App · <a href="/admin?section=financial&amp;tab=payable">Accounts Payable</a></dd>
+            </dl>
+            <p><a class="button" href="/admin/appzone">Open the AppZone catalog</a></p>
+        </div>
+    </section>
+<?php elseif ($tab === 'integrations'): ?>
+    <section class="admin-panel settings-group">
+        <div>
+            <p class="eyebrow">EMAIL &amp; INTEGRATIONS</p>
+            <h2>Email, SMS, and other services</h2>
+            <p>Resend sends emails (like developer payout confirmations). Twilio sends SMS team invitations. Claude and Stripe are on the <a href="/admin/settings?tab=launch">Launch Checklist</a>. Cloudflare R2 keys live in the server <code>.env</code> file.</p>
+        </div>
+    </section>
+    <?php $cardKeys = array_values(array_intersect(['resend', 'twilio', 'openai'], array_keys($providerDefinitions))); require __DIR__ . '/provider-cards.php'; ?>
+<?php elseif ($tab === 'security'): ?>
+    <?php $info = $groupInfo; ?>
+    <section class="admin-panel settings-group">
+        <div>
+            <p class="eyebrow">ADMIN PIN</p>
+            <h2><?= $pinIsSet ? 'Change your Admin PIN' : 'Create your Admin PIN' ?></h2>
+            <p>Asked for before major changes: changing a member's status or email, deleting members, Remote View, going offline, updating, paying developers, and Terminal commands that change data.</p>
+            <form class="pin-form" method="post" action="/admin/pin">
+                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                <input type="hidden" name="return" value="security">
+                <?php if ($pinIsSet): ?><input type="password" name="current_pin" inputmode="numeric" maxlength="4" required placeholder="Current" aria-label="Current PIN"><?php endif; ?>
+                <input type="password" name="new_pin" inputmode="numeric" maxlength="4" pattern="\d{4}" required placeholder="New" aria-label="New PIN">
+                <input type="password" name="new_pin_confirm" inputmode="numeric" maxlength="4" pattern="\d{4}" required placeholder="Again" aria-label="New PIN again">
+                <button class="button" type="submit">Save PIN</button>
+            </form>
+            <p class="field-hint">To change an admin password, run <code>php bin/console admin:set-password</code> in cPanel Terminal.</p>
+        </div>
+    </section>
+    <section class="admin-panel members-panel">
+        <p class="eyebrow">ADMINS</p>
+        <h2>Super Admin accounts</h2>
+        <ul class="member-team">
+            <?php foreach ($info['admins'] as $adminRow): ?>
+                <li><?= e($adminRow['first_name'] . ' ' . $adminRow['last_name']) ?> <code><?= e((string) $adminRow['user_id']) ?></code> <small><?= e((string) $adminRow['email']) ?> · since <?= e(substr((string) $adminRow['created_at'], 0, 10)) ?></small></li>
+            <?php endforeach; ?>
+        </ul>
+    </section>
+    <section class="admin-panel members-panel">
+        <p class="eyebrow">ADMIN LOG</p>
+        <h2>Recent admin actions</h2>
+        <div class="table-wrap">
+            <table class="admin-table members-table">
+                <thead><tr><th>When (UTC)</th><th>Admin</th><th>Action</th><th>Member</th><th>Details</th></tr></thead>
+                <tbody>
+                <?php foreach ($info['log'] as $entry): ?>
+                    <tr><td><?= e(substr((string) $entry['created_at'], 0, 16)) ?></td><td><?= e((string) ($entry['first_name'] ?? '—')) ?></td><td><code><?= e((string) $entry['action']) ?></code></td><td><?= e((string) ($entry['target_user_id'] ?? '')) ?></td><td><?= e(mb_strimwidth((string) $entry['detail'], 0, 120, '…')) ?></td></tr>
+                <?php endforeach; ?>
+                <?php if ($info['log'] === []): ?><tr><td colspan="5">No admin actions recorded yet.</td></tr><?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+<?php elseif ($tab === 'website'): ?>
+    <?php $info = $groupInfo; ?>
+    <section class="admin-panel settings-group">
+        <div>
+            <p class="eyebrow">WEBSITE</p>
+            <h2>Website status</h2>
+            <dl class="settings-list">
+                <dt>Status</dt><dd><span class="health-dot <?= $info['offline'] ? 'health-black' : 'health-dark-green' ?>"></span> <?= $info['offline'] ? 'Offline since ' . e((string) $info['offline_since']) . ' UTC' : 'Online' ?></dd>
+                <dt>Last updated</dt><dd><?= $info['last_update'] !== null ? e($info['last_update']['deployed_at']) . ' UTC · version <code>' . e($info['last_update']['commit']) . '</code>' : 'Not recorded yet' ?></dd>
+                <dt>Update button</dt><dd><?= $info['can_update'] ? 'Ready (GitHub token set)' : 'Needs GITHUB_DEPLOY_TOKEN in .env' ?></dd>
+                <dt>Website address</dt><dd><?= e($info['app_url'] !== '' ? $info['app_url'] : 'APP_URL not set') ?></dd>
+                <dt>Debug mode</dt><dd><?= $info['debug'] ? 'On (turn off before launch)' : 'Off' ?></dd>
+            </dl>
+            <p><a class="button" href="/admin?section=overview#website-status">Go offline / online, or Update</a></p>
+        </div>
     </section>
 <?php else: ?>
     <?php require __DIR__ . '/launch-checklist.php'; ?>

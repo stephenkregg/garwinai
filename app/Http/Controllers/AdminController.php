@@ -21,6 +21,19 @@ use RuntimeException;
 final class AdminController
 {
     /** The Admin menu: key => [label, icon, ready]. Sections not ready yet show a "coming next" note. */
+    /** Settings, grouped into tabs. */
+    public const SETTINGS_TABS = [
+        'launch' => 'Launch Checklist',
+        'plans' => 'Payment & Plans',
+        'storage' => 'Storage',
+        'calendars' => 'Calendars',
+        'apps' => 'Apps & AppZone',
+        'integrations' => 'Email & Integrations',
+        'security' => 'Security',
+        'website' => 'Website',
+        'demo-users' => 'Demo Data',
+    ];
+
     public const SECTIONS = [
         'overview' => ['System Overview', 'admin', true],
         'members' => ['Members', 'users', true],
@@ -28,7 +41,7 @@ final class AdminController
         'tickets' => ['Support Tickets', 'headset', true],
         'remote' => ['Remote View', 'eye', true],
         'financial' => ['Financial', 'billing', true],
-        'storage' => ['USD (User Storage Drives)', 'storage', false],
+        'storage' => ['USD (User Storage Drives)', 'storage', true],
         'console' => ['Console', 'activity', true],
         'terminal' => ['Terminal', 'terminal', true],
         'settings' => ['Settings', 'gear', true],
@@ -47,6 +60,9 @@ final class AdminController
         if ($section === 'plans') {
             redirect('/admin/settings?tab=plans');
         }
+        if ($section === 'settings') {
+            redirect('/admin/settings');
+        }
         if (!array_key_exists($section, self::SECTIONS)) {
             $section = 'overview';
         }
@@ -63,6 +79,19 @@ final class AdminController
             $members = $this->membersData();
         }
         $tickets = $section === 'tickets' ? $this->ticketsData() : null;
+        $usd = null;
+        if ($section === 'storage') {
+            $overview = new \App\Services\StorageOverviewService(app_db());
+            $usdSort = (string) ($_GET['sort'] ?? 'used');
+            $usdSort = in_array($usdSort, ['used', 'percent', 'name'], true) ? $usdSort : 'used';
+            $usdQuery = trim(mb_substr((string) ($_GET['q'] ?? ''), 0, 100));
+            $usd = [
+                'summary' => $overview->summary(),
+                'list' => $overview->members($usdQuery, $usdSort, max(1, (int) ($_GET['page'] ?? 1))),
+                'sort' => $usdSort,
+                'query' => $usdQuery,
+            ];
+        }
         $financial = null;
         if ($section === 'financial') {
             $ledger = new \App\Services\FinancialLedgerService(app_db());
@@ -96,6 +125,7 @@ final class AdminController
             'title' => 'Super Admin',
             'members' => $members,
             'tickets' => $tickets,
+            'usd' => $usd,
             'financial' => $financial,
             'remote' => $remote,
             'consoleEvents' => $consoleEvents,
@@ -502,6 +532,7 @@ final class AdminController
             return;
         }
         $back = (string) ($_POST['return'] ?? 'terminal');
+        $settingsReturn = $back === 'security';
         $back = array_key_exists($back, self::SECTIONS) ? $back : 'terminal';
         try {
             $pin = (string) ($_POST['new_pin'] ?? '');
@@ -515,7 +546,7 @@ final class AdminController
         } catch (InvalidArgumentException | RuntimeException $exception) {
             set_flash_message('error', $exception->getMessage());
         }
-        redirect('/admin?section=' . $back);
+        redirect($settingsReturn ? '/admin/settings?tab=security' : '/admin?section=' . $back);
     }
 
     private function auditSafely(int $adminId, string $action, string $detail): void
@@ -537,7 +568,7 @@ final class AdminController
         }
 
         $tab = (string) ($_GET['tab'] ?? 'launch');
-        if (!in_array($tab, ['launch', 'demo-users', 'plans'], true)) {
+        if (!array_key_exists($tab, self::SETTINGS_TABS)) {
             $tab = 'launch';
         }
 
@@ -556,8 +587,82 @@ final class AdminController
             'demoUsers' => $tab === 'demo-users' ? $this->demoUsers()->list() : [],
             'demoAppCount' => $tab === 'demo-users' ? (new \App\Services\DemoAppService(app_db()))->count() : 0,
             'membershipPlans' => $tab === 'plans' ? (new MembershipPlanService(app_db()))->all() : [],
+            'settingsTabs' => self::SETTINGS_TABS,
+            'groupInfo' => $this->settingsGroupInfo($tab),
+            'pinIsSet' => (new \App\Services\AdminPinService(app_db()))->isSet(),
             'flashMessage' => take_flash_message(),
         ]);
+    }
+
+    /** Read-only details shown on the grouped Settings tabs. @return array<string, mixed> */
+    private function settingsGroupInfo(string $tab): array
+    {
+        $pdo = app_db();
+        $count = static function (string $sql) use ($pdo): int {
+            try {
+                return (int) $pdo->query($sql)->fetchColumn();
+            } catch (\PDOException) {
+                return 0;
+            }
+        };
+
+        return match ($tab) {
+            'storage' => (function () use ($pdo): array {
+                $driver = strtolower(trim((string) \App\Support\Env::get('APP_STORAGE_DRIVER', 'local'))) ?: 'local';
+
+                return [
+                    'driver' => $driver,
+                    'readiness' => (new StorageProvisioner(dirname(__DIR__, 3)))->readiness($pdo),
+                    'bucket' => (string) \App\Support\Env::get('R2_BUCKET', ''),
+                    'plans' => (new MembershipPlanService($pdo))->all(true),
+                    'packages' => \App\Services\StoragePackageService::all(),
+                ];
+            })(),
+            'calendars' => [
+                'personal' => $count('SELECT COUNT(*) FROM user_calendars WHERE team_id IS NULL'),
+                'team' => $count('SELECT COUNT(*) FROM user_calendars WHERE team_id IS NOT NULL'),
+                'events' => $count('SELECT COUNT(*) FROM calendar_events'),
+                'upcoming' => $count("SELECT COUNT(*) FROM calendar_events WHERE starts_at >= '" . gmdate('Y-m-d H:i:s') . "'"),
+            ],
+            'apps' => [
+                'total' => $count('SELECT COUNT(*) FROM appzone_items'),
+                'published' => $count('SELECT COUNT(*) FROM appzone_items WHERE is_published = 1'),
+                'paid' => $count('SELECT COUNT(*) FROM appzone_items WHERE price_cents > 0'),
+                'premium' => $count('SELECT COUNT(*) FROM appzone_items WHERE is_premium = 1'),
+                'developer_apps' => $count('SELECT COUNT(*) FROM appzone_items WHERE owner_user_id IS NOT NULL'),
+                'installs' => $count('SELECT COUNT(*) FROM appzone_installs'),
+                'demo' => (new \App\Services\DemoAppService($pdo))->count(),
+            ],
+            'security' => [
+                'admins' => $pdo->query(
+                    "SELECT u.user_id, u.first_name, u.last_name, u.email, a.role_key, a.created_at
+                     FROM admin_users a JOIN users u ON u.id = a.user_id ORDER BY a.created_at"
+                )->fetchAll(\PDO::FETCH_ASSOC),
+                'log' => (function () use ($pdo): array {
+                    try {
+                        return $pdo->query(
+                            'SELECT l.created_at, l.action, l.target_user_id, l.detail, u.first_name
+                             FROM admin_audit_log l LEFT JOIN users u ON u.id = l.admin_user_id ORDER BY l.id DESC LIMIT 40'
+                        )->fetchAll(\PDO::FETCH_ASSOC);
+                    } catch (\PDOException) {
+                        return [];
+                    }
+                })(),
+            ],
+            'website' => (function () use ($pdo): array {
+                $status = new \App\Services\SiteStatusService($pdo, dirname(__DIR__, 3));
+
+                return [
+                    'offline' => $status->isOffline(),
+                    'offline_since' => $status->offlineSince(),
+                    'last_update' => $status->lastUpdate(),
+                    'can_update' => $status->canUpdate(),
+                    'app_url' => (string) \App\Support\Env::get('APP_URL', ''),
+                    'debug' => \App\Support\Env::bool('APP_DEBUG'),
+                ];
+            })(),
+            default => [],
+        };
     }
 
     public function saveMembershipPlan(): void
