@@ -64,10 +64,12 @@
                 <h2>Demo Users <span class="tab-count"><?= e((string) $demoUserCount) ?></span></h2>
                 <p>Realistic test accounts: about 4 in 10 are paid Host Members with their own team, most teams get Team Members, and the rest are free members (a few cancelled a paid plan). They use reserved <code>.invalid</code> emails, so they never receive email.</p>
             </div>
-            <form class="demo-create-form" method="post" action="/admin/demo-users/create" data-demo-job="users-add" data-demo-total="100" data-demo-size="10" data-demo-label="demo users">
+            <form class="demo-create-form" method="post" action="/admin/demo-users/create" data-demo-job="users-add" data-demo-total="100" data-demo-max="500" data-demo-size="10" data-demo-label="demo users">
                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                <input type="hidden" name="amount" value="100">
-                <button class="button" type="submit">Add Demo Users</button>
+                <div class="demo-amount-row">
+                    <label>How many <input type="number" name="amount" value="100" min="1" max="500" required></label>
+                    <button class="button" type="submit">Add Demo Users</button>
+                </div>
                 <small class="field-hint">Can take a minute or two.</small>
             </form>
             <div class="demo-progress" data-demo-progress hidden>
@@ -87,9 +89,12 @@
                 <h2>Demo Apps <span class="tab-count"><?= e((string) $demoAppCount) ?></span></h2>
                 <p>Adds published AppZone apps across many categories: about 4 in 10 free, the rest paid ($0.99–$19.99), some premium, with views, sales, ratings, and installs. Most are owned by demo users, so add demo users first for the most realistic result. Real apps are never touched.</p>
             </div>
-            <form class="demo-create-form" method="post" action="/admin/demo-apps/create" data-demo-job="apps-add" data-demo-total="50" data-demo-size="5" data-demo-label="demo apps">
+            <form class="demo-create-form" method="post" action="/admin/demo-apps/create" data-demo-job="apps-add" data-demo-total="50" data-demo-max="200" data-demo-size="5" data-demo-label="demo apps">
                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                <button class="button" type="submit">Add Demo Apps</button>
+                <div class="demo-amount-row">
+                    <label>How many <input type="number" name="amount" value="50" min="1" max="200" required></label>
+                    <button class="button" type="submit">Add Demo Apps</button>
+                </div>
             </form>
             <div class="demo-progress" data-demo-progress hidden>
                 <div class="demo-progress-track"><div class="demo-progress-fill" data-demo-fill></div></div>

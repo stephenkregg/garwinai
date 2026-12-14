@@ -18,7 +18,11 @@ document.addEventListener('submit', async (event) => {
     const fill = panel?.querySelector('[data-demo-fill]');
     const text = panel?.querySelector('[data-demo-text]');
     const job = form.dataset.demoJob;
-    const total = Math.max(1, Number(form.dataset.demoTotal || 1));
+    const amountBox = form.querySelector('input[name="amount"]');
+    const maximum = Number(form.dataset.demoMax || 100000);
+    const total = amountBox
+        ? Math.min(maximum, Math.max(1, Math.floor(Number(amountBox.value) || 0)))
+        : Math.max(1, Number(form.dataset.demoTotal || 1));
     const size = Math.max(1, Number(form.dataset.demoSize || 10));
     const label = form.dataset.demoLabel || 'items';
     const adding = job.endsWith('-add');

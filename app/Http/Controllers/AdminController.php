@@ -523,7 +523,7 @@ final class AdminController
             return;
         }
         try {
-            $stats = (new \App\Services\DemoAppService(app_db()))->create(50);
+            $stats = (new \App\Services\DemoAppService(app_db()))->create(max(1, min(50, (int) ($_POST['amount'] ?? 50))));
             set_flash_message('success', sprintf(
                 'Added %d demo apps: %d free, %d paid (%d premium), %d owned by demo users.',
                 $stats['created'], $stats['free'], $stats['paid'], $stats['premium'], $stats['owned_by_demo_users']
