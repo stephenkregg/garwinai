@@ -46,6 +46,7 @@ final class AdminBootstrapService
             'role_key' => 'super_admin',
             'created_at' => gmdate('Y-m-d H:i:s'),
         ]);
+        (new AdminAccountService($this->pdo))->applyAdminPlan((int) $user['id']);
 
         return true;
     }

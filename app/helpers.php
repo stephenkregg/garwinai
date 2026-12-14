@@ -99,7 +99,7 @@ const ICON_TILE_COLORS = [
     'pages' => 'fuchsia', 'apps' => 'blue', 'widgets' => 'violet', 'more' => 'slate', 'copy' => 'teal',
     'trash' => 'rose', 'note' => 'yellow', 'window' => 'indigo', 'link' => 'sky', 'home' => 'orange',
     'star' => 'amber', 'heart' => 'rose', 'globe' => 'emerald', 'folder' => 'cyan', 'users' => 'purple', 'team' => 'purple',
-    'admin' => 'red', 'eye' => 'blue', 'search' => 'slate', 'welcome' => 'pink', 'app' => 'slate', 'logout' => 'gray',
+    'admin' => 'red', 'lock' => 'red', 'eye' => 'blue', 'search' => 'slate', 'welcome' => 'pink', 'app' => 'slate', 'logout' => 'gray',
 ];
 
 const ICON_TILE_PALETTE = ['blue', 'violet', 'teal', 'cyan', 'red', 'green', 'lime', 'orange', 'sky', 'indigo', 'emerald',

@@ -35,7 +35,7 @@ final class TeamService
             'SELECT 1 FROM memberships m
              JOIN membership_plans p ON p.plan_key = m.plan_key
              WHERE m.user_id = :user_id AND m.status = :status
-               AND m.plan_key <> :free_plan AND p.price_cents > 0 LIMIT 1'
+               AND (m.plan_key = \'admin\' OR (m.plan_key <> :free_plan AND p.price_cents > 0)) LIMIT 1'
         );
         $statement->execute(['user_id' => $userId, 'status' => 'active', 'free_plan' => 'free']);
 
@@ -55,7 +55,7 @@ final class TeamService
              JOIN memberships m ON m.user_id = t.host_user_id
              JOIN membership_plans p ON p.plan_key = m.plan_key
              WHERE tm.user_id = :user_id AND m.status = :status
-               AND m.plan_key <> :free_plan AND p.price_cents > 0 LIMIT 1'
+               AND (m.plan_key = \'admin\' OR (m.plan_key <> :free_plan AND p.price_cents > 0)) LIMIT 1'
         );
         $statement->execute(['user_id' => $userId, 'status' => 'active', 'free_plan' => 'free']);
         $hostId = $statement->fetchColumn();
@@ -141,8 +141,8 @@ final class TeamService
 
         $teamActive = $team !== false
             && (string) $team['host_status'] === 'active'
-            && (string) $team['host_plan_key'] !== 'free'
-            && (int) $team['host_price_cents'] > 0;
+            && ((string) $team['host_plan_key'] === 'admin'
+                || ((string) $team['host_plan_key'] !== 'free' && (int) $team['host_price_cents'] > 0));
 
         return [
             'team' => $team === false ? null : $team,
@@ -503,7 +503,7 @@ final class TeamService
              JOIN memberships m ON m.user_id = t.host_user_id
              JOIN membership_plans p ON p.plan_key = m.plan_key
              WHERE first_member.user_id = :first_user_id AND second_member.user_id = :second_user_id
-               AND m.status = :status AND m.plan_key <> :free_plan AND p.price_cents > 0
+               AND m.status = :status AND (m.plan_key = \'admin\' OR (m.plan_key <> :free_plan AND p.price_cents > 0))
              LIMIT 1'
         );
         $statement->execute([
@@ -528,7 +528,7 @@ final class TeamService
              JOIN memberships m ON m.user_id = t.host_user_id
              JOIN membership_plans p ON p.plan_key = m.plan_key
              WHERE current_member.user_id = :user_id AND tm.user_id <> :user_id2
-               AND m.status = :status AND m.plan_key <> :free_plan AND p.price_cents > 0
+               AND m.status = :status AND (m.plan_key = \'admin\' OR (m.plan_key <> :free_plan AND p.price_cents > 0))
              ORDER BY u.first_name, u.last_name'
         );
         $statement->execute([

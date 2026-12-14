@@ -35,9 +35,6 @@ final class DashboardController
         if ($user === null) {
             redirect('/login');
         }
-        if ($user['is_admin']) {
-            redirect('/admin');
-        }
 
         $statement = app_db()->prepare(
             'SELECT m.plan_key, COALESCE(p.display_name, m.plan_key) AS plan_name, s.quota_bytes, s.used_bytes
@@ -114,9 +111,6 @@ final class DashboardController
         $user = current_user();
         if ($user === null) {
             redirect('/login');
-        }
-        if ($user['is_admin']) {
-            redirect('/admin');
         }
         $token = $_POST['_token'] ?? null;
         if (!Csrf::isValid(is_string($token) ? $token : null)) {
@@ -201,9 +195,6 @@ final class DashboardController
         $user = current_user();
         if ($user === null) {
             redirect('/login');
-        }
-        if ($user['is_admin']) {
-            redirect('/admin');
         }
         $token = $_POST['_token'] ?? null;
         if (!Csrf::isValid(is_string($token) ? $token : null)) {

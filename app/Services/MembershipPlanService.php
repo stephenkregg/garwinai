@@ -16,12 +16,13 @@ final class MembershipPlanService
     }
 
     /** @return list<array{plan_key: string, display_name: string, price_cents: int, billing_interval: string, storage_quota_bytes: int, ai_budget_tokens: int, team_seats: int, enabled: bool}> */
-    public function all(): array
+    public function all(bool $includeAdminPlan = false): array
     {
         $rows = $this->pdo->query(
             'SELECT plan_key, display_name, price_cents, billing_interval, storage_quota_bytes,
                     ai_budget_tokens, team_seats, enabled
-             FROM membership_plans ORDER BY price_cents, plan_key'
+             FROM membership_plans' . ($includeAdminPlan ? '' : " WHERE plan_key <> 'admin'") . '
+             ORDER BY price_cents, plan_key'
         )->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map(static fn (array $row): array => [
@@ -39,7 +40,7 @@ final class MembershipPlanService
     /** @return array{plan_key: string, display_name: string, price_cents: int, billing_interval: string, storage_quota_bytes: int, ai_budget_tokens: int, team_seats: int, enabled: bool} */
     public function get(string $planKey): array
     {
-        foreach ($this->all() as $plan) {
+        foreach ($this->all(true) as $plan) {
             if ($plan['plan_key'] === $planKey) {
                 return $plan;
             }

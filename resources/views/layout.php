@@ -19,10 +19,7 @@ $iconPaths = require __DIR__ . '/partials/icons.php';
 $icon = static fn (string $name): string => '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">' . ($iconPaths[$name] ?? $iconPaths['app']) . '</svg>';
 $isActive = static fn (string $href): bool => $currentPath === $href || str_starts_with($currentPath, rtrim($href, '/') . '/');
 
-$navigation = null;
-if (!$user['is_admin']) {
-    $navigation = (new App\Services\NavigationService(app_db()))->forUser($user);
-}
+$navigation = (new App\Services\NavigationService(app_db()))->forUser($user);
 
 /** One primary navigation destination: icon + label, with optional pin and expand controls. */
 $navRow = static function (string $href, string $label, string $iconName, ?string $pinKey = null, ?string $treeId = null, bool $active = false, ?string $tileColor = null) use ($icon, $navigation, $csrfToken, $currentUri): string {
@@ -163,35 +160,24 @@ if ($navigation !== null) {
     <div class="app-shell<?= $modulePane !== null ? ' has-module-pane' : '' ?>" data-app-shell>
         <aside class="sidebar" id="app-sidebar" aria-label="Main navigation">
             <div class="sidebar-head">
-                <a class="brand sidebar-brand" href="<?= $user['is_admin'] ? '/admin' : '/assistant' ?>" aria-label="ONSLO AI home"><img src="/assets/images/logo.png?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/images/logo.png') ?>" alt=""></a>
+                <a class="brand sidebar-brand" href="/assistant" aria-label="ONSLO AI home"><img src="/assets/images/logo.png?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/images/logo.png') ?>" alt=""></a>
                 <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse the sidebar to icons" title="Collapse to icons"><?= $icon('sidebar') ?></button>
             </div>
-            <?php if ($navigation !== null): ?>
-                <div class="sidebar-create">
-                    <?php require __DIR__ . '/partials/create-menu.php'; ?>
-                </div>
-            <?php endif; ?>
+            <div class="sidebar-create">
+                <?php require __DIR__ . '/partials/create-menu.php'; ?>
+            </div>
             <nav class="sidebar-nav">
-                <?php if ($navigation === null): ?>
-                    <div class="nav-group" data-nav-group="administration">
-                        <button class="nav-section-toggle" type="button" data-group-toggle aria-expanded="true"><span>Administration</span><?= $icon('chevron') ?></button>
-                        <div class="nav-group-items">
-                            <?= $navRow('/admin', 'Admin dashboard', 'admin', null, null, $currentPath === '/admin') ?>
-                            <?= $navRow('/admin/settings?tab=launch', 'Admin settings', 'gear', null, null, $currentPath === '/admin/settings' && ($_GET['tab'] ?? 'launch') !== 'demo-users') ?>
-                            <?= $navRow('/admin/settings?tab=demo-users', 'Demo Users', 'users', null, null, $currentPath === '/admin/settings' && ($_GET['tab'] ?? '') === 'demo-users') ?>
-                            <?= $navRow('/admin/appzone', 'AppZone catalog', 'appzone', null, null, $currentPath === '/admin/appzone') ?>
-                        </div>
-                    </div>
-                <?php else: ?>
                     <?= $navRow('/assistant', 'Assistant', 'robot', null, null, $isActive('/assistant')) ?>
                     <?= $navRow('/messenger', 'Messenger', 'mail-new', null, null, $isActive('/messenger')) ?>
                     <?= $navRow('/calendar', 'Calander', 'calendar', null, null, $isActive('/calendar')) ?>
                     <?= $navRow('/apps', 'Apps', 'apps', null, null, $isActive('/apps')) ?>
                     <?= $navRow('/storage', 'Storage', 'storage', null, null, $isActive('/storage')) ?>
                     <?= $item('team') ?>
+                    <?php if ($user['is_admin']): ?>
+                        <?= $navRow('/admin', 'Admin', 'lock', null, null, $isActive('/admin')) ?>
+                    <?php endif; ?>
                     <?= $navRow('/help', 'Help', 'help', null, null, $isActive('/help')) ?>
                     <?= $navRow('/settings', 'Settings', 'gear', null, null, $isActive('/settings')) ?>
-                <?php endif; ?>
             </nav>
             <div class="sidebar-footer">
                 <span class="avatar" title="<?= e($user['first_name'] . ' ' . $user['last_name']) ?>"><?= e(mb_strtoupper(mb_substr($user['first_name'], 0, 1))) ?></span>

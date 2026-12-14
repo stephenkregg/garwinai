@@ -16,9 +16,6 @@ final class NavigationController
         if ($user === null) {
             redirect('/login');
         }
-        if ($user['is_admin']) {
-            redirect('/admin');
-        }
         $token = $_POST['_token'] ?? null;
         if (!Csrf::isValid(is_string($token) ? $token : null)) {
             http_response_code(419);
@@ -43,9 +40,6 @@ final class NavigationController
         $user = current_user();
         if ($user === null) {
             redirect('/login');
-        }
-        if ($user['is_admin']) {
-            redirect('/admin');
         }
 
         $statement = app_db()->prepare(
@@ -87,9 +81,6 @@ final class NavigationController
         $user = current_user();
         if ($user === null) {
             redirect('/login');
-        }
-        if ($user['is_admin']) {
-            redirect('/admin');
         }
 
         render('apps/not-built', [

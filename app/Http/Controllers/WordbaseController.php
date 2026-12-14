@@ -162,9 +162,6 @@ final class WordbaseController
         if ($user === null) {
             redirect('/login');
         }
-        if ($user['is_admin']) {
-            redirect('/admin');
-        }
 
         return $user;
     }

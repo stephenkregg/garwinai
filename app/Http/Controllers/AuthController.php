@@ -19,7 +19,7 @@ final class AuthController
     {
         $user = current_user();
         if ($user !== null) {
-            redirect($user['is_admin'] ? '/admin' : $this->postAuthPath());
+            redirect($this->postAuthPath());
         }
 
         render('auth/register', ['title' => 'Create your account']);
@@ -118,7 +118,7 @@ final class AuthController
     {
         $user = current_user();
         if ($user !== null) {
-            redirect($user['is_admin'] ? '/admin' : $this->postAuthPath());
+            redirect($this->postAuthPath());
         }
 
         render('auth/login', ['title' => 'Sign in']);
@@ -166,7 +166,7 @@ final class AuthController
         $_SESSION['user_id'] = $user['id'];
         unset($_SESSION['_launch_checklist_dismissed']);
         unset($_SESSION['_csrf_token']);
-        redirect($user['is_admin'] ? '/admin' : $this->postAuthPath());
+        redirect($this->postAuthPath());
     }
 
     public function logout(): void

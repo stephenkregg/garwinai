@@ -47,7 +47,7 @@ final class CalendarService
              JOIN memberships m ON m.user_id = t.host_user_id
              JOIN membership_plans p ON p.plan_key = m.plan_key
              WHERE a.user_id = :user_id AND c.owner_user_id <> :owner_user_id
-               AND m.status = :status AND m.plan_key <> :free_plan AND p.price_cents > 0
+               AND m.status = :status AND (m.plan_key = \'admin\' OR (m.plan_key <> :free_plan AND p.price_cents > 0))
              ORDER BY c.id'
         );
         $sharedCalendars->execute([
@@ -115,7 +115,7 @@ final class CalendarService
     public function personalCalendarLimit(int $userId): int
     {
         $statement = $this->pdo->prepare(
-            'SELECT p.price_cents, m.status
+            'SELECT p.price_cents, m.status, m.plan_key
              FROM memberships m JOIN membership_plans p ON p.plan_key = m.plan_key
              WHERE m.user_id = :user_id'
         );
@@ -125,7 +125,8 @@ final class CalendarService
             throw new RuntimeException('The account membership plan is missing.');
         }
 
-        return $membership['status'] === 'active' && (int) $membership['price_cents'] > 0 ? 5 : 1;
+        return $membership['status'] === 'active'
+            && ((int) $membership['price_cents'] > 0 || $membership['plan_key'] === 'admin') ? 5 : 1;
     }
 
     public function createPersonalCalendar(int $userId, string $name): int

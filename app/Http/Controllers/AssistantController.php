@@ -279,9 +279,6 @@ final class AssistantController
         if ($user === null) {
             redirect('/login');
         }
-        if ($user['is_admin']) {
-            redirect('/admin');
-        }
 
         return $user;
     }

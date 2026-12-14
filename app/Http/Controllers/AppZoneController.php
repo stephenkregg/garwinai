@@ -22,9 +22,6 @@ final class AppZoneController
         if ($user === null) {
             redirect('/login');
         }
-        if ($user['is_admin']) {
-            redirect('/admin');
-        }
 
         $sortInput = $_GET['sort'] ?? 'top';
         $sort = is_string($sortInput) ? $sortInput : 'top';
@@ -428,9 +425,6 @@ final class AppZoneController
         $user = current_user();
         if ($user === null) {
             redirect('/login');
-        }
-        if ($user['is_admin']) {
-            redirect('/admin');
         }
 
         return $user;

@@ -104,6 +104,7 @@ if ($command === 'admin:set-password') {
         $pdo->prepare('INSERT INTO admin_users (user_id, role_key, created_at) VALUES (:id, :role, :created_at)')
             ->execute(['id' => $userId, 'role' => 'super_admin', 'created_at' => gmdate('Y-m-d H:i:s')]);
     }
+    (new App\Services\AdminAccountService($pdo))->applyAdminPlan((int) $userId);
     $pdo->commit();
     fwrite(STDOUT, "Password updated. {$email} is an admin.\n");
     exit(0);

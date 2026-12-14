@@ -20,6 +20,17 @@ use RuntimeException;
 
 final class AdminController
 {
+    /** The Admin menu: key => [label, icon, ready]. Sections not ready yet show a "coming next" note. */
+    private const SECTIONS = [
+        'overview' => ['System Overview', 'admin', true],
+        'members' => ['Members', 'users', false],
+        'tickets' => ['Support Tickets', 'help', false],
+        'remote' => ['Remote View', 'eye', false],
+        'financial' => ['Financial', 'billing', false],
+        'storage' => ['USD (User Storage Drives)', 'storage', false],
+        'settings' => ['Settings', 'gear', true],
+    ];
+
     public function index(): void
     {
         $admin = $this->requireAdmin();
@@ -29,16 +40,26 @@ final class AdminController
 
         $configs = $this->integrationConfigs();
         $launch = $this->launchService($configs);
-        $statuses = $configs->statuses();
+        $section = (string) ($_GET['section'] ?? 'overview');
+        if (!array_key_exists($section, self::SECTIONS)) {
+            $section = 'overview';
+        }
+        $health = $section === 'overview'
+            ? (new \App\Services\SystemHealthService(
+                app_db(),
+                $configs,
+                new StorageProvisioner(dirname(__DIR__, 3)),
+                dirname(__DIR__, 3)
+            ))->report()
+            : null;
         render('admin/dashboard', [
-            'title' => 'Admin dashboard',
+            'title' => 'Admin',
             'user' => $admin,
+            'sections' => self::SECTIONS,
+            'section' => $section,
+            'health' => $health,
             'requirements' => $launch->requirements(),
-            'serverChecks' => $launch->serverChecks(),
-            'providerDefinitions' => IntegrationConfigService::definitions(),
-            'providerStatuses' => $this->indexByProvider($statuses),
             'isLaunched' => $launch->isLaunched(),
-            'showLaunchChecklist' => !$launch->isLaunched() && !($_SESSION['_launch_checklist_dismissed'] ?? false),
             'demoUserCount' => $this->demoUsers()->count(),
             'flashMessage' => take_flash_message(),
         ]);

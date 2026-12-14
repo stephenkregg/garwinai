@@ -76,7 +76,7 @@ final class PagesController
     {
         header('Content-Type: application/json');
         $user = current_user();
-        if ($user === null || $user['is_admin']) {
+        if ($user === null) {
             http_response_code(401);
             echo json_encode(['error' => 'Sign in again to save.']);
             return;
@@ -115,9 +115,6 @@ final class PagesController
         $user = current_user();
         if ($user === null) {
             redirect('/login');
-        }
-        if ($user['is_admin']) {
-            redirect('/admin');
         }
 
         return $user;

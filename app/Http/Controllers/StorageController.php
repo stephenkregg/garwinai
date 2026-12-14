@@ -23,9 +23,6 @@ final class StorageController
         if ($user === null) {
             redirect('/login');
         }
-        if ($user['is_admin']) {
-            redirect('/admin');
-        }
 
         $pdo = app_db();
         $storage = $this->storageProvisioner($pdo);
@@ -785,9 +782,6 @@ final class StorageController
         $user = current_user();
         if ($user === null) {
             redirect('/login');
-        }
-        if ($user['is_admin']) {
-            redirect('/admin');
         }
 
         return $user;

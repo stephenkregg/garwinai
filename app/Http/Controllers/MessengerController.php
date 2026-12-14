@@ -270,9 +270,6 @@ final class MessengerController
         if ($user === null) {
             redirect('/login');
         }
-        if ($user['is_admin']) {
-            redirect('/admin');
-        }
         if ((new TeamService(app_db()))->activeTeamHostIdForUser((int) $user['id']) === null) {
             set_flash_message('error', 'Messenger is available only to users with an active Host or Team Member account.');
             redirect('/team');
