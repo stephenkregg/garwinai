@@ -117,7 +117,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
 
             <div class="gd-toolbar">
                 <?php if ($canWriteDrive): ?>
-                    <button class="gd-tool" type="button" data-gd-new-folder title="New Folder"><?= $gdIcon('folder-plus') ?><span>New Folder</span></button>
+                    <button class="gd-tool" type="button" data-gd-new-folder title="New Folder"><svg class="gd-new-folder-icon" viewBox="0 0 28 24" aria-hidden="true"><path fill="#f6b21b" d="M2 4.5A2.5 2.5 0 0 1 4.5 2h5.2c.7 0 1.3.3 1.8.8L13 4.3h8.5A2.5 2.5 0 0 1 24 6.8v11.7a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 2 18.5z"/><path fill="#fcc934" d="M2 8.5A2.5 2.5 0 0 1 4.5 6h17A2.5 2.5 0 0 1 24 8.5v10a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 2 18.5z"/><circle cx="21.5" cy="17.5" r="5.5" fill="#16a34a" stroke="#fff" stroke-width="1.5"/><path d="M21.5 14.8v5.4M18.8 17.5h5.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg><span>New Folder</span></button>
                 <?php endif; ?>
                 <?php if ($canUploadHere): ?>
                     <form class="gd-upload-form" method="post" action="/storage/upload" enctype="multipart/form-data">
