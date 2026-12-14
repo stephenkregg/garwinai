@@ -163,7 +163,12 @@ final class IntegrationConfigService
     public function save(string $provider, array $input): void
     {
         $definition = $this->definition($provider);
-        $existing = $this->storedCredentials($provider);
+        try {
+            $existing = $this->storedCredentials($provider);
+        } catch (RuntimeException) {
+            // Saved values can't be read any more (APP_KEY changed): start over with what's entered now.
+            $existing = [];
+        }
         $credentials = $existing;
         $changed = false;
 
@@ -270,7 +275,12 @@ final class IntegrationConfigService
     {
         $statuses = [];
         foreach (self::DEFINITIONS as $provider => $definition) {
-            $credentials = $this->credentials($provider);
+            try {
+                $credentials = $this->credentials($provider);
+            } catch (RuntimeException) {
+                // Unreadable saved keys show as "Not configured" so they can be entered again.
+                $credentials = [];
+            }
             $row = $this->row($provider);
             $configuredFields = [];
             foreach ($definition['fields'] as $field => $_metadata) {

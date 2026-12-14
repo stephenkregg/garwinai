@@ -65,6 +65,9 @@ final class ClaudeChatService
 
         if ($result['status'] < 200 || $result['status'] >= 300) {
             $this->release($reservationId);
+            if (stripos($result['body'], 'credit balance') !== false) {
+                throw new RuntimeException('The Assistant is out of credit. The site owner needs to add funds to the Claude account (Claude Console → Billing).');
+            }
             $message = match ($result['status']) {
                 401, 403 => 'The AI provider rejected its configured API key. Contact the administrator.',
                 429, 529 => 'The AI provider is busy right now. Please try again shortly.',

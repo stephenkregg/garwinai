@@ -105,7 +105,7 @@ final class HealthFixService
                 $tried[] = 'Created a new random APP_KEY and saved it in the server .env (a backup copy of .env was made first).';
                 \App\Support\AppKey::write($this->projectRoot, 'base64:' . base64_encode(random_bytes(32)));
 
-                return [true, 'APP_KEY is set. You can now save API keys (Settings → Launch Checklist → Save & verify). Don\'t change or delete it later, or saved keys can\'t be read.'];
+                return [true, 'APP_KEY is set. You can now save API keys (Settings → API Keys → Save & verify). Don\'t change or delete it later, or saved keys can\'t be read.'];
 
             case 'migrations':
                 $tried[] = 'Ran the waiting database updates (same as php bin/console migrate).';
@@ -200,7 +200,7 @@ final class HealthFixService
             . 'The site is a PHP 8.2 app hosted on GoDaddy cPanel shared hosting. Code lives on GitHub; every push to main '
             . 'deploys over FTPS with GitHub Actions ("Deploy to GoDaddy"). Settings and secrets are in a .env file in the '
             . 'site folder (edit it in cPanel File Manager). The admin area has: System Health, Members, Support Tickets, '
-            . 'Messenger, Settings (Launch Checklist with Stripe/Claude/Resend/Cloudflare R2 key cards and "Save & verify"), '
+            . 'Messenger, Settings (API Keys tab with Stripe/Claude/Resend/Cloudflare R2 key cards and "Save & verify"), '
             . 'and a Terminal page that runs php bin/console commands (migrate, storage:check-r2, ...). '
             . 'Write clear, numbered steps a beginner can follow, naming the exact pages, buttons and menus. '
             . 'Say how to check it worked. Never ask them to paste passwords or keys anywhere except the setting where they belong. '
@@ -255,7 +255,7 @@ final class HealthFixService
                 'In cPanel File Manager, open the site folder, turn on "Show Hidden Files" in Settings, and edit .env.',
                 'Paste the line on its own row (replace any empty APP_KEY= line) and save.',
                 'Keep a private backup of that line. Never change it later, or saved API keys can\'t be read.',
-                'Refresh System Health; this warning should be gone. Then save your API keys in Settings → Launch Checklist.',
+                'Refresh System Health; this warning should be gone. Then save your API keys in Settings → API Keys.',
             ],
             'missing_files' => [
                 'Open GitHub → the onsloai repository → Actions → "Deploy to GoDaddy".',
@@ -271,7 +271,7 @@ final class HealthFixService
                 'Refresh System Health to confirm nothing is waiting.',
             ],
             'storage' => [
-                'Open Settings → Launch Checklist → Cloudflare R2 card.',
+                'Open Settings → API Keys → Cloudflare R2 card.',
                 'Check the Account ID, Access key ID, Secret access key and Bucket name match the bucket in the Cloudflare dashboard (R2 → your bucket).',
                 'Make sure the R2 API token has "Object Read & Write" for that bucket and has not expired; create a new token if unsure.',
                 'Select Save & verify. Then in Terminal run storage:check-r2 to test reading and writing.',
@@ -299,12 +299,12 @@ final class HealthFixService
             'stripe' => [
                 'Sign in to dashboard.stripe.com → Developers → API keys. Copy the Secret key and Publishable key (both live or both test).',
                 'Developers → Webhooks → Add endpoint: ' . rtrim((string) Env::get('APP_URL', 'https://onsloai.com'), '/') . '/webhooks/stripe, with the events listed on the Stripe card. Copy its Signing secret (whsec_...).',
-                'Open Settings → Launch Checklist → Stripe card, paste the three values (or put STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET in .env or GitHub secrets).',
+                'Open Settings → API Keys → Stripe card, paste the three values (or put STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET in .env or GitHub secrets).',
                 'Select Save & verify and wait for "Verified".',
             ],
             'assistant' => [
                 'Sign in to the Claude Console (console.anthropic.com), set up billing, and open API Keys → Create Key. It starts with sk-ant-.',
-                'Open Settings → Launch Checklist → Claude (Anthropic) card and paste the key.',
+                'Open Settings → API Keys → Claude (Anthropic) card and paste the key.',
                 'Select Save & verify and wait for "Verified".',
                 'Open the Assistant and send a test message to confirm it answers.',
             ],
