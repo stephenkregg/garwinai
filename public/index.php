@@ -179,6 +179,7 @@ $router->get('/admin', [$admin, 'index']);
 $router->get('/admin/console/feed', [$admin, 'consoleFeed']);
 $router->post('/admin/site-status', [$admin, 'setSiteStatus']);
 $router->post('/admin/members/update', [$admin, 'updateMember']);
+$router->post('/admin/financial/pay', [$admin, 'payDeveloper']);
 $router->post('/admin/remote/request', [$admin, 'requestRemoteView']);
 $router->post('/admin/remote/start', [$admin, 'startRemoteView']);
 $router->post('/remote-view/respond', [$remoteView, 'respond']);

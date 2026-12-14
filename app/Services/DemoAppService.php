@@ -110,6 +110,22 @@ final class DemoAppService
                 }
             }
 
+            // Demo sales of paid apps, spread from the app's launch until today (some older than 30 days, so payouts are due).
+            if (!$isFree && $demoUsers !== []) {
+                $ledger = new FinancialLedgerService($this->pdo);
+                $start = (int) strtotime($createdAt . ' UTC');
+                for ($sale = 0, $sales = random_int(1, 8); $sale < $sales; $sale++) {
+                    $ledger->recordAppSale(
+                        'demo-app:' . $appId . ':' . $sale,
+                        $demoUsers[random_int(0, count($demoUsers) - 1)],
+                        $appId,
+                        $price,
+                        gmdate('Y-m-d H:i:s', random_int($start, time())),
+                        true
+                    );
+                }
+            }
+
             $stats['created']++;
             $isFree ? $stats['free']++ : $stats['paid']++;
             $stats['premium'] += $isPremium;
@@ -123,6 +139,7 @@ final class DemoAppService
     {
         $delete = $this->pdo->prepare('DELETE FROM appzone_items WHERE launch_url LIKE :prefix');
         $delete->execute(['prefix' => self::URL_PREFIX . '%']);
+        (new FinancialLedgerService($this->pdo))->removeDemo();
 
         return $delete->rowCount();
     }

@@ -27,7 +27,7 @@ final class AdminController
         'plans' => ['Plans & Prices', 'billing', true],
         'tickets' => ['Support Tickets', 'headset', true],
         'remote' => ['Remote View', 'eye', true],
-        'financial' => ['Financial', 'billing', false],
+        'financial' => ['Financial', 'billing', true],
         'storage' => ['USD (User Storage Drives)', 'storage', false],
         'console' => ['Console', 'activity', true],
         'terminal' => ['Terminal', 'terminal', true],
@@ -63,6 +63,22 @@ final class AdminController
             $members = $this->membersData();
         }
         $tickets = $section === 'tickets' ? $this->ticketsData() : null;
+        $financial = null;
+        if ($section === 'financial') {
+            $ledger = new \App\Services\FinancialLedgerService(app_db());
+            $financialTab = (string) ($_GET['tab'] ?? 'overview');
+            $financialTab = in_array($financialTab, ['overview', 'receivable', 'payable'], true) ? $financialTab : 'overview';
+            $payTab = (string) ($_GET['pay'] ?? 'due');
+            $payTab = in_array($payTab, ['due', 'pending', 'paid'], true) ? $payTab : 'due';
+            $financial = ['ready' => $ledger->isReady(), 'tab' => $financialTab, 'pay' => $payTab];
+            if ($financial['ready']) {
+                $financial['data'] = match ($financialTab) {
+                    'receivable' => $ledger->receivables(),
+                    'payable' => $ledger->payables(),
+                    default => $ledger->overview(),
+                };
+            }
+        }
         $remote = null;
         if ($section === 'remote') {
             try {
@@ -80,6 +96,7 @@ final class AdminController
             'title' => 'Super Admin',
             'members' => $members,
             'tickets' => $tickets,
+            'financial' => $financial,
             'remote' => $remote,
             'consoleEvents' => $consoleEvents,
             'consoleTypes' => \App\Services\ActivityFeedService::TYPES,
@@ -307,6 +324,33 @@ final class AdminController
             set_flash_message('error', $exception->getMessage());
         }
         redirect('/admin?section=remote');
+    }
+
+    public function payDeveloper(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        try {
+            if (($_POST['confirm_paid'] ?? '') !== 'yes') {
+                throw new InvalidArgumentException('Tick the box to confirm you already sent this payment by Cash App.');
+            }
+            (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
+            $result = (new \App\Services\FinancialLedgerService(app_db()))->payDeveloper(
+                (int) $admin['id'],
+                (int) ($_POST['developer_id'] ?? 0),
+                (string) ($_POST['cashtag'] ?? ''),
+                (string) ($_POST['paid_on'] ?? ''),
+                (string) ($_POST['note'] ?? '')
+            );
+            $money = '$' . number_format($result['amount_cents'] / 100, 2);
+            $this->auditSafely((int) $admin['id'], 'payout.paid', 'Recorded ' . $money . ' Cash App payout #' . $result['payout_id'] . ' (email: ' . $result['email'] . ')');
+            set_flash_message('success', 'Recorded the ' . $money . ' payment. The developer got a pop-up' . ($result['email'] === 'sent' ? ' and an email.' : '. Email: ' . $result['email'] . '.'));
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin?section=financial&tab=payable&pay=due');
     }
 
     public function updateMember(): void

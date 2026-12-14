@@ -43,7 +43,7 @@ $renderProviderCards = static function (array $keys) use ($providerDefinitions, 
                 </span>
             </div>
             <?php if ($providerKey === 'stripe'): ?>
-                <p class="provider-saved">Configure Stripe webhooks to send <code>customer.subscription.created</code>, <code>customer.subscription.updated</code>, <code>customer.subscription.deleted</code>, <code>checkout.session.completed</code>, <code>checkout.session.async_payment_succeeded</code>, and <code>checkout.session.expired</code> to <code><?= e(rtrim((string) \App\Support\Env::get('APP_URL', ''), '/') . '/webhooks/stripe') ?></code>. These credentials enable membership and monthly storage-package billing.</p>
+                <p class="provider-saved">Configure Stripe webhooks to send <code>customer.subscription.created</code>, <code>customer.subscription.updated</code>, <code>customer.subscription.deleted</code>, <code>checkout.session.completed</code>, <code>checkout.session.async_payment_succeeded</code>, and <code>checkout.session.expired</code>, and <code>invoice.paid</code> (records every payment and renewal in Financial) to <code><?= e(rtrim((string) \App\Support\Env::get('APP_URL', ''), '/') . '/webhooks/stripe') ?></code>. These credentials enable membership and monthly storage-package billing.</p>
             <?php endif; ?>
             <?php if ($providerKey === 'cloudflare_r2'): ?>
                 <p class="provider-saved">Enter the R2 account ID, bucket name, and S3 API token access-key pair. The live test verifies read access to the selected bucket; grant object read and write permissions for User Storage Drives. This check does not switch the storage backend or migrate existing files.</p>

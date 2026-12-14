@@ -1877,3 +1877,29 @@ body:has(.remote-banner) .app-shell { padding-top: 38px; }
 .remote-status-used { color: #1d4ed8; }
 .notice-answer { display: flex; gap: 8px; }
 .member-quick-links { margin: 0; }
+
+/* Financial */
+.financial-tabs { margin-top: 0; }
+.fin-cards { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.admin-panel.fin-chart-panel, .admin-panel.payout-card { display: block; }
+.fin-chart { width: 100%; height: auto; margin-top: 12px; }
+.fin-chart .fin-grid { stroke: #eef0f3; stroke-width: 1; }
+.fin-chart .fin-axis { fill: #6b7280; font-size: 11px; }
+.fin-chart rect { shape-rendering: crispEdges; }
+.fin-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0 0; padding: 0; font-size: 12px; }
+.fin-legend li { display: flex; align-items: center; gap: 6px; }
+.fin-legend span { width: 11px; height: 11px; border-radius: 3px; }
+.fin-legend small { color: var(--muted); }
+.fin-kind { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; background: #f1f5f9; }
+.fin-kind-membership { background: #dbeafe; color: #1d4ed8; }
+.fin-kind-app { background: #dcfce7; color: #15803d; }
+.fin-kind-storage { background: #f3e8ff; color: #7e22ce; }
+.fin-kind-ai_tokens { background: #fef3c7; color: #92400e; }
+.fin-kind-premium { background: #fce7f3; color: #be185d; }
+.payout-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.payout-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; }
+.payout-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.payout-amount { text-align: right; }
+.payout-amount strong { display: block; font-size: 22px; color: #15803d; }
+.payout-amount small { color: var(--muted); font-size: 11px; }
+.fin-dot-membership { background: #2563eb; } .fin-dot-app { background: #16a34a; } .fin-dot-storage { background: #9333ea; } .fin-dot-ai_tokens { background: #f59e0b; } .fin-dot-premium { background: #ec4899; }

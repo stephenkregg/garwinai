@@ -719,6 +719,9 @@ final class StripeBillingService
                 } else {
                     $this->synchronizeAppZonePurchase($event['data']['object']);
                 }
+            } elseif ($event['type'] === 'invoice.paid') {
+                // Every subscription payment, including monthly renewals, goes into the Financial ledger.
+                (new FinancialLedgerService($this->pdo))->recordInvoice($event['data']['object']);
             } elseif ($event['type'] === 'checkout.session.expired') {
                 $metadata = $event['data']['object']['metadata'] ?? null;
                 if (is_array($metadata) && isset($metadata['storage_addon_purchase_id'])) {
@@ -1378,6 +1381,13 @@ final class StripeBillingService
             'pending_status' => 'pending',
             'failed_status' => 'failed',
         ]);
+        (new FinancialLedgerService($this->pdo))->recordAppSale(
+            'app:' . $purchaseId,
+            (int) $purchase['user_id'],
+            (int) $purchase['app_id'],
+            (int) ($purchase['amount_cents'] ?? 0),
+            gmdate('Y-m-d H:i:s')
+        );
     }
 
     private function synchronizeAiTokenPurchase(array $session): void
@@ -1456,6 +1466,15 @@ final class StripeBillingService
         if ($updated->rowCount() !== 1) {
             throw new RuntimeException('The AI token purchase could not be fulfilled.');
         }
+        (new FinancialLedgerService($this->pdo))->record(
+            'ai:' . $purchaseId,
+            'ai_tokens',
+            $package['tokens'] . ' AI tokens',
+            (int) $purchase['user_id'],
+            null,
+            (int) $purchase['amount_cents'],
+            gmdate('Y-m-d H:i:s')
+        );
     }
 
     /** @return array{plan_key: string, status: string, stripe_customer_id: ?string, stripe_subscription_id: ?string, current_period_end: ?string, cancel_at_period_end: bool} */

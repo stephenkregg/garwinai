@@ -140,6 +140,7 @@ assertTrue(
         '029_admin_members.php',
         '030_support_tickets.php',
         '031_remote_view.php',
+        '032_financial_ledger.php',
     ],
     'Foundation, admin, and workspace migrations must apply.'
 );

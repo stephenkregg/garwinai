@@ -101,6 +101,7 @@ final class DemoUserService
             $user = $this->createDemoAccount($usedEmails, $createdAt, $stats['created']);
             $plan = $paidPlans[random_int(0, count($paidPlans) - 1)];
             $this->setMembership($user['id'], $plan, 'active', $createdAt);
+            $this->recordDemoPayments($user['id'], $plan, $createdAt);
             $teams->createTeam($user['id']);
             $this->backdateTeam($user['id'], $createdAt);
             $hosts[] = ['id' => $user['id'], 'created_at' => $createdAt, 'seats' => max(0, (int) $plan['team_seats'])];
@@ -173,11 +174,13 @@ final class DemoUserService
                 $delete->execute(['id' => $id]);
                 $removed += $delete->rowCount();
             }
+            (new FinancialLedgerService($this->pdo))->removeDemo();
 
             return $removed;
         }
         $delete = $this->pdo->prepare('DELETE FROM users WHERE is_demo = 1');
         $delete->execute();
+        (new FinancialLedgerService($this->pdo))->removeDemo();
 
         return $delete->rowCount();
     }
@@ -257,6 +260,27 @@ final class DemoUserService
         (new MembershipPlanService($this->pdo))->synchronizeStorageQuota($userId, (int) $plan['storage_quota_bytes']);
         $this->pdo->prepare('UPDATE ai_budgets SET budget_tokens = :tokens, updated_at = :updated_at WHERE user_id = :user_id')
             ->execute(['tokens' => (int) $plan['ai_budget_tokens'], 'updated_at' => gmdate('Y-m-d H:i:s'), 'user_id' => $userId]);
+    }
+
+    /** Demo monthly membership payments from sign-up until today, so Financial has something to show. */
+    private function recordDemoPayments(int $userId, array $plan, string $createdAt): void
+    {
+        $ledger = new FinancialLedgerService($this->pdo);
+        $yearly = ($plan['billing_interval'] ?? 'month') === 'year';
+        $time = (int) strtotime($createdAt . ' UTC');
+        for ($n = 0; $time <= time() && $n < 24; $n++) {
+            $ledger->record(
+                'demo-membership:' . $userId . ':' . $n,
+                'membership',
+                'Host Member subscription (' . $plan['display_name'] . ', ' . ($yearly ? 'yearly' : 'monthly') . ')',
+                $userId,
+                null,
+                (int) $plan['price_cents'],
+                gmdate('Y-m-d H:i:s', $time),
+                true
+            );
+            $time = (int) strtotime($yearly ? '+1 year' : '+1 month', $time);
+        }
     }
 
     private function backdateTeam(int $hostUserId, string $createdAt): void
