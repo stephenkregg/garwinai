@@ -2577,3 +2577,4 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .gd-trash-button .nav-icon { width: 25px; height: 25px; }
 .gd-items[data-view="list"] .gd-item-folder.is-trash .gd-trash-art { width: 32px; }
 .gd-quota-title .nav-icon { color: #111; }
+.gd-quota-free { color: #1a73e8 !important; }
