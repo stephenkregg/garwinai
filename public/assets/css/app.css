@@ -2602,3 +2602,4 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .sidebar-create .create-menu-trigger { background: #111 !important; color: #fff !important; border-color: #111 !important; }
 .sidebar-create .create-menu-trigger:hover { background: #2b2b2b !important; }
 .sidebar-create .create-menu-trigger > span[aria-hidden="true"] { font-size: 30px; font-weight: 400; line-height: 0; margin-right: 4px; position: relative; top: -1px; }
+.app-shell:not(.sidebar-collapsed) .sidebar-create .create-menu-trigger { font-size: 16px !important; min-height: 42px !important; padding-top: 6px !important; padding-bottom: 6px !important; } .sidebar-create .create-menu-trigger > span[aria-hidden="true"] { font-size: 24px; }
