@@ -23,7 +23,7 @@ final class AdminController
     /** The Admin menu: key => [label, icon, ready]. Sections not ready yet show a "coming next" note. */
     public const SECTIONS = [
         'overview' => ['System Overview', 'admin', true],
-        'members' => ['Members', 'users', false],
+        'members' => ['Members', 'users', true],
         'plans' => ['Plans & Prices', 'billing', true],
         'tickets' => ['Support Tickets', 'help', false],
         'remote' => ['Remote View', 'eye', false],
@@ -58,11 +58,16 @@ final class AdminController
                 dirname(__DIR__, 3)
             ))->report()
             : null;
+        $members = null;
+        if ($section === 'members') {
+            $members = $this->membersData();
+        }
         $consoleEvents = $section === 'console'
             ? (new \App\Services\ActivityFeedService(app_db()))->since(gmdate('Y-m-d H:i:s', time() - 86400))
             : [];
         render('admin/dashboard', [
             'title' => 'Admin',
+            'members' => $members,
             'consoleEvents' => $consoleEvents,
             'consoleTypes' => \App\Services\ActivityFeedService::TYPES,
             'terminalHistory' => $section === 'terminal' ? array_reverse((array) ($_SESSION['_admin_terminal'] ?? [])) : [],
@@ -109,6 +114,101 @@ final class AdminController
             'now' => gmdate('Y-m-d H:i:s'),
             'events' => (new \App\Services\ActivityFeedService(app_db()))->since($since, 100),
         ], JSON_THROW_ON_ERROR);
+    }
+
+    /** @return array<string, mixed> */
+    private function membersData(): array
+    {
+        $service = $this->memberAdmin();
+        $filter = (string) ($_GET['filter'] ?? 'all');
+        $filter = array_key_exists($filter, \App\Services\MemberAdminService::FILTERS) ? $filter : 'all';
+        $query = trim(mb_substr((string) ($_GET['q'] ?? ''), 0, 100));
+        $page = max(1, (int) ($_GET['page'] ?? 1));
+        try {
+            $data = ['ready' => true, 'filter' => $filter, 'query' => $query, 'counts' => $service->filterCounts()];
+            if (isset($_GET['deleted_id'])) {
+                $data['deleted'] = $service->findDeleted((int) $_GET['deleted_id']);
+            } elseif (isset($_GET['id'])) {
+                $data['member'] = $service->find((int) $_GET['id']);
+            } elseif ($filter === 'deleted') {
+                $data['list'] = $service->deleted($query, $page);
+            } else {
+                $data['list'] = $service->search($filter, $query, $page);
+            }
+
+            return $data;
+        } catch (\PDOException) {
+            return ['ready' => false];
+        }
+    }
+
+    public function updateMember(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        $id = (int) ($_POST['id'] ?? 0);
+        try {
+            $service = $this->memberAdmin();
+            $member = $service->find($id);
+            if ($member === null) {
+                throw new InvalidArgumentException('That member no longer exists.');
+            }
+            $email = strtolower(trim((string) ($_POST['email'] ?? '')));
+            $status = (string) ($_POST['account_status'] ?? 'active');
+            // Changing status or email is a major change: it needs the Admin PIN.
+            if ($status !== $member['account_status'] || $email !== strtolower((string) $member['email'])) {
+                (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
+            }
+            $service->update((int) $admin['id'], $id, (string) ($_POST['first_name'] ?? ''), (string) ($_POST['last_name'] ?? ''), $email, $status);
+            set_flash_message('success', 'Member details saved.');
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin?section=members&id=' . $id);
+    }
+
+    public function deleteMember(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        $id = (int) ($_POST['id'] ?? 0);
+        try {
+            if (($_POST['confirm_delete'] ?? '') !== 'yes') {
+                throw new InvalidArgumentException('Tick the box to confirm you want to delete this member.');
+            }
+            (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
+            $this->memberAdmin()->delete((int) $admin['id'], $id, (string) ($_POST['reason'] ?? ''));
+            set_flash_message('success', 'Member deleted. Their details are saved under Deleted.');
+            redirect('/admin?section=members&filter=deleted');
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin?section=members&id=' . $id . '#delete');
+    }
+
+    public function messageMember(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        $id = (int) ($_POST['id'] ?? 0);
+        try {
+            $this->memberAdmin()->message((int) $admin['id'], $id, (string) ($_POST['subject'] ?? ''), (string) ($_POST['body'] ?? ''));
+            set_flash_message('success', 'Message sent. The member will see it as a pop-up the next time they open ONSLO AI.');
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/admin?section=members&id=' . $id . '#message');
+    }
+
+    private function memberAdmin(): \App\Services\MemberAdminService
+    {
+        return new \App\Services\MemberAdminService(app_db(), new StorageProvisioner(dirname(__DIR__, 3)));
     }
 
     public function setSiteStatus(): void

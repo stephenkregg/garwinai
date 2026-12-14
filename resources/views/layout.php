@@ -478,6 +478,24 @@ if ($navigation !== null) {
 <?php if ($user !== null): ?>
     <script src="/assets/js/shell.js?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/js/shell.js') ?>" defer></script>
 <?php endif; ?>
+<?php $notices = $user !== null ? (new App\Services\UserNotificationService(app_db()))->unread((int) $user['id']) : []; ?>
+<?php if ($notices !== []): ?>
+    <div class="notice-stack" role="region" aria-label="Notices">
+        <?php foreach ($notices as $notice): ?>
+            <section class="notice-card" role="alertdialog" aria-labelledby="notice-<?= (int) $notice['id'] ?>">
+                <p class="eyebrow"><?= $notice['kind'] === 'admin_message' ? 'MESSAGE FROM ONSLO AI SUPPORT' : 'NOTICE' ?></p>
+                <h3 id="notice-<?= (int) $notice['id'] ?>"><?= e((string) $notice['title']) ?></h3>
+                <p><?= e((string) $notice['body']) ?></p>
+                <form method="post" action="/notifications/read">
+                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                    <input type="hidden" name="id" value="<?= (int) $notice['id'] ?>">
+                    <input type="hidden" name="return" value="<?= e((string) ($_SERVER['REQUEST_URI'] ?? '/assistant')) ?>">
+                    <button class="button" type="submit">OK</button>
+                </form>
+            </section>
+        <?php endforeach; ?>
+    </div>
+<?php endif; ?>
 <?php if ($user !== null && $user['is_admin']): ?>
     <script src="/assets/js/admin.js?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/js/admin.js') ?>" defer></script>
 <?php elseif ($user !== null): ?>

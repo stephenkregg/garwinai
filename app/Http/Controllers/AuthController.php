@@ -146,7 +146,8 @@ final class AuthController
             return;
         }
 
-        $user = (new AuthenticationService(app_db()))->attempt(
+        $authentication = new AuthenticationService(app_db());
+        $user = $authentication->attempt(
             $email,
             $password,
             (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown')
@@ -155,7 +156,9 @@ final class AuthController
         if ($user === null) {
             render('auth/login', [
                 'title' => 'Sign in',
-                'errors' => ['form' => 'Email or password is incorrect, or sign-in is temporarily limited.'],
+                'errors' => ['form' => $authentication->lastFailureWasSuspension
+                    ? 'This account is suspended. Please contact support.'
+                    : 'Email or password is incorrect, or sign-in is temporarily limited.'],
                 'old' => ['email' => $email],
             ], 422);
 
@@ -167,6 +170,18 @@ final class AuthController
         unset($_SESSION['_launch_checklist_dismissed']);
         unset($_SESSION['_csrf_token']);
         redirect($this->postAuthPath());
+    }
+
+    /** Marks a pop-up notice as read (the OK button on admin messages). */
+    public function dismissNotification(): void
+    {
+        $user = current_user();
+        if ($user === null || !$this->validateCsrf()) {
+            return;
+        }
+        (new \App\Services\UserNotificationService(app_db()))->markRead((int) $user['id'], (int) ($_POST['id'] ?? 0));
+        $back = (string) ($_POST['return'] ?? '/assistant');
+        redirect(str_starts_with($back, '/') && !str_starts_with($back, '//') ? $back : '/assistant');
     }
 
     public function logout(): void

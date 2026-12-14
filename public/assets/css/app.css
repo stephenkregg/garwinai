@@ -1751,3 +1751,54 @@ body.offline-page { min-height: 100vh; display: grid; place-items: center; margi
 .offline-card h1 { margin: 22px 0 8px; font-size: 24px; }
 .offline-card p { margin: 0 0 20px; color: #6b7280; }
 .offline-admin-link { color: #9ca3af; font-size: 12px; }
+
+/* Admin Members */
+.admin-panel.members-panel, .admin-panel.member-form-panel, .admin-panel.member-facts { display: block; }
+.members-search { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fafbfc; }
+.members-search input[type=search] { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 14px; }
+.members-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+.members-filters a { padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px; color: inherit; font-size: 12px; text-decoration: none; }
+.members-filters a.active { border-color: #1d4ed8; background: #eef3ff; color: #1d4ed8; font-weight: 600; }
+.members-table td a { color: inherit; text-decoration: none; }
+.members-table tr.member-row:hover td { background: #f8fafc; }
+.member-actions { white-space: nowrap; text-align: right; }
+.member-actions a { display: inline-flex; padding: 5px; border-radius: 6px; color: #475569; }
+.member-actions a:hover { background: #eef3ff; color: #1d4ed8; }
+.member-type { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #334155; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.member-type-host-member { background: #ede9fe; color: #6d28d9; }
+.member-type-team-member { background: #e0f2fe; color: #0369a1; }
+.member-type-paid-member { background: #dcfce7; color: #15803d; }
+.member-type-admin { background: #fee2e2; color: #b91c1c; }
+.member-status { font-size: 12px; font-weight: 600; }
+.member-status-active { color: #15803d; }
+.member-status-suspended { color: #b91c1c; }
+.member-offline-dot { background: #d1d5db; }
+.members-pages { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 14px; font-size: 12px; }
+.member-back { display: inline-block; margin-bottom: 2px; font-size: 13px; }
+.admin-panel.member-head { display: flex; align-items: center; gap: 16px; justify-content: flex-start; }
+.member-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; }
+.member-head p { margin: 4px 0 0; color: var(--muted); }
+.member-avatar { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #e0e7ff; color: #3730a3; font-weight: 700; font-size: 18px; }
+.online-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: #dcfce7; color: #15803d; font-size: 11px; font-weight: 600; }
+.member-detail-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+.member-facts dl { display: grid; grid-template-columns: 110px 1fr; gap: 7px 12px; margin: 10px 0 0; font-size: 13px; }
+.member-facts dt { color: var(--muted); }
+.member-facts dd { margin: 0; }
+.member-team { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.member-team small { color: var(--muted); }
+.member-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; align-items: end; }
+.member-form label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; }
+.member-form label small { color: var(--muted); font-weight: 400; }
+.member-form input:not([type=checkbox]), .member-form select, .member-form textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-weight: 400; }
+.member-form .member-form-wide { grid-column: 1 / -1; }
+.member-form .confirm-label { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+.member-danger { border-color: #fecaca; }
+@media (max-width: 900px) { .member-detail-grid { grid-template-columns: 1fr; } }
+
+/* Pop-up notices for members (e.g. a message from an admin) */
+.notice-stack { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: grid; gap: 10px; width: min(380px, calc(100vw - 40px)); }
+.notice-card { padding: 16px 18px; border: 1px solid #c7d2fe; border-radius: 14px; background: #fff; box-shadow: 0 12px 32px rgba(15, 23, 42, .18); }
+.notice-card .eyebrow { color: #1d4ed8; }
+.notice-card h3 { margin: 2px 0 6px; font-size: 15px; }
+.notice-card p { margin: 0 0 12px; color: #374151; font-size: 13px; white-space: pre-wrap; }
+.members-table th, .member-status { white-space: nowrap; }

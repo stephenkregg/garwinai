@@ -16,6 +16,9 @@ final class AuthenticationService
     {
     }
 
+    /** True when the last failed sign-in was a correct password on a suspended account. */
+    public bool $lastFailureWasSuspension = false;
+
     /** @return array{id: int, user_id: string, email: string, first_name: string, last_name: string, is_admin: int}|null */
     public function attempt(string $email, string $password, string $remoteAddress): ?array
     {
@@ -42,7 +45,19 @@ final class AuthenticationService
         $hash = $user === false ? self::dummyHash() : $user['password_hash'];
         $passwordIsValid = password_verify($password, $hash);
 
-        if ($blocked || $user === false || !$passwordIsValid) {
+        $suspended = false;
+        if ($user !== false && $passwordIsValid && !$blocked && !(bool) $user['is_admin']) {
+            try {
+                $status = $this->pdo->prepare('SELECT account_status FROM users WHERE id = :id');
+                $status->execute(['id' => $user['id']]);
+                $suspended = $status->fetchColumn() === 'suspended';
+            } catch (\PDOException) {
+                $suspended = false;
+            }
+        }
+        $this->lastFailureWasSuspension = $suspended;
+
+        if ($blocked || $user === false || !$passwordIsValid || $suspended) {
             $insert = $this->pdo->prepare(
                 'INSERT INTO login_attempts (email, ip_hash, attempted_at) VALUES (:email, :ip_hash, :attempted_at)'
             );

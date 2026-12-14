@@ -137,6 +137,7 @@ assertTrue(
         '026_seed_premium_appzone_demos.php',
         '027_appzone_developer_premium.php',
         '028_admin_host_plan.php',
+        '029_admin_members.php',
     ],
     'Foundation, admin, and workspace migrations must apply.'
 );

@@ -22,21 +22,44 @@ function current_user(): ?array
         return null;
     }
 
-    $statement = app_db()->prepare(
-        "SELECT u.id, u.user_id, u.email, u.first_name, u.last_name,
-                CASE WHEN a.role_key = 'super_admin' THEN 1 ELSE 0 END AS is_admin
-         FROM users u
-         LEFT JOIN admin_users a ON a.user_id = u.id
-         WHERE u.id = :id LIMIT 1"
-    );
-    $statement->execute(['id' => $_SESSION['user_id']]);
+    $pdo = app_db();
+    $base = "SELECT u.id, u.user_id, u.email, u.first_name, u.last_name,
+                    CASE WHEN a.role_key = 'super_admin' THEN 1 ELSE 0 END AS is_admin%s
+             FROM users u
+             LEFT JOIN admin_users a ON a.user_id = u.id
+             WHERE u.id = :id LIMIT 1";
+    try {
+        $statement = $pdo->prepare(sprintf($base, ', u.account_status, u.last_seen_at'));
+        $statement->execute(['id' => $_SESSION['user_id']]);
+    } catch (PDOException) {
+        // Before the Members database update: the status columns don't exist yet.
+        $statement = $pdo->prepare(sprintf($base, ''));
+        $statement->execute(['id' => $_SESSION['user_id']]);
+    }
     $user = $statement->fetch(PDO::FETCH_ASSOC);
 
     if ($user === false) {
         return null;
     }
-
     $user['is_admin'] = (bool) $user['is_admin'];
+
+    // Suspended members are signed out straight away (admins can't be suspended).
+    if (($user['account_status'] ?? 'active') === 'suspended' && !$user['is_admin']) {
+        unset($_SESSION['user_id']);
+
+        return null;
+    }
+
+    // Remember when the member was last active (at most once a minute), for "Online" in Admin → Members.
+    if (array_key_exists('last_seen_at', $user)
+        && (!is_string($user['last_seen_at']) || strtotime($user['last_seen_at'] . ' UTC') < time() - 60)) {
+        try {
+            $pdo->prepare('UPDATE users SET last_seen_at = :now WHERE id = :id')
+                ->execute(['now' => gmdate('Y-m-d H:i:s'), 'id' => $user['id']]);
+        } catch (PDOException) {
+        }
+    }
+    unset($user['account_status'], $user['last_seen_at']);
 
     return $user;
 }

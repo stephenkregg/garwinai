@@ -116,6 +116,8 @@
                     <a href="/admin/settings?tab=demo-users">Manage demo accounts</a>
                 </article>
             </section>
+        <?php elseif ($section === 'members' && $members !== null): ?>
+            <?php require __DIR__ . '/members.php'; ?>
         <?php elseif ($section === 'console'): ?>
             <section class="admin-panel console-panel">
                 <div class="console-head">
