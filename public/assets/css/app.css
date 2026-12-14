@@ -1956,3 +1956,9 @@ body:has(.remote-banner) .app-shell { padding-top: 38px; }
 /* Premium cards: as many per row as fit (at least 260px each), so they never get squashed */
 .appzone-premium-grid, .appzone-premium-grid.appzone-featured-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important; }
 @media (max-width: 950px) { .appzone-premium-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important; } }
+
+/* App icons: Wordbase (blue), Notes (brown), Spreadsheets (cyan) — always a coloured square with a white symbol */
+.icon-tile.app-icon-wordbase, .sidebar-nav .nav-link .icon-tile.app-icon-wordbase, .module-pane .icon-tile.app-icon-wordbase { --tile: #2563eb; background: #2563eb !important; color: #fff !important; }
+.icon-tile.app-icon-note, .sidebar-nav .nav-link .icon-tile.app-icon-note, .module-pane .icon-tile.app-icon-note { --tile: #8b5a2b; background: #8b5a2b !important; color: #fff !important; }
+.icon-tile.app-icon-spreadsheets, .sidebar-nav .nav-link .icon-tile.app-icon-spreadsheets, .module-pane .icon-tile.app-icon-spreadsheets { --tile: #06b6d4; background: #06b6d4 !important; color: #fff !important; }
+.icon-tile[class*="app-icon-"] .icon-tile-svg { stroke: #fff !important; }

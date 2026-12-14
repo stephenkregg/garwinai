@@ -116,11 +116,11 @@ function icon_svg(string $name, string $class = 'nav-icon'): string
 const ICON_TILE_COLORS = [
     'dashboard' => 'blue', 'assistant' => 'violet', 'robot' => 'violet', 'storage' => 'teal', 'drive' => 'cyan',
     'calendar' => 'red', 'messenger' => 'green', 'mail-new' => 'green', 'mail-read' => 'lime', 'priority' => 'orange',
-    'compose' => 'sky', 'wordbase' => 'indigo', 'spreadsheets' => 'emerald', 'codebase' => 'slate', 'appzone' => 'orange',
+    'compose' => 'sky', 'wordbase' => 'blue', 'spreadsheets' => 'cyan', 'codebase' => 'slate', 'appzone' => 'orange',
     'developer' => 'stone', 'billing' => 'amber', 'settings' => 'gray', 'gear' => 'gray', 'help' => 'sky',
     'bell' => 'amber', 'headset' => 'pink', 'overview' => 'purple', 'clock' => 'cyan', 'weather' => 'sky',
     'pages' => 'fuchsia', 'apps' => 'blue', 'widgets' => 'violet', 'more' => 'slate', 'copy' => 'teal',
-    'trash' => 'rose', 'note' => 'yellow', 'window' => 'indigo', 'link' => 'sky', 'home' => 'orange',
+    'trash' => 'rose', 'note' => 'stone', 'window' => 'indigo', 'link' => 'sky', 'home' => 'orange',
     'star' => 'amber', 'heart' => 'rose', 'globe' => 'emerald', 'folder' => 'cyan', 'users' => 'purple', 'team' => 'purple',
     'admin' => 'red', 'lock' => 'red', 'terminal' => 'slate', 'activity' => 'green', 'eye' => 'blue', 'search' => 'slate', 'welcome' => 'pink', 'app' => 'slate', 'logout' => 'gray',
 ];
@@ -133,7 +133,10 @@ function icon_tile(string $name, string $size = '', ?string $color = null): stri
 {
     $color = in_array($color, ICON_TILE_PALETTE, true) ? $color : (ICON_TILE_COLORS[$name] ?? 'slate');
 
-    return '<span class="icon-tile tile-' . $color . ($size !== '' ? ' icon-tile-' . e($size) : '') . '" aria-hidden="true">'
+    // Wordbase, Notes and Spreadsheets always use their own app colours (see .app-icon-* in app.css).
+    $appIcon = in_array($name, ['wordbase', 'note', 'spreadsheets'], true) ? ' app-icon-' . $name : '';
+
+    return '<span class="icon-tile tile-' . $color . $appIcon . ($size !== '' ? ' icon-tile-' . e($size) : '') . '" aria-hidden="true">'
         . icon_svg($name, 'icon-tile-svg') . '</span>';
 }
 
