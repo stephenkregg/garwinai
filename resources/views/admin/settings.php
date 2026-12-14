@@ -24,36 +24,37 @@
             <p>Changes apply to new checkouts immediately and update storage and AI token allowances for current members of the edited plan. AI token conversion: $1 = 1,000 tokens.</p>
         </div>
     </section>
-    <section class="provider-grid">
+    <section class="plan-list" aria-label="Membership plans">
+        <div class="plan-row plan-list-head" aria-hidden="true">
+            <span>Plan</span><span>Price / month (USD)</span><span>Storage (GB)</span><span>AI tokens / month</span><span>Team seats</span><span>New subscriptions</span><span></span>
+        </div>
         <?php foreach ($membershipPlans as $plan): ?>
-            <article class="provider-card">
-                <div class="provider-card-heading">
-                    <div><p class="eyebrow">MEMBERSHIP PLAN</p><h3><?= e($plan['display_name']) ?></h3></div>
+            <form method="post" action="/admin/membership-plans" class="plan-row">
+                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                <input type="hidden" name="plan_key" value="<?= e($plan['plan_key']) ?>">
+                <div class="plan-name">
+                    <h3><?= e($plan['display_name']) ?></h3>
                     <span class="provider-badge <?= $plan['enabled'] ? 'verified' : '' ?>"><?= $plan['enabled'] ? 'Enabled' : 'Disabled' ?></span>
                 </div>
-                <form method="post" action="/admin/membership-plans" class="provider-form">
-                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                    <input type="hidden" name="plan_key" value="<?= e($plan['plan_key']) ?>">
-                    <label for="plan-<?= e($plan['plan_key']) ?>-price">Monthly price (USD)
-                        <input id="plan-<?= e($plan['plan_key']) ?>-price" type="number" name="monthly_price" min="0" max="999999.99" step="0.01" value="<?= e(number_format($plan['price_cents'] / 100, 2, '.', '')) ?>" <?= $plan['plan_key'] === 'free' ? 'readonly' : 'required' ?>>
-                    </label>
-                    <label for="plan-<?= e($plan['plan_key']) ?>-storage">Storage quota (GB)
-                        <input id="plan-<?= e($plan['plan_key']) ?>-storage" type="number" name="storage_gb" min="1" max="100000" value="<?= e((string) (int) round($plan['storage_quota_bytes'] / 1073741824)) ?>" required>
-                    </label>
-                    <label for="plan-<?= e($plan['plan_key']) ?>-ai">Monthly AI tokens
-                        <input id="plan-<?= e($plan['plan_key']) ?>-ai" type="number" name="ai_tokens" min="0" max="100000000" step="1" value="<?= e((string) $plan['ai_budget_tokens']) ?>" required>
-                    </label>
-                    <label for="plan-<?= e($plan['plan_key']) ?>-seats">Included team seats
-                        <input id="plan-<?= e($plan['plan_key']) ?>-seats" type="number" name="team_seats" min="0" max="10000" value="<?= e((string) $plan['team_seats']) ?>" required>
-                    </label>
-                    <?php if ($plan['plan_key'] !== 'free'): ?>
-                        <label class="confirm-label"><input type="checkbox" name="enabled" value="1" <?= $plan['enabled'] ? 'checked' : '' ?>> Plan available for new subscriptions</label>
-                    <?php else: ?>
-                        <p class="field-hint">The Free plan is always available and has no recurring price.</p>
-                    <?php endif; ?>
-                    <button class="button" type="submit">Save <?= e($plan['display_name']) ?> plan</button>
-                </form>
-            </article>
+                <label><span>Price / month (USD)</span>
+                    <input type="number" name="monthly_price" min="0" max="999999.99" step="0.01" value="<?= e(number_format($plan['price_cents'] / 100, 2, '.', '')) ?>" <?= $plan['plan_key'] === 'free' ? 'readonly' : 'required' ?>>
+                </label>
+                <label><span>Storage (GB)</span>
+                    <input type="number" name="storage_gb" min="1" max="100000" value="<?= e((string) (int) round($plan['storage_quota_bytes'] / 1073741824)) ?>" required>
+                </label>
+                <label><span>AI tokens / month</span>
+                    <input type="number" name="ai_tokens" min="0" max="100000000" step="1" value="<?= e((string) $plan['ai_budget_tokens']) ?>" required>
+                </label>
+                <label><span>Team seats</span>
+                    <input type="number" name="team_seats" min="0" max="10000" value="<?= e((string) $plan['team_seats']) ?>" required>
+                </label>
+                <?php if ($plan['plan_key'] !== 'free'): ?>
+                    <label class="confirm-label"><input type="checkbox" name="enabled" value="1" <?= $plan['enabled'] ? 'checked' : '' ?>> Available</label>
+                <?php else: ?>
+                    <span class="plan-always">Always available</span>
+                <?php endif; ?>
+                <button class="button" type="submit" aria-label="Save <?= e($plan['display_name']) ?> plan">Save</button>
+            </form>
         <?php endforeach; ?>
     </section>
 <?php elseif ($tab === 'demo-users'): ?>
