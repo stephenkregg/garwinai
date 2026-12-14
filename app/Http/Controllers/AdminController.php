@@ -66,7 +66,7 @@ final class AdminController
             ? (new \App\Services\ActivityFeedService(app_db()))->since(gmdate('Y-m-d H:i:s', time() - 86400))
             : [];
         render('admin/dashboard', [
-            'title' => 'Admin',
+            'title' => 'Super Admin',
             'members' => $members,
             'consoleEvents' => $consoleEvents,
             'consoleTypes' => \App\Services\ActivityFeedService::TYPES,
