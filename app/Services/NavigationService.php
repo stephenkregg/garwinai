@@ -209,7 +209,9 @@ final class NavigationService
                 'label' => (string) $app['name'],
                 'icon' => 'app',
                 'href' => (string) $app['launch_url'],
-                'launchHref' => '/appzone/open?id=' . rawurlencode((string) $app['id']),
+                'launchHref' => str_starts_with((string) $app['launch_url'], '/appzone/app?')
+                    ? (string) $app['launch_url']
+                    : '/appzone/open?id=' . rawurlencode((string) $app['id']),
                 'description' => (string) $app['description'],
                 'active' => !in_array($key, $inactive, true),
                 'pinned' => false,
@@ -377,7 +379,7 @@ final class NavigationService
             $statement = $this->pdo->prepare(
                 'SELECT i.id, i.name, i.description, i.launch_url
                  FROM appzone_installs x JOIN appzone_items i ON i.id = x.app_id
-                 WHERE x.user_id = :user_id AND i.is_published = 1
+                 WHERE x.user_id = :user_id AND (i.is_published = 1 OR i.owner_user_id = x.user_id)
                  ORDER BY x.installed_at, x.id'
             );
             $statement->execute(['user_id' => $userId]);

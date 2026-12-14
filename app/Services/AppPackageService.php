@@ -139,11 +139,12 @@ final class AppPackageService
     /**
      * Validate, store and list (or update) an app. Returns the AppZone app id.
      */
-    public function install(int $ownerUserId, string $path, string $originalName): array
+    public function install(int $ownerUserId, string $path, string $originalName, bool $private = false): array
     {
         $checked = $this->validate($path, $originalName);
         $manifest = $checked['manifest'];
-        $name = $manifest['name'];
+        // A private upload (My Apps → Upload App) gets its own internal name so it never clashes with AppZone apps.
+        $name = $private ? substr($manifest['name'], 0, 48) . '-u' . $ownerUserId : $manifest['name'];
 
         $existing = $this->pdo->prepare('SELECT app_id, owner_user_id FROM appzone_packages WHERE package_name = :name');
         $existing->execute(['name' => $name]);
@@ -220,18 +221,18 @@ final class AppPackageService
                      price_cents = :price_cents, updated_at = :updated_at WHERE id = :id'
                 )->execute([
                     'name' => $manifest['displayName'], 'description' => $description, 'image_path' => $mainUrl,
-                    'price_cents' => $manifest['monthlyCents'], 'updated_at' => $now, 'id' => $appId,
+                    'price_cents' => $private ? 0 : $manifest['monthlyCents'], 'updated_at' => $now, 'id' => $appId,
                 ]);
             } else {
                 $sql = 'INSERT INTO appzone_items (name, description, launch_url, image_path, price_cents, is_published, owner_user_id, is_premium, created_at, updated_at)
-                        VALUES (:name, :description, :launch_url, :image_path, :price_cents, 1, :owner_user_id, 0, :created_at, :updated_at)';
+                        VALUES (:name, :description, :launch_url, :image_path, :price_cents, ' . ($private ? '0' : '1') . ', :owner_user_id, 0, :created_at, :updated_at)';
                 if ($this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql') {
                     $sql .= ' RETURNING id';
                 }
                 $insert = $this->pdo->prepare($sql);
                 $insert->execute([
                     'name' => $manifest['displayName'], 'description' => $description, 'launch_url' => '/appzone/app',
-                    'image_path' => $mainUrl, 'price_cents' => $manifest['monthlyCents'], 'owner_user_id' => $ownerUserId,
+                    'image_path' => $mainUrl, 'price_cents' => $private ? 0 : $manifest['monthlyCents'], 'owner_user_id' => $ownerUserId,
                     'created_at' => $now, 'updated_at' => $now,
                 ]);
                 $appId = $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? (int) $insert->fetchColumn() : (int) $this->pdo->lastInsertId();
@@ -282,6 +283,14 @@ final class AppPackageService
         }
         rename($publicStaging, $publicDir);
         self::removeTree($oldPublic);
+
+        if ($private) {
+            $install = $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
+                ? $this->pdo->prepare('INSERT IGNORE INTO appzone_installs (app_id, user_id, installed_at) VALUES (:app_id, :user_id, :installed_at)')
+                : $this->pdo->prepare('INSERT INTO appzone_installs (app_id, user_id, installed_at) VALUES (:app_id, :user_id, :installed_at) ON CONFLICT (app_id, user_id) DO NOTHING');
+            $install->execute(['app_id' => $appId, 'user_id' => $ownerUserId, 'installed_at' => $now]);
+            self::addMenuLinkAfterInstall($this->pdo, $ownerUserId, $appId);
+        }
 
         return ['appId' => $appId, 'name' => $manifest['displayName'], 'version' => $manifest['version'], 'updated' => is_array($row)];
     }

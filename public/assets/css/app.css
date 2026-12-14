@@ -2631,3 +2631,16 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .appzone-store-identity > .icon-tile .icon-tile-svg { width: 18px !important; height: 18px !important; }
 .appzone-store-identity h1 { font-size: 21px !important; }
 .appzone-store-identity p { font-size: 12.5px; }
+
+/* My Apps: Upload App button */
+.module-pane-upload-app { margin: 0 10px 8px; }
+.module-pane-upload-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.module-pane-upload-button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 38px; border-radius: 8px; background: #0b3d91; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
+.module-pane-upload-button:hover { background: #082c6c; }
+.module-pane-upload-button .nav-icon { width: 18px; height: 18px; stroke: #fff; stroke-width: 2.4; }
+.module-pane-upload-input:focus-visible + .module-pane-upload-button { outline: 2px solid #1a73e8; outline-offset: 2px; }
+/* Storage middle window: big icon with "Storage" under it, like the other windows */
+.gd-side-head { flex-direction: column; justify-content: center; gap: 6px !important; padding: 6px 8px 12px !important; border-bottom: 1px solid #e5e7eb; margin-bottom: 4px; }
+.gd-side-icon { width: 64px !important; height: 64px !important; border-radius: 8px !important; }
+.gd-side-icon .nav-icon { width: 34px !important; height: 34px !important; }
+.gd-side-head h1 { font-size: 22px !important; font-weight: 700; }

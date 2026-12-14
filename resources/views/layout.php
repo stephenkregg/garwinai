@@ -230,6 +230,13 @@ if ($navigation !== null) {
                     <h2><?= e($modulePane['label']) ?></h2>
                     <?php if (isset($modulePane['subtitle'])): ?><p class="module-pane-subtitle"><?= e($modulePane['subtitle']) ?></p><?php endif; ?>
                 </div>
+                <?php if ($moduleKey === 'apps'): ?>
+                    <form class="module-pane-upload-app" method="post" action="/apps/upload" enctype="multipart/form-data">
+                        <input type="hidden" name="_token" value="<?= e(App\Support\Csrf::token()) ?>">
+                        <input class="module-pane-upload-input" id="upload-app-file" type="file" name="package" accept=".app,.zip" required data-auto-submit>
+                        <label class="module-pane-upload-button" for="upload-app-file" title="Install an .app file just for you"><?= $icon('upload') ?><span>Upload App</span></label>
+                    </form>
+                <?php endif; ?>
                 <?php if ($moduleKey === 'calendar' && isset($month)): ?>
                     <section class="module-pane-calendar-form" id="event-form">
                         <div class="module-pane-form-heading">

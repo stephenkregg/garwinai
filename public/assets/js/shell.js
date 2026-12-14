@@ -421,3 +421,11 @@
     var close = alertBox.querySelector('[data-storage-alert-close]');
     if (close) { close.addEventListener('click', function () { alertBox.close(); }); }
 }());
+
+// File pickers that upload as soon as a file is chosen (e.g. My Apps → Upload App).
+document.addEventListener('change', function (event) {
+    var input = event.target;
+    if (input instanceof HTMLInputElement && input.matches('[data-auto-submit]') && input.files && input.files.length) {
+        input.form && input.form.requestSubmit();
+    }
+});

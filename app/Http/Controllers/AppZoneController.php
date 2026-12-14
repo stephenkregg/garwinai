@@ -561,6 +561,37 @@ final class AppZoneController
         return is_file(dirname(__DIR__, 3) . '/public' . $imagePath);
     }
 
+    /** My Apps → Upload App: install an .app file just for this user (private, not listed in AppZone). */
+    public function uploadPrivateApp(): void
+    {
+        $user = $this->requireWorkspaceUser();
+        if (!$this->validateCsrf()) {
+            return;
+        }
+        $upload = $_FILES['package'] ?? null;
+        if (!is_array($upload) || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string) ($upload['tmp_name'] ?? ''))) {
+            $tooBig = is_array($upload) && in_array($upload['error'] ?? 0, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
+            set_flash_message('error', $tooBig ? 'That .app file is bigger than this server accepts (' . ini_get('upload_max_filesize') . ').' : 'Choose an .app file to upload.');
+            redirect('/apps');
+        }
+        try {
+            $result = (new AppPackageService(app_db(), dirname(__DIR__, 3)))
+                ->install((int) $user['id'], (string) $upload['tmp_name'], (string) ($upload['name'] ?? 'app.app'), true);
+        } catch (\InvalidArgumentException $exception) {
+            set_flash_message('error', 'App not installed: ' . $exception->getMessage());
+            redirect('/apps');
+        } catch (\PDOException) {
+            set_flash_message('error', 'Uploading apps needs a database update first (Super Admin → Terminal → migrate).');
+            redirect('/apps');
+        } catch (\Throwable $exception) {
+            error_log('Private app upload failed: ' . $exception->getMessage());
+            set_flash_message('error', 'The app could not be installed right now. Try again.');
+            redirect('/apps');
+        }
+        set_flash_message('success', ($result['updated'] ? 'Updated ' : 'Installed ') . $result['name'] . ' v' . $result['version'] . '. Only you can see it.');
+        redirect('/apps');
+    }
+
     /** Open an uploaded .app in window 1 (big window), 2 (with the narrow My Apps window) or 3 (full screen). */
     public function openPackage(): void
     {

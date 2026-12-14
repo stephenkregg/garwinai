@@ -135,6 +135,7 @@ $router->get('/developer', [$developer, 'index']);
 $router->post('/developer/apps/create', [$developer, 'createApp']);
 $router->post('/developer/apps/upload', [$developer, 'uploadPackage']);
 $router->get('/appzone/app', [$appZone, 'openPackage']);
+$router->post('/apps/upload', [$appZone, 'uploadPrivateApp']);
 $router->get('/appzone/document', [$appZone, 'packageDocument']);
 $router->post('/developer/apps/premium', [$developer, 'upgradeAppToPremium']);
 $router->get('/messenger', [$messenger, 'index']);
