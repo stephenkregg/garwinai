@@ -18,7 +18,6 @@ $tabHref = static fn (array $tab): string => $catalogAction . '?' . http_build_q
     <div class="appzone-store-identity">
         <?= icon_tile('appzone', 'lg') ?>
         <div>
-            <p class="eyebrow">ONSLO AI MARKETPLACE</p>
             <h1>AppZone</h1>
             <p>Find apps to make your workspace your own.</p>
         </div>

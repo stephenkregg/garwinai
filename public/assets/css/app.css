@@ -2127,3 +2127,7 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 @media (max-width: 1000px) { .my-apps-ads { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) { .my-apps-ad { flex-wrap: wrap; } .my-apps-ad-cta { width: 100%; text-align: center; } }
 @media (max-width: 520px) { .my-apps-ad-text { padding-right: 30px; } }
+
+/* AppZone: logo, title and search closer to the top */
+.appzone-store-header { margin-top: -22px; }
+@media (max-width: 860px) { .appzone-store-header { margin-top: -8px; } }
