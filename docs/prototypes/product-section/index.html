@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product section</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#141821;background:#fff}
+.products{box-sizing:border-box;width:100%;padding:32px}
+.products .wrap{max-width:1376px;margin:0 auto;display:flex;flex-wrap:wrap;gap:16px}
+.card{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;border:1px solid #E3E7EE;border-radius:18px;overflow:hidden;background:#fff;color:#1E2A3B;text-decoration:none}
+.card:hover{border-color:#2F5BEA}
+.card img{display:block;width:100%;aspect-ratio:5/4;object-fit:cover}
+.card h3{margin:0;padding:20px 12px;text-align:center;font-size:22px;font-weight:600;color:#141821}
+
+/* Assistant button + window (stays bottom right on every page) */
+.as-btn{position:fixed;right:24px;bottom:24px;z-index:1000;width:60px;height:60px;border:0;border-radius:50%;background:#6D28D9;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(109,40,217,.4)}
+.as-win{position:fixed;right:24px;bottom:100px;z-index:1000;width:min(380px,calc(100vw - 48px));height:min(500px,calc(100vh - 124px));display:flex;flex-direction:column;background:#fff;border-radius:20px;box-shadow:0 18px 48px rgba(20,24,33,.22),0 2px 6px rgba(20,24,33,.08)}
+.as-win[hidden]{display:none}
+.as-head{display:flex;align-items:center;gap:12px;padding:16px 16px 16px 18px;background:#6D28D9;color:#fff;border-radius:20px 20px 0 0}
+.as-ic{width:40px;height:40px;flex:none;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center}
+.as-head p{margin:0}.as-head .t{font-size:17px;font-weight:600}.as-head .s{font-size:13px;color:#EDE4FF;margin-top:2px}
+.rb{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.as-body{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:10px;background:#F7F5FC}
+.b-ai{align-self:flex-start;max-width:85%;padding:12px 14px;border-radius:16px 16px 16px 4px;background:#fff;border:1px solid #E6E0F3;font-size:15px;line-height:1.45}
+.b-me{align-self:flex-end;max-width:85%;padding:12px 14px;border-radius:16px 16px 4px 16px;background:#6D28D9;color:#fff;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.b-me small{display:block;margin-top:6px;font-size:13px;color:#EDE4FF}
+.note{margin:0;padding:8px 14px 0;font-size:13px;color:#5B6275}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 0}
+.chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:2px 2px 2px 10px;border-radius:14px;background:#F3EEFC;font-size:13px;color:#3B2A66}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip button{width:28px;height:28px;border:0;border-radius:50%;background:transparent;cursor:pointer}
+.as-form{position:relative;display:flex;align-items:center;gap:6px;padding:10px;border-top:1px solid #ECE8F4;background:#fff;border-radius:0 0 20px 20px}
+.as-form input[type=text]{flex:1;min-width:0;height:44px;box-sizing:border-box;padding:0 14px;border:1px solid #D9D3E6;border-radius:22px;font:inherit;font-size:15px}
+.plus{border:1px solid #D9D3E6;background:#fff}
+.mic{background:#F3EEFC}.mic.on{background:#6D28D9}
+.send{background:#2563EB}
+.menu{position:absolute;left:10px;bottom:62px;z-index:2;width:236px;padding:6px;background:#fff;border:1px solid #E6E0F3;border-radius:14px;box-shadow:0 12px 32px rgba(20,24,33,.16)}
+.menu[hidden]{display:none}
+.menu button{width:100%;min-height:44px;display:flex;align-items:center;gap:12px;padding:6px 10px;border:0;border-radius:10px;background:transparent;cursor:pointer;text-align:left;font:inherit}
+.menu button:hover{background:#F3EEFC}
+.menu b{display:block;font-size:15px;font-weight:500}.menu small{font-size:12px;color:#5B6275}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<section class="products" aria-label="Products">
+<div class="wrap">
+<a class="card" href="#team-building"><img src="images/team-building.jpg" alt="Team collaborating around a laptop"><h3>Team Building</h3></a>
+<a class="card" href="#scheduling"><img src="images/scheduling.jpg" alt="Calendar app on a tablet"><h3>Scheduling</h3></a>
+<a class="card" href="#knowledge"><img src="images/knowledge.jpg" alt="Professional thinking at a desk"><h3>Knowledge</h3></a>
+<a class="card" href="#business"><img src="images/business.jpg" alt="Busy corporate lobby"><h3>Business</h3></a>
+<a class="card" href="#data-solutions"><img src="images/data-solutions.jpg" alt="Data center corridor"><h3>Data Solutions</h3></a>
+</div>
+</section>
+
+<div class="as-win" id="asWin" role="dialog" aria-label="Assistant" hidden>
+<div class="as-head">
+<div class="as-ic"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M10 2.5l1.9 5.6 5.6 1.9-5.6 1.9L10 17.5l-1.9-5.6L2.5 10l5.6-1.9z"/><path d="M18 13.5l.95 2.55 2.55.95-2.55.95L18 20.5l-.95-2.55-2.55-.95 2.55-.95z"/></svg></div>
+<div style="flex:1;min-width:0"><p class="t">Assistant</p><p class="s">Here to help on any page</p></div>
+<button type="button" class="rb" id="asClose" aria-label="Close Assistant"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<div class="as-body" id="asBody"><div class="b-ai">Hi! How can I help you today?</div></div>
+<p class="note" id="asNote" role="status" hidden></p>
+<div class="chips" id="asChips" hidden></div>
+<form class="as-form" id="asForm">
+<div class="menu" id="asMenu" role="menu" aria-label="Add attachment" hidden></div>
+<button type="button" class="rb plus" id="asPlus" aria-label="Add attachment" aria-haspopup="menu" aria-expanded="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6D28D9" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+<label class="sr" for="asInput">Message the Assistant</label>
+<input id="asInput" type="text" placeholder="Ask anything…" autocomplete="off">
+<button type="button" class="rb mic" id="asMic" aria-label="Voice typing" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#6D28D9"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<button type="submit" class="rb send" aria-label="Send message"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg></button>
+</form>
+</div>
+<button type="button" class="as-btn" id="asBtn" aria-label="Open Assistant" aria-expanded="false"><svg id="asBtnIcon" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="#fff"><path d="M10 2.5l1.9 5.6 5.6 1.9-5.6 1.9L10 17.5l-1.9-5.6L2.5 10l5.6-1.9z"/><path d="M18 13.5l.95 2.55 2.55.95-2.55.95L18 20.5l-.95-2.55-2.55-.95 2.55-.95z"/></svg></button>
+<div id="asInputs" hidden></div>
+
+<script>
+{
+  const SPARK = '<path d="M10 2.5l1.9 5.6 5.6 1.9-5.6 1.9L10 17.5l-1.9-5.6L2.5 10l5.6-1.9z"/><path d="M18 13.5l.95 2.55 2.55.95-2.55.95L18 20.5l-.95-2.55-2.55-.95 2.55-.95z"/>';
+  const X = '<path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/>';
+  const KINDS = [
+    { id: 'image', label: 'Image', hint: 'JPG, PNG, BMP, GIF, WebP…', accept: 'image/*,.jpg,.jpeg,.png,.bmp,.gif,.webp,.tif,.tiff', multiple: true },
+    { id: 'camera', label: 'Camera', hint: 'Take a photo with your device', accept: 'image/*', capture: 'environment' },
+    { id: 'video', label: 'Video', hint: 'MP4 or MOV', accept: 'video/mp4,video/quicktime,.mp4,.mov', multiple: true },
+    { id: 'document', label: 'Document', hint: 'DOC, DOCX or PDF', accept: '.doc,.docx,.pdf', multiple: true },
+    { id: 'app', label: 'App', hint: '.app files', accept: '.app', multiple: true }
+  ];
+  const $ = id => document.getElementById(id);
+  const win = $('asWin'), btn = $('asBtn'), menu = $('asMenu'), input = $('asInput');
+  let attachments = [], rec = null, listening = false;
+
+  function setOpen(open) {
+    win.hidden = !open; menu.hidden = true;
+    btn.setAttribute('aria-expanded', open); btn.setAttribute('aria-label', open ? 'Close Assistant' : 'Open Assistant');
+    $('asBtnIcon').innerHTML = open ? X : SPARK; $('asBtnIcon').setAttribute('viewBox', '0 0 24 24');
+    if (open) input.focus();
+  }
+  btn.onclick = () => setOpen(win.hidden);
+  $('asClose').onclick = () => setOpen(false);
+
+  // attachment menu + file inputs
+  for (const k of KINDS) {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = k.accept; if (k.multiple) inp.multiple = true; if (k.capture) inp.setAttribute('capture', k.capture);
+    inp.onchange = () => { for (const f of inp.files) attachments.push({ name: f.name, kind: k.label }); inp.value = ''; renderChips(); };
+    $('asInputs').append(inp);
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'menuitem');
+    const t = document.createElement('span'); const bl = document.createElement('b'); bl.textContent = k.label; const sm = document.createElement('small'); sm.textContent = k.hint;
+    t.append(bl, sm); b.append(t);
+    b.onclick = () => { menu.hidden = true; $('asPlus').setAttribute('aria-expanded', 'false'); inp.click(); };
+    menu.append(b);
+  }
+  $('asPlus').onclick = () => { menu.hidden = !menu.hidden; $('asPlus').setAttribute('aria-expanded', String(!menu.hidden)); };
+  function renderChips() {
+    const box = $('asChips'); box.replaceChildren(); box.hidden = !attachments.length;
+    attachments.forEach((a, i) => {
+      const c = document.createElement('span'); c.className = 'chip';
+      const s = document.createElement('span'); s.textContent = a.kind + ': ' + a.name;
+      const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + a.name); x.textContent = '×';
+      x.onclick = () => { attachments.splice(i, 1); renderChips(); };
+      c.append(s, x); box.append(c);
+    });
+  }
+  function note(t) { $('asNote').textContent = t; $('asNote').hidden = !t; }
+
+  // voice typing (browser speech recognition)
+  $('asMic').onclick = () => {
+    if (listening && rec) { rec.stop(); return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { note('Voice typing isn’t supported in this browser.'); return; }
+    rec = new SR(); rec.interimResults = true; rec.lang = navigator.language || 'en-US';
+    const base = input.value ? input.value.replace(/\s*$/, ' ') : '';
+    rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript; input.value = base + t; };
+    rec.onerror = e => note(e.error === 'not-allowed' ? 'Allow microphone access to talk to the Assistant.' : 'Couldn’t hear that. Try again.');
+    rec.onend = () => { listening = false; $('asMic').classList.remove('on'); $('asMic').setAttribute('aria-pressed', 'false'); };
+    try { rec.start(); listening = true; note(''); $('asMic').classList.add('on'); $('asMic').setAttribute('aria-pressed', 'true'); } catch (e) { note('Couldn’t start the microphone.'); }
+  };
+
+  // send (adds the message; connect your AI endpoint here to get replies)
+  $('asForm').onsubmit = e => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text && !attachments.length) return;
+    if (rec && listening) rec.stop();
+    const m = document.createElement('div'); m.className = 'b-me'; m.textContent = text;
+    if (attachments.length) { const s = document.createElement('small'); s.textContent = 'Attached: ' + attachments.map(a => a.name).join(', '); m.append(s); }
+    $('asBody').append(m); $('asBody').scrollTop = $('asBody').scrollHeight;
+    input.value = ''; attachments = []; renderChips(); menu.hidden = true;
+  };
+}
+</script>
+</body>
+</html>
