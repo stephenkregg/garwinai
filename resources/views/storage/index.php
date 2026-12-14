@@ -65,7 +65,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
 
             <nav class="gd-tree" aria-label="Drives and folders">
                 <div class="gd-tree-drive-row">
-                    <button class="gd-tree-toggle" type="button" data-gd-tree-toggle aria-expanded="true" aria-controls="gd-tree-folders" aria-label="Show or hide folders">▾</button>
+                    <button class="gd-tree-toggle" type="button" data-gd-tree-toggle data-drive-key="<?= $driveId ?>" aria-expanded="true" aria-controls="gd-tree-folders" aria-label="Show or hide folders">▾</button>
                     <div class="gd-drive-pill<?= $selectedFolder === '' ? ' is-active' : '' ?>">
                         <a class="gd-tree-drive is-open<?= $selectedFolder === '' ? ' is-active' : '' ?>" href="/storage?drive_id=<?= $driveId ?>#gd-big" data-gd-drop-root
                            <?= $isDriveOwner ? 'data-gd-drive-rename title="Double-click to rename this drive"' : '' ?>>
@@ -94,10 +94,27 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
                     <?php endforeach; ?>
                 </div>
                 <?php foreach ($otherDrives as $otherDrive): ?>
-                    <a class="gd-tree-drive" href="/storage?drive_id=<?= (int) $otherDrive['id'] ?>#gd-big">
-                        <span class="gd-drive-badge"><?= $gdIcon('drive') ?></span>
-                        <span class="gd-tree-drive-text"><strong><?= e($otherDrive['title']) ?></strong><small><?= e($otherDrive['drive_identifier']) ?></small></span>
-                    </a>
+                    <?php
+                    $otherId = (int) $otherDrive['id'];
+                    $otherFolders = $otherDriveFolders[$otherId] ?? [];
+                    usort($otherFolders, static fn (string $a, string $b): int => [isset($folderOrder[$a]) ? 0 : 1, $folderOrder[$a] ?? 0, strtolower($a)] <=> [isset($folderOrder[$b]) ? 0 : 1, $folderOrder[$b] ?? 0, strtolower($b)]);
+                    ?>
+                    <div class="gd-tree-drive-row">
+                        <button class="gd-tree-toggle" type="button" data-gd-tree-toggle data-drive-key="<?= $otherId ?>" aria-expanded="true" aria-controls="gd-tree-folders-<?= $otherId ?>" aria-label="Show or hide folders">▾</button>
+                        <div class="gd-drive-pill">
+                            <a class="gd-tree-drive" href="/storage?drive_id=<?= $otherId ?>#gd-big">
+                                <span class="gd-drive-badge"><?= $gdIcon('drive') ?></span>
+                                <span class="gd-tree-drive-text"><strong><?= e($otherDrive['title']) ?></strong><small><?= e($otherDrive['drive_identifier']) ?></small></span>
+                            </a>
+                        </div>
+                    </div>
+                    <div class="gd-tree-folders" id="gd-tree-folders-<?= $otherId ?>" data-gd-tree-folders>
+                        <?php foreach ($otherFolders as $folder): ?>
+                            <a class="gd-tree-link<?= $folder === $trashFolder ? ' is-trash' : '' ?>" href="/storage?folder=<?= rawurlencode($folder) ?>&amp;drive_id=<?= $otherId ?>#gd-big">
+                                <span class="gd-tree-icon"><?= $folder === $trashFolder ? $gdIcon('trash') : $folderSvg ?></span><span class="gd-tree-name"><?= e($folder) ?></span>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
                 <?php endforeach; ?>
             </nav>
 
@@ -154,7 +171,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
             <div class="gd-card" data-gd-card>
                 <div class="gd-card-head">
                     <nav class="gd-breadcrumb" aria-label="Location">
-                        <a href="/storage?drive_id=<?= $driveId ?>" data-gd-drop-root>My Drive</a>
+                        <a href="/storage?drive_id=<?= $driveId ?>" data-gd-drop-root><?= e($drive['title']) ?></a>
                         <?php if ($selectedFolder !== ''): ?>
                             <span aria-hidden="true">›</span><strong><?= e($selectedFolder) ?></strong>
                         <?php endif; ?>
