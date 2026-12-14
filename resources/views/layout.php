@@ -67,6 +67,7 @@ if ($navigation !== null) {
         $currentPath === '/spreadsheets' => 'spreadsheets',
         $currentPath === '/codebase' => 'codebase',
         $currentPath === '/developer' => 'developer',
+        $user['is_admin'] && str_starts_with($currentPath, '/admin') => 'admin',
         default => 'assistant',
     };
     $modulePaneConfig = [
@@ -129,6 +130,21 @@ if ($navigation !== null) {
             ['label' => 'Developer tools', 'href' => '/developer', 'icon' => 'developer'],
         ]],
     ];
+    if ($moduleKey === 'admin') {
+        $adminSection = $currentPath === '/admin' ? (string) ($_GET['section'] ?? 'overview') : 'settings';
+        $adminLinks = [];
+        foreach (App\Http\Controllers\AdminController::SECTIONS as $sectionKey => [$sectionLabel, $sectionIcon, $sectionReady]) {
+            $adminLinks[] = [
+                'label' => $sectionLabel,
+                'href' => '/admin?section=' . $sectionKey,
+                'icon' => $sectionIcon,
+                'active' => $adminSection === $sectionKey,
+                'count' => $sectionReady ? null : 'Soon',
+                'dot' => $sectionKey === 'overview' && isset($health['color']) ? (string) $health['color'] : null,
+            ];
+        }
+        $modulePaneConfig['admin'] = ['label' => 'Admin', 'icon' => 'lock', 'links' => $adminLinks];
+    }
     $modulePane = $modulePaneConfig[$moduleKey] ?? $modulePaneConfig['assistant'];
     if ($moduleKey === 'apps') {
         $installedLinks = [];
@@ -400,9 +416,10 @@ if ($navigation !== null) {
                                        title="Launch <?= e($moduleLink['label']) ?>" aria-label="Launch <?= e($moduleLink['label']) ?>"><?= $icon('play') ?></a>
                                 </div>
                             <?php else: ?>
-                                <a class="module-pane-link<?= $moduleKey === 'team' ? ' module-pane-team-link' : '' ?>" href="<?= e($moduleLink['href']) ?>" title="<?= e($moduleLink['label']) ?>">
+                                <a class="module-pane-link<?= $moduleKey === 'team' ? ' module-pane-team-link' : '' ?><?= !empty($moduleLink['active']) ? ' active' : '' ?>" href="<?= e($moduleLink['href']) ?>" title="<?= e($moduleLink['label']) ?>"<?= !empty($moduleLink['active']) ? ' aria-current="page"' : '' ?>>
                                     <?= icon_tile($moduleLink['icon'], 'sm') ?>
                                     <span class="module-pane-link-label"><?= e($moduleLink['label']) ?></span>
+                                    <?php if (!empty($moduleLink['dot'])): ?><span class="health-dot health-<?= e((string) $moduleLink['dot']) ?>" aria-hidden="true"></span><?php endif; ?>
                                     <?php if (isset($moduleLink['count'])): ?><span class="module-pane-count"><?= e((string) $moduleLink['count']) ?></span><?php endif; ?>
                                 </a>
                             <?php endif; ?>

@@ -12,20 +12,6 @@
 <?php endif; ?>
 
 <div class="admin-console">
-    <nav class="admin-menu" aria-label="Admin menu">
-        <?php foreach ($sections as $key => [$label, $iconName, $ready]): ?>
-            <a href="/admin?section=<?= e($key) ?>" class="admin-menu-item<?= $section === $key ? ' active' : '' ?>"<?= $section === $key ? ' aria-current="page"' : '' ?>>
-                <?= icon_svg($iconName, 'nav-icon') ?>
-                <span><?= e($label) ?></span>
-                <?php if ($key === 'overview' && $health !== null): ?>
-                    <span class="health-dot health-<?= e($health['color']) ?>" aria-hidden="true"></span>
-                <?php elseif (!$ready): ?>
-                    <span class="admin-menu-soon">Soon</span>
-                <?php endif; ?>
-            </a>
-        <?php endforeach; ?>
-    </nav>
-
     <div class="admin-console-body">
         <?php if ($section === 'overview' && $health !== null): ?>
             <section class="admin-panel health-panel">

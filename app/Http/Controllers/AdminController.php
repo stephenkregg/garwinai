@@ -21,7 +21,7 @@ use RuntimeException;
 final class AdminController
 {
     /** The Admin menu: key => [label, icon, ready]. Sections not ready yet show a "coming next" note. */
-    private const SECTIONS = [
+    public const SECTIONS = [
         'overview' => ['System Overview', 'admin', true],
         'members' => ['Members', 'users', false],
         'tickets' => ['Support Tickets', 'help', false],

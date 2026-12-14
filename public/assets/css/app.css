@@ -1646,7 +1646,9 @@ img, svg { max-width: 100%; }
 .module-pane-calendar-form .calendar-delete-form { margin-top: 12px; }
 
 /* Admin console: menu list + health light */
-.admin-console { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 14px; }
+.admin-console { margin-top: 14px; }
+.module-pane-link.active { background: #eef3ff; color: #1d4ed8; font-weight: 600; }
+.module-pane-link .health-dot { margin-left: auto; }
 .admin-menu { display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: #fff; position: sticky; top: 14px; }
 .admin-menu-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; color: inherit; font-size: 13px; text-decoration: none; }
 .admin-menu-item:hover { background: #f4f5f7; }
