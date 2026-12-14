@@ -67,6 +67,11 @@ final class SystemHealthService
             $add(4, 'Website is missing files', 'Missing: ' . implode(', ', $missing) . '. Redeploy the site.', '/admin?section=overview', 'missing_files');
         }
 
+        // Red: no encryption key, so API keys can't be saved and AppZone apps can't open.
+        if (!(new ApiSecretCipher())->isConfigured()) {
+            $add(4, 'Encryption key (APP_KEY) missing', 'The server .env has no valid APP_KEY, so API keys can\'t be saved and AppZone apps can\'t open. Press Fix to create one.', '/admin?section=overview', 'app_key');
+        }
+
         // Red: database updates waiting (this is what broke signup before).
         $pending = (new Migrator($this->pdo))->pending($this->projectRoot . '/database/migrations');
         if ($pending !== []) {

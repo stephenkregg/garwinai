@@ -20,7 +20,7 @@ use Throwable;
 final class HealthFixService
 {
     /** Fixes that change the website: these need the Admin PIN. */
-    public const PIN_KEYS = ['offline', 'missing_files', 'migrations'];
+    public const PIN_KEYS = ['offline', 'missing_files', 'migrations', 'app_key'];
 
     private readonly Closure $ai;
 
@@ -95,6 +95,17 @@ final class HealthFixService
                 (new SiteStatusService($this->pdo, $this->projectRoot))->setOffline(false);
 
                 return [true, 'The website is back online for everyone.'];
+
+            case 'app_key':
+                if ((new ApiSecretCipher())->isConfigured()) {
+                    $tried[] = 'Checked APP_KEY: it is already set and valid.';
+
+                    return [true, 'APP_KEY is already set. Nothing to change.'];
+                }
+                $tried[] = 'Created a new random APP_KEY and saved it in the server .env (a backup copy of .env was made first).';
+                $this->writeAppKey('base64:' . base64_encode(random_bytes(32)));
+
+                return [true, 'APP_KEY is set. You can now save API keys (Settings → Launch Checklist → Save & verify). Don\'t change or delete it later, or saved keys can\'t be read.'];
 
             case 'migrations':
                 $tried[] = 'Ran the waiting database updates (same as php bin/console migrate).';
@@ -238,6 +249,14 @@ final class HealthFixService
                 'In the Website card select Go online and enter your Admin PIN.',
                 'Open the site in a private browser window to check visitors see the normal home page.',
             ],
+            'app_key' => [
+                'In cPanel open Terminal (Advanced → Terminal), go to the site folder (cd public_html), and run: php bin/console key:generate',
+                'It prints one line starting with APP_KEY=base64:. Copy the whole line.',
+                'In cPanel File Manager, open the site folder, turn on "Show Hidden Files" in Settings, and edit .env.',
+                'Paste the line on its own row (replace any empty APP_KEY= line) and save.',
+                'Keep a private backup of that line. Never change it later, or saved API keys can\'t be read.',
+                'Refresh System Health; this warning should be gone. Then save your API keys in Settings → Launch Checklist.',
+            ],
             'missing_files' => [
                 'Open GitHub → the onsloai repository → Actions → "Deploy to GoDaddy".',
                 'Select Run workflow on the main branch and wait for the green check (about 1 minute).',
@@ -308,6 +327,39 @@ final class HealthFixService
                 'Open the page the Fix link points to and follow the message shown: ' . $issue['detail'],
             ],
         };
+    }
+
+    /**
+     * Adds APP_KEY to the server .env. Only ever called when there is no valid key, so nothing
+     * encrypted with an old key can exist. A timestamped backup of .env is written first.
+     */
+    private function writeAppKey(string $value): void
+    {
+        $path = $this->projectRoot . '/.env';
+        $current = is_file($path) ? file_get_contents($path) : '';
+        if ($current === false) {
+            throw new RuntimeException('Could not read the .env file. Check its permissions in cPanel File Manager.');
+        }
+        $backup = $this->projectRoot . '/.env.backup-' . gmdate('Ymd-His');
+        if (is_file($path) && !copy($path, $backup)) {
+            throw new RuntimeException('Could not back up .env before changing it, so nothing was changed.');
+        }
+        if (is_file($backup)) {
+            @chmod($backup, 0600);
+        }
+        $line = 'APP_KEY=' . $value;
+        $updated = preg_match('/^\s*(?:export\s+)?APP_KEY\s*=.*$/m', $current) === 1
+            ? (string) preg_replace('/^\s*(?:export\s+)?APP_KEY\s*=.*$/m', $line, $current, 1)
+            : rtrim($current, "\r\n") . ($current === '' ? '' : "\n") . $line . "\n";
+        if (file_put_contents($path, $updated, LOCK_EX) === false) {
+            throw new RuntimeException('The .env file is not writable by the website. Add the APP_KEY by hand (see the steps).');
+        }
+        @chmod($path, 0600);
+        putenv($line);
+        $_ENV['APP_KEY'] = $value;
+        if (!(new ApiSecretCipher())->isConfigured()) {
+            throw new RuntimeException('APP_KEY was written but is not being picked up. Check the .env file in cPanel.');
+        }
     }
 
     private function recentErrorLines(): string

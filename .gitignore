@@ -1,5 +1,6 @@
 .env
 .env.deploy
+.env.backup-*
 /vendor/
 /node_modules/
 /var/
