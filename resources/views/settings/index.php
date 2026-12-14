@@ -28,8 +28,10 @@
         <label>
             Storage display
             <select name="storage_view">
-                <option value="grid" <?= ($preferences['storage_view'] ?? 'grid') === 'grid' ? 'selected' : '' ?>>Grid</option>
-                <option value="list" <?= ($preferences['storage_view'] ?? 'grid') === 'list' ? 'selected' : '' ?>>List</option>
+                <?php $currentStorageView = ($preferences['storage_view'] ?? 'medium') === 'grid' ? 'medium' : ($preferences['storage_view'] ?? 'medium'); ?>
+                <?php foreach (['list' => 'List', 'small' => 'Thumbnail', 'medium' => 'Medium icons', 'large' => 'Large icons', 'jumbo' => 'Jumbo icons'] as $viewKey => $viewName): ?>
+                    <option value="<?= $viewKey ?>" <?= $currentStorageView === $viewKey ? 'selected' : '' ?>><?= $viewName ?></option>
+                <?php endforeach; ?>
             </select>
         </label>
         <button class="button" type="submit">Save settings</button>

@@ -17,6 +17,38 @@ final class StorageController
 
     private const DEFAULT_FOLDERS = StorageProvisioner::DEFAULT_FOLDERS;
 
+    /** Folder Team Access checkmarks, in the order shown on the Properties grid. */
+    public const FOLDER_PERMISSIONS = [
+        'read' => 'Read',
+        'write' => 'Write',
+        'edit' => 'Edit',
+        'rename' => 'Rename',
+        'delete' => 'Delete',
+        'share' => 'Share',
+        'download' => 'Download',
+    ];
+
+    /** Files that can be opened inside the app (never SVG or HTML: those could run scripts). */
+    public const PREVIEW_TYPES = [
+        'jpg' => ['image', 'image/jpeg'], 'jpeg' => ['image', 'image/jpeg'], 'png' => ['image', 'image/png'],
+        'gif' => ['image', 'image/gif'], 'webp' => ['image', 'image/webp'], 'bmp' => ['image', 'image/bmp'],
+        'avif' => ['image', 'image/avif'],
+        'mp3' => ['audio', 'audio/mpeg'], 'wav' => ['audio', 'audio/wav'], 'ogg' => ['audio', 'audio/ogg'],
+        'oga' => ['audio', 'audio/ogg'], 'm4a' => ['audio', 'audio/mp4'], 'aac' => ['audio', 'audio/aac'],
+        'flac' => ['audio', 'audio/flac'],
+        'mp4' => ['video', 'video/mp4'], 'm4v' => ['video', 'video/mp4'], 'webm' => ['video', 'video/webm'],
+        'mov' => ['video', 'video/quicktime'], 'ogv' => ['video', 'video/ogg'],
+        'pdf' => ['pdf', 'application/pdf'],
+    ];
+
+    /** @return array{0: string, 1: string}|null [kind, mime type] */
+    public static function previewType(string $fileName): ?array
+    {
+        $extension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+
+        return self::PREVIEW_TYPES[$extension] ?? null;
+    }
+
     public function index(): void
     {
         $user = current_user();
@@ -47,7 +79,12 @@ final class StorageController
         } catch (\InvalidArgumentException) {
             redirect('/storage');
         }
-        $folders = $driveService->folders((int) $drive['id']);
+        $allFolders = $this->ensureDefaultFolders($pdo, $drive, $driveService->folders((int) $drive['id']));
+        $folderAccess = [];
+        foreach ($allFolders as $folderName) {
+            $folderAccess[$folderName] = $this->folderPermissions($pdo, $drive, (int) $user['id'], $folderName);
+        }
+        $folders = array_values(array_filter($allFolders, static fn (string $name): bool => in_array('read', $folderAccess[$name], true)));
         $folderInput = $_GET['folder'] ?? '';
         $selectedFolder = is_string($folderInput) ? trim($folderInput) : '';
         $contents = [];
@@ -71,6 +108,37 @@ final class StorageController
         $preferencesStatement = $pdo->prepare('SELECT preferences_json FROM user_preferences WHERE user_id = :user_id');
         $preferencesStatement->execute(['user_id' => $user['id']]);
         $preferences = json_decode((string) $preferencesStatement->fetchColumn(), true);
+        $storageView = is_array($preferences) ? (string) ($preferences['storage_view'] ?? 'medium') : 'medium';
+        $storageView = $storageView === 'grid' ? 'medium' : $storageView;
+        if (!in_array($storageView, ['list', 'small', 'medium', 'large', 'jumbo'], true)) {
+            $storageView = 'medium';
+        }
+        $folderDates = [];
+        try {
+            $dates = $pdo->prepare('SELECT folder_name, created_at FROM storage_drive_folders WHERE drive_id = :drive_id');
+            $dates->execute(['drive_id' => $drive['id']]);
+            foreach ($dates->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $folderDates[(string) $row['folder_name']] = (int) strtotime((string) $row['created_at'] . ' UTC');
+            }
+        } catch (PDOException) {
+        }
+        $folderStats = [];
+        if ($selectedFolder === '' && $storageView === 'list') {
+            foreach ($folders as $folderName) {
+                $bytes = 0;
+                $items = 0;
+                $modified = $folderDates[$folderName] ?? 0;
+                try {
+                    foreach ($storage->listContents((string) $drive['storage_key'], $folderName) as $entry) {
+                        $items++;
+                        $bytes += (int) $entry['size'];
+                        $modified = max($modified, (int) $entry['modified_at']);
+                    }
+                } catch (RuntimeException) {
+                }
+                $folderStats[$folderName] = ['bytes' => $bytes, 'items' => $items, 'modified' => $modified];
+            }
+        }
 
         $account = [
             'quota_bytes' => (int) $drive['quota_bytes'],
@@ -96,7 +164,9 @@ final class StorageController
             'account' => $account,
             'storagePercent' => $storagePercent,
             'driveLabel' => (string) $drive['drive_identifier'],
-            'storageView' => is_array($preferences) ? ($preferences['storage_view'] ?? 'grid') : 'grid',
+            'storageView' => $storageView,
+            'folderDates' => $folderDates,
+            'folderStats' => $folderStats,
             'searchQuery' => is_string($_GET['q'] ?? null) ? (string) $_GET['q'] : '',
             'flashMessage' => take_flash_message(),
             'folderIsEmpty' => $folderIsEmpty,
@@ -105,6 +175,8 @@ final class StorageController
             'canManageDrive' => $canManageDrive,
             'isDriveOwner' => $isDriveOwner,
             'teamAccess' => $teamAccess,
+            'folderAccess' => $folderAccess,
+            'folderPermissionLabels' => self::FOLDER_PERMISSIONS,
         ]);
     }
 
@@ -358,7 +430,7 @@ final class StorageController
             set_flash_message('error', 'Choose a valid drive.');
             redirect('/storage');
         }
-        if (!$driveService->canWriteDrive($drive)) {
+        if (!in_array('write', $this->folderPermissions($pdo, $drive, (int) $user['id'], $folderName), true)) {
             set_flash_message('error', 'You have read-only access to this drive.');
             redirect('/storage?drive_id=' . (int) $drive['id']);
         }
@@ -446,7 +518,8 @@ final class StorageController
             echo 'File not found.';
             return;
         }
-        if (!in_array($folderInput, $driveService->folders((int) $drive['id']), true)) {
+        if (!in_array($folderInput, $driveService->folders((int) $drive['id']), true)
+            || !in_array('download', $this->folderPermissions($pdo, $drive, (int) $user['id'], $folderInput), true)) {
             http_response_code(404);
             echo 'File not found.';
             return;
@@ -508,13 +581,13 @@ final class StorageController
             set_flash_message('error', 'Choose a valid drive.');
             redirect('/storage');
         }
-        if (!$driveService->canWriteDrive($drive)) {
-            set_flash_message('error', 'You have read-only access to this drive.');
-            redirect('/storage?drive_id=' . (int) $drive['id']);
-        }
         if (!in_array($folderInput, $driveService->folders((int) $drive['id']), true)) {
             set_flash_message('error', 'Choose a valid storage file.');
             redirect('/storage?drive_id=' . (int) $drive['id']);
+        }
+        if (!in_array('delete', $this->folderPermissions($pdo, $drive, (int) $user['id'], $folderInput), true)) {
+            set_flash_message('error', 'You do not have permission to delete files in this folder.');
+            redirect('/storage?folder=' . rawurlencode($folderInput) . '&drive_id=' . (int) $drive['id']);
         }
         $ownerUserId = (int) $drive['owner_user_id'];
         try {
@@ -537,6 +610,824 @@ final class StorageController
 
         set_flash_message('success', 'File deleted.');
         redirect('/storage?folder=' . rawurlencode($folderInput) . '&drive_id=' . (int) $drive['id']);
+    }
+
+    /** Open a file inside the app: images, audio, video and PDFs (supports seeking for audio/video). */
+    public function view(): void
+    {
+        $user = $this->requireWorkspaceUser();
+        $folderInput = $_GET['folder'] ?? '';
+        $fileInput = $_GET['file'] ?? '';
+        $driveInput = $_GET['drive_id'] ?? '';
+        $driveId = is_string($driveInput) ? filter_var($driveInput, FILTER_VALIDATE_INT) : false;
+        $type = is_string($fileInput) ? self::previewType($fileInput) : null;
+        if (!is_string($folderInput) || !is_string($fileInput) || $type === null || $driveId === false || $driveId === null || $driveId < 1) {
+            http_response_code(404);
+            echo 'File not found.';
+            return;
+        }
+        $pdo = app_db();
+        $storage = $this->storageProvisioner($pdo);
+        $driveService = new \App\Services\StorageDriveService($pdo, $storage);
+        try {
+            $drive = $driveService->driveForUser((int) $user['id'], (int) $driveId);
+        } catch (\InvalidArgumentException) {
+            http_response_code(404);
+            echo 'File not found.';
+            return;
+        }
+        if (!in_array($folderInput, $driveService->folders((int) $drive['id']), true)
+            || !in_array('read', $this->folderPermissions($pdo, $drive, (int) $user['id'], $folderInput), true)) {
+            http_response_code(404);
+            echo 'File not found.';
+            return;
+        }
+        $buffer = fopen('php://temp', 'w+b');
+        if ($buffer === false) {
+            throw new RuntimeException('Unable to open the file.');
+        }
+        try {
+            $storage->streamFileForUser((string) $drive['storage_key'], $folderInput, $fileInput, $buffer);
+        } catch (StorageItemNotFound) {
+            fclose($buffer);
+            http_response_code(404);
+            echo 'File not found.';
+            return;
+        }
+        $size = (int) (fstat($buffer)['size'] ?? 0);
+        $start = 0;
+        $end = max(0, $size - 1);
+        $range = $_SERVER['HTTP_RANGE'] ?? '';
+        $partial = false;
+        if (is_string($range) && $size > 0 && preg_match('/^bytes=(\d*)-(\d*)$/', trim($range), $match) === 1 && ($match[1] !== '' || $match[2] !== '')) {
+            if ($match[1] === '') {
+                $start = max(0, $size - (int) $match[2]);
+            } else {
+                $start = (int) $match[1];
+                $end = $match[2] === '' ? $size - 1 : min((int) $match[2], $size - 1);
+            }
+            if ($start > $end || $start >= $size) {
+                fclose($buffer);
+                http_response_code(416);
+                header('Content-Range: bytes */' . $size);
+                return;
+            }
+            $partial = true;
+        }
+        header_remove('X-Frame-Options');
+        header('X-Frame-Options: SAMEORIGIN');
+        header("Content-Security-Policy: default-src 'none'; img-src 'self'; media-src 'self'; frame-ancestors 'self'");
+        header('Content-Type: ' . $type[1]);
+        header('Content-Disposition: inline; filename*=UTF-8\'\'' . rawurlencode($fileInput));
+        header('Accept-Ranges: bytes');
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
+        if ($partial) {
+            http_response_code(206);
+            header('Content-Range: bytes ' . $start . '-' . $end . '/' . $size);
+        }
+        header('Content-Length: ' . ($size === 0 ? 0 : $end - $start + 1));
+        if ($size > 0) {
+            fseek($buffer, $start);
+            $remaining = $end - $start + 1;
+            while ($remaining > 0 && !feof($buffer)) {
+                $chunk = fread($buffer, (int) min(65536, $remaining));
+                if ($chunk === false || $chunk === '') {
+                    break;
+                }
+                echo $chunk;
+                $remaining -= strlen($chunk);
+            }
+        }
+        fclose($buffer);
+    }
+
+    /** Right-click folder actions: rename, delete, duplicate and paste (cut or copy). */
+    public function folderAction(): void
+    {
+        $user = $this->requireWorkspaceUser();
+        if (!$this->validateCsrf()) {
+            return;
+        }
+        $op = is_string($_POST['op'] ?? null) ? (string) $_POST['op'] : '';
+        $folderName = is_string($_POST['folder'] ?? null) ? trim((string) $_POST['folder']) : '';
+        $pdo = app_db();
+        $storage = $this->storageProvisioner($pdo);
+        $driveService = new \App\Services\StorageDriveService($pdo, $storage);
+        $driveId = $this->postedDriveId();
+        try {
+            $drive = $driveService->driveForUser((int) $user['id'], $driveId);
+        } catch (\InvalidArgumentException) {
+            set_flash_message('error', 'Choose a valid drive.');
+            redirect('/storage');
+        }
+        $back = '/storage?drive_id=' . (int) $drive['id'];
+        $folders = $driveService->folders((int) $drive['id']);
+
+        try {
+            switch ($op) {
+                case 'rename':
+                    $newName = is_string($_POST['new_name'] ?? null) ? trim((string) $_POST['new_name']) : '';
+                    $this->assertFolder($folders, $folderName);
+                    $this->assertNotDefault($folderName, 'renamed');
+                    $this->assertFolderPermission($pdo, $drive, (int) $user['id'], $folderName, 'rename');
+                    $this->assertValidFolderName($newName);
+                    if ($newName === $folderName) {
+                        redirect($back);
+                    }
+                    if (in_array($newName, $folders, true)) {
+                        throw new \InvalidArgumentException('A folder named "' . $newName . '" already exists.');
+                    }
+                    $this->transferFolder($pdo, $drive, $folderName, $drive, $newName, true);
+                    set_flash_message('success', 'Folder renamed to ' . $newName . '.');
+                    break;
+                case 'delete':
+                    $this->assertFolder($folders, $folderName);
+                    $this->assertNotDefault($folderName, 'deleted');
+                    $this->assertFolderPermission($pdo, $drive, (int) $user['id'], $folderName, 'delete');
+                    $moved = $this->folderToTrash($pdo, $drive, $folderName);
+                    set_flash_message('success', 'Folder ' . $folderName . ' deleted' . ($moved > 0 ? '. Its ' . $moved . ' file' . ($moved === 1 ? ' is' : 's are') . ' in the Trash Bin.' : '.'));
+                    break;
+                case 'file_rename':
+                case 'file_delete':
+                case 'file_duplicate':
+                case 'file_move':
+                case 'file_paste':
+                case 'empty_trash':
+                    $back = $this->fileAction($pdo, $driveService, $user, $drive, $folders, $op);
+                    break;
+                case 'duplicate':
+                    $this->assertFolder($folders, $folderName);
+                    $this->assertFolderPermission($pdo, $drive, (int) $user['id'], $folderName, 'read');
+                    if (!$driveService->canWriteDrive($drive)) {
+                        throw new \InvalidArgumentException('You have read-only access to this drive.');
+                    }
+                    $copyName = $this->copyName($folderName, $folders);
+                    $this->transferFolder($pdo, $drive, $folderName, $drive, $copyName, false);
+                    set_flash_message('success', 'Made a copy: ' . $copyName . '.');
+                    break;
+                case 'paste':
+                    $mode = ($_POST['mode'] ?? '') === 'cut' ? 'cut' : 'copy';
+                    $sourceDriveId = filter_var($_POST['source_drive_id'] ?? '', FILTER_VALIDATE_INT);
+                    $sourceName = is_string($_POST['source_folder'] ?? null) ? trim((string) $_POST['source_folder']) : '';
+                    if ($sourceDriveId === false || $sourceDriveId === null || $sourceDriveId < 1) {
+                        throw new \InvalidArgumentException('Nothing to paste. Copy or cut a folder first.');
+                    }
+                    $sourceDrive = $driveService->driveForUser((int) $user['id'], (int) $sourceDriveId);
+                    $sourceFolders = $driveService->folders((int) $sourceDrive['id']);
+                    $this->assertFolder($sourceFolders, $sourceName);
+                    $this->assertFolderPermission($pdo, $sourceDrive, (int) $user['id'], $sourceName, 'read');
+                    if (!$driveService->canWriteDrive($drive)) {
+                        throw new \InvalidArgumentException('You have read-only access to this drive.');
+                    }
+                    if ($mode === 'cut') {
+                        $this->assertNotDefault($sourceName, 'moved');
+                        $this->assertFolderPermission($pdo, $sourceDrive, (int) $user['id'], $sourceName, 'delete');
+                        if ((int) $sourceDrive['id'] === (int) $drive['id']) {
+                            set_flash_message('success', 'That folder is already in this drive.');
+                            break;
+                        }
+                    }
+                    $targetName = in_array($sourceName, $folders, true) ? $this->copyName($sourceName, $folders) : $sourceName;
+                    $this->transferFolder($pdo, $sourceDrive, $sourceName, $drive, $targetName, $mode === 'cut');
+                    set_flash_message('success', ($mode === 'cut' ? 'Moved ' : 'Pasted ') . $targetName . '.');
+                    break;
+                default:
+                    throw new \InvalidArgumentException('Choose a folder action.');
+            }
+        } catch (\InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect($back);
+    }
+
+    /** File actions from the right-click menu and drag and drop. Returns where to go back to. */
+    private function fileAction(PDO $pdo, \App\Services\StorageDriveService $driveService, array $user, array $drive, array $folders, string $op): string
+    {
+        $userId = (int) $user['id'];
+        $trash = StorageProvisioner::TRASH_FOLDER;
+        $folderName = is_string($_POST['folder'] ?? null) ? trim((string) $_POST['folder']) : '';
+        $fileName = is_string($_POST['file'] ?? null) ? (string) $_POST['file'] : '';
+        $back = '/storage?drive_id=' . (int) $drive['id'] . ($folderName !== '' ? '&folder=' . rawurlencode($folderName) : '');
+        $storage = $this->storageProvisioner($pdo);
+
+        if ($op === 'empty_trash') {
+            $this->assertFolder($folders, $trash);
+            $this->assertFolderPermission($pdo, $drive, $userId, $trash, 'delete');
+            $freed = 0;
+            $count = 0;
+            foreach ($storage->listContents((string) $drive['storage_key'], $trash) as $entry) {
+                if ($entry['type'] === 'folder') {
+                    continue;
+                }
+                $freed += $storage->deleteFileForUser((string) $drive['storage_key'], $trash, (string) $entry['name']);
+                $count++;
+            }
+            if ($freed > 0) {
+                $this->releaseDriveQuota($pdo, (int) $drive['id'], (int) $drive['owner_user_id'], $freed);
+            }
+            set_flash_message('success', $count > 0 ? 'Trash Bin emptied (' . $count . ' file' . ($count === 1 ? '' : 's') . ' deleted forever).' : 'The Trash Bin is already empty.');
+
+            return '/storage?drive_id=' . (int) $drive['id'] . '&folder=' . rawurlencode($trash);
+        }
+
+        if ($op === 'file_paste') {
+            $mode = ($_POST['mode'] ?? '') === 'cut' ? 'cut' : 'copy';
+            $sourceDriveId = filter_var($_POST['source_drive_id'] ?? '', FILTER_VALIDATE_INT);
+            $sourceFolder = is_string($_POST['source_folder'] ?? null) ? trim((string) $_POST['source_folder']) : '';
+            if ($sourceDriveId === false || $sourceDriveId === null) {
+                throw new \InvalidArgumentException('Nothing to paste. Copy or cut a file first.');
+            }
+            $sourceDrive = $driveService->driveForUser($userId, (int) $sourceDriveId);
+            $this->assertFolder($driveService->folders((int) $sourceDrive['id']), $sourceFolder);
+            $this->assertFolder($folders, $folderName);
+            $this->assertFolderPermission($pdo, $sourceDrive, $userId, $sourceFolder, 'read');
+            $this->assertFolderPermission($pdo, $drive, $userId, $folderName, 'write');
+            if ($mode === 'cut') {
+                $this->assertFolderPermission($pdo, $sourceDrive, $userId, $sourceFolder, 'delete');
+                if ((int) $sourceDrive['id'] === (int) $drive['id'] && $sourceFolder === $folderName) {
+                    set_flash_message('success', 'That file is already in this folder.');
+                    return $back;
+                }
+            }
+            $target = $this->freeFileName($storage, $drive, $folderName, $fileName);
+            $this->transferFile($pdo, $sourceDrive, $sourceFolder, $fileName, $drive, $folderName, $target, $mode === 'cut');
+            set_flash_message('success', ($mode === 'cut' ? 'Moved ' : 'Pasted ') . $target . '.');
+
+            return $back;
+        }
+
+        $this->assertFolder($folders, $folderName);
+        if ($fileName === '') {
+            throw new \InvalidArgumentException('Choose a file.');
+        }
+        switch ($op) {
+            case 'file_rename':
+                $this->assertFolderPermission($pdo, $drive, $userId, $folderName, 'rename');
+                $newName = is_string($_POST['new_name'] ?? null) ? trim((string) $_POST['new_name']) : '';
+                $this->assertValidFileName($newName);
+                if ($newName === $fileName) {
+                    return $back;
+                }
+                foreach ($storage->listContents((string) $drive['storage_key'], $folderName) as $entry) {
+                    if (strcasecmp((string) $entry['name'], $newName) === 0) {
+                        throw new \InvalidArgumentException('A file named "' . $newName . '" is already in this folder.');
+                    }
+                }
+                $this->transferFile($pdo, $drive, $folderName, $fileName, $drive, $folderName, $newName, true);
+                set_flash_message('success', 'Renamed to ' . $newName . '.');
+                break;
+            case 'file_duplicate':
+                $this->assertFolderPermission($pdo, $drive, $userId, $folderName, 'read');
+                $this->assertFolderPermission($pdo, $drive, $userId, $folderName, 'write');
+                $copy = $this->freeFileName($storage, $drive, $folderName, $fileName);
+                $this->transferFile($pdo, $drive, $folderName, $fileName, $drive, $folderName, $copy, false);
+                set_flash_message('success', 'Made a copy: ' . $copy . '.');
+                break;
+            case 'file_move':
+                $targetFolder = is_string($_POST['target_folder'] ?? null) ? trim((string) $_POST['target_folder']) : '';
+                $this->assertFolder($folders, $targetFolder);
+                if ($targetFolder === $folderName) {
+                    return $back;
+                }
+                $this->assertFolderPermission($pdo, $drive, $userId, $folderName, 'delete');
+                if ($targetFolder !== $trash) {
+                    $this->assertFolderPermission($pdo, $drive, $userId, $targetFolder, 'write');
+                }
+                $target = $this->freeFileName($storage, $drive, $targetFolder, $fileName);
+                $this->transferFile($pdo, $drive, $folderName, $fileName, $drive, $targetFolder, $target, true);
+                set_flash_message('success', $targetFolder === $trash ? $fileName . ' moved to the Trash Bin.' : 'Moved ' . $target . ' to ' . $targetFolder . '.');
+                break;
+            case 'file_delete':
+                $this->assertFolderPermission($pdo, $drive, $userId, $folderName, 'delete');
+                if ($folderName === $trash) {
+                    $size = $storage->deleteFileForUser((string) $drive['storage_key'], $trash, $fileName);
+                    if ($size > 0) {
+                        $this->releaseDriveQuota($pdo, (int) $drive['id'], (int) $drive['owner_user_id'], $size);
+                    }
+                    set_flash_message('success', $fileName . ' deleted forever.');
+                } else {
+                    $target = $this->freeFileName($storage, $drive, $trash, $fileName);
+                    $this->transferFile($pdo, $drive, $folderName, $fileName, $drive, $trash, $target, true);
+                    set_flash_message('success', $fileName . ' moved to the Trash Bin.');
+                }
+                break;
+        }
+
+        return $back;
+    }
+
+    /** Copy or move one file, possibly to another folder or drive. The original is removed only after the copy worked. */
+    private function transferFile(PDO $pdo, array $sourceDrive, string $sourceFolder, string $fileName, array $targetDrive, string $targetFolder, string $targetName, bool $move): void
+    {
+        $storage = $this->storageProvisioner($pdo);
+        $sameDrive = (int) $sourceDrive['id'] === (int) $targetDrive['id'];
+        $size = $storage->fileSizeForUser((string) $sourceDrive['storage_key'], $sourceFolder, $fileName);
+        $reserve = !($move && $sameDrive) && $size > 0;
+        if ($reserve && !$this->reserveDriveQuota($pdo, (int) $targetDrive['id'], (int) $targetDrive['owner_user_id'], $size)) {
+            throw new \InvalidArgumentException('There is not enough space on ' . $targetDrive['title'] . ' for this file.');
+        }
+        $temporary = tempnam(sys_get_temp_dir(), 'onslo-copy-');
+        try {
+            if ($temporary === false) {
+                throw new RuntimeException('Unable to copy the file right now.');
+            }
+            $handle = fopen($temporary, 'wb');
+            if ($handle === false) {
+                throw new RuntimeException('Unable to copy the file right now.');
+            }
+            try {
+                $storage->streamFileForUser((string) $sourceDrive['storage_key'], $sourceFolder, $fileName, $handle);
+            } finally {
+                fclose($handle);
+            }
+            $storage->storeServerFile((string) $targetDrive['storage_key'], $targetFolder, $temporary, $targetName);
+        } catch (\Throwable $exception) {
+            if ($reserve) {
+                $this->releaseDriveQuota($pdo, (int) $targetDrive['id'], (int) $targetDrive['owner_user_id'], $size);
+            }
+            throw new RuntimeException('The file could not be copied: ' . $exception->getMessage());
+        } finally {
+            if (is_string($temporary) && is_file($temporary)) {
+                @unlink($temporary);
+            }
+        }
+        if ($move) {
+            $storage->deleteFileForUser((string) $sourceDrive['storage_key'], $sourceFolder, $fileName);
+            if (!$sameDrive && $size > 0) {
+                $this->releaseDriveQuota($pdo, (int) $sourceDrive['id'], (int) $sourceDrive['owner_user_id'], $size);
+            }
+        }
+    }
+
+    /** "report.pdf" -> "report copy.pdf", "report copy 2.pdf" ... when the name is taken in that folder. */
+    private function freeFileName(StorageProvisioner $storage, array $drive, string $folderName, string $fileName): string
+    {
+        $taken = [];
+        foreach ($storage->listContents((string) $drive['storage_key'], $folderName) as $entry) {
+            $taken[strtolower((string) $entry['name'])] = true;
+        }
+        if (!isset($taken[strtolower($fileName)])) {
+            return $fileName;
+        }
+        $extension = pathinfo($fileName, PATHINFO_EXTENSION);
+        $base = $extension !== '' ? substr($fileName, 0, -strlen($extension) - 1) : $fileName;
+        for ($n = 1; $n < 1000; $n++) {
+            $candidate = $base . ($n === 1 ? ' copy' : ' copy ' . $n) . ($extension !== '' ? '.' . $extension : '');
+            if (!isset($taken[strtolower($candidate)])) {
+                return $candidate;
+            }
+        }
+        throw new \InvalidArgumentException('Too many copies of this file.');
+    }
+
+    private function assertValidFileName(string $name): void
+    {
+        if ($name === '' || $name === '.' || $name === '..' || strlen($name) > 255
+            || str_contains($name, '/') || str_contains($name, '\\') || preg_match('/[\x00-\x1F\x7F]/', $name) === 1) {
+            throw new \InvalidArgumentException('Choose a valid file name.');
+        }
+    }
+
+    /** Delete a folder by moving its files into the Trash Bin. Returns how many files were moved. */
+    private function folderToTrash(PDO $pdo, array $drive, string $folderName): int
+    {
+        $storage = $this->storageProvisioner($pdo);
+        $trash = StorageProvisioner::TRASH_FOLDER;
+        $moved = 0;
+        foreach ($storage->listContents((string) $drive['storage_key'], $folderName) as $entry) {
+            if ($entry['type'] === 'folder') {
+                continue;
+            }
+            $target = $this->freeFileName($storage, $drive, $trash, (string) $entry['name']);
+            $this->transferFile($pdo, $drive, $folderName, (string) $entry['name'], $drive, $trash, $target, true);
+            $moved++;
+        }
+        $storage->removeEmptyFolderForUser((string) $drive['storage_key'], $folderName);
+        $pdo->prepare('DELETE FROM storage_drive_folders WHERE drive_id = :drive_id AND folder_name = :folder_name')
+            ->execute(['drive_id' => $drive['id'], 'folder_name' => $folderName]);
+        try {
+            $pdo->prepare('DELETE FROM storage_folder_permissions WHERE drive_id = :drive_id AND folder_name = :folder_name')
+                ->execute(['drive_id' => $drive['id'], 'folder_name' => $folderName]);
+        } catch (PDOException) {
+        }
+
+        return $moved;
+    }
+
+    /**
+     * Every drive gets the default folders (Apps, Documents, Audio, Video, System, Trash Bin).
+     * Older drives get any that are missing added the first time Storage opens.
+     *
+     * @param list<string> $folders
+     * @return list<string>
+     */
+    private function ensureDefaultFolders(PDO $pdo, array $drive, array $folders): array
+    {
+        $missing = array_values(array_diff(StorageProvisioner::DEFAULT_FOLDERS, $folders));
+        if ($missing === []) {
+            return $folders;
+        }
+        $storage = $this->storageProvisioner($pdo);
+        foreach ($missing as $folderName) {
+            try {
+                try {
+                    $storage->createFolderForUser((string) $drive['storage_key'], $folderName);
+                } catch (RuntimeException) {
+                    // Already there in storage; just record it.
+                }
+                $pdo->prepare('INSERT INTO storage_drive_folders (drive_id, folder_name, created_at) VALUES (:drive_id, :folder_name, :created_at)')
+                    ->execute(['drive_id' => $drive['id'], 'folder_name' => $folderName, 'created_at' => gmdate('Y-m-d H:i:s')]);
+                $folders[] = $folderName;
+            } catch (\Throwable) {
+            }
+        }
+        sort($folders);
+
+        return $folders;
+    }
+
+    /** Save the Storage view (list, small, medium, large, jumbo). */
+    public function saveViewMode(): void
+    {
+        $user = $this->requireWorkspaceUser();
+        if (!$this->validateCsrf()) {
+            return;
+        }
+        $view = is_string($_POST['view'] ?? null) ? (string) $_POST['view'] : '';
+        if (!in_array($view, ['list', 'small', 'medium', 'large', 'jumbo'], true)) {
+            http_response_code(422);
+            return;
+        }
+        $pdo = app_db();
+        $statement = $pdo->prepare('SELECT preferences_json FROM user_preferences WHERE user_id = :user_id');
+        $statement->execute(['user_id' => $user['id']]);
+        $preferences = json_decode((string) $statement->fetchColumn(), true);
+        $preferences = is_array($preferences) ? $preferences : [];
+        $preferences['storage_view'] = $view;
+        $pdo->prepare('UPDATE user_preferences SET preferences_json = :json WHERE user_id = :user_id')
+            ->execute(['json' => json_encode($preferences, JSON_THROW_ON_ERROR), 'user_id' => $user['id']]);
+        http_response_code(204);
+    }
+
+    /** Folder Properties: About details and (for the Host) the Team Access grid, as JSON. */
+    public function folderInfo(): void
+    {
+        $user = $this->requireWorkspaceUser();
+        header('Content-Type: application/json');
+        header('Cache-Control: private, no-store');
+        $folderName = is_string($_GET['folder'] ?? null) ? trim((string) $_GET['folder']) : '';
+        $driveId = filter_var($_GET['drive_id'] ?? '', FILTER_VALIDATE_INT);
+        $pdo = app_db();
+        $storage = $this->storageProvisioner($pdo);
+        $driveService = new \App\Services\StorageDriveService($pdo, $storage);
+        try {
+            if ($driveId === false || $driveId === null) {
+                throw new \InvalidArgumentException('Folder not found.');
+            }
+            $drive = $driveService->driveForUser((int) $user['id'], (int) $driveId);
+            $this->assertFolder($driveService->folders((int) $drive['id']), $folderName);
+            $this->assertFolderPermission($pdo, $drive, (int) $user['id'], $folderName, 'read');
+        } catch (\InvalidArgumentException) {
+            http_response_code(404);
+            echo json_encode(['error' => 'Folder not found.']);
+            return;
+        }
+        $files = 0;
+        $bytes = 0;
+        $modified = 0;
+        try {
+            foreach ($storage->listContents((string) $drive['storage_key'], $folderName) as $entry) {
+                if ($entry['type'] === 'folder') {
+                    continue;
+                }
+                $files++;
+                $bytes += (int) $entry['size'];
+                $modified = max($modified, (int) $entry['modified_at']);
+            }
+        } catch (RuntimeException) {
+        }
+        $created = $pdo->prepare('SELECT created_at FROM storage_drive_folders WHERE drive_id = :drive_id AND folder_name = :folder_name');
+        $created->execute(['drive_id' => $drive['id'], 'folder_name' => $folderName]);
+        $createdAt = (string) $created->fetchColumn();
+        $canManage = $driveService->canManageDrive((int) $user['id'], $drive);
+        $members = [];
+        if ($canManage) {
+            foreach ($driveService->teamAccessForDrive((int) $user['id'], (int) $drive['id']) as $member) {
+                $members[] = [
+                    'id' => $member['id'],
+                    'name' => $member['name'] !== '' ? $member['name'] : $member['email'],
+                    'email' => $member['email'],
+                    'driveAccess' => $member['permission'],
+                    'permissions' => $this->memberFolderPermissions($pdo, (int) $drive['id'], $folderName, $member['id'], $member['permission']),
+                    'custom' => $this->hasFolderPermissionRow($pdo, (int) $drive['id'], $folderName, $member['id']),
+                ];
+            }
+        }
+        echo json_encode([
+            'name' => $folderName,
+            'type' => in_array($folderName, self::DEFAULT_FOLDERS, true) ? 'Built-in folder' : 'Folder',
+            'location' => 'My Drive · ' . (string) $drive['title'],
+            'drive' => (string) $drive['drive_identifier'],
+            'owner' => trim((string) ($drive['owner_first_name'] ?? '') . ' ' . (string) ($drive['owner_last_name'] ?? '')),
+            'files' => $files,
+            'size' => $this->formatBytes($bytes),
+            'created' => $createdAt !== '' ? gmdate('M j, Y g:i A', (int) strtotime($createdAt . ' UTC')) . ' UTC' : '—',
+            'modified' => $modified > 0 ? gmdate('M j, Y g:i A', $modified) . ' UTC' : '—',
+            'yourAccess' => array_values(array_map(
+                static fn (string $key): string => self::FOLDER_PERMISSIONS[$key],
+                $this->folderPermissions($pdo, $drive, (int) $user['id'], $folderName)
+            )),
+            'canManage' => $canManage,
+            'permissionLabels' => self::FOLDER_PERMISSIONS,
+            'members' => $members,
+        ], JSON_THROW_ON_ERROR);
+    }
+
+    /** Save the Team Access checkmark grid for one folder (Host only). */
+    public function saveFolderPermissions(): void
+    {
+        $user = $this->requireWorkspaceUser();
+        if (!$this->validateCsrf()) {
+            return;
+        }
+        $folderName = is_string($_POST['folder'] ?? null) ? trim((string) $_POST['folder']) : '';
+        $pdo = app_db();
+        $driveService = new \App\Services\StorageDriveService($pdo, $this->storageProvisioner($pdo));
+        $driveId = $this->postedDriveId();
+        try {
+            $drive = $driveService->driveForUser((int) $user['id'], $driveId);
+            $this->assertFolder($driveService->folders((int) $drive['id']), $folderName);
+            if (!$driveService->canManageDrive((int) $user['id'], $drive)) {
+                throw new \InvalidArgumentException('Only the Host can change team access.');
+            }
+            $posted = is_array($_POST['perm'] ?? null) ? $_POST['perm'] : [];
+            $now = gmdate('Y-m-d H:i:s');
+            $pdo->beginTransaction();
+            foreach ($driveService->teamAccessForDrive((int) $user['id'], (int) $drive['id']) as $member) {
+                $pdo->prepare('DELETE FROM storage_folder_permissions WHERE drive_id = :drive_id AND folder_name = :folder_name AND user_id = :user_id')
+                    ->execute(['drive_id' => $drive['id'], 'folder_name' => $folderName, 'user_id' => $member['id']]);
+                if ($member['permission'] === 'none') {
+                    continue;
+                }
+                $chosen = is_array($posted[$member['id']] ?? null) ? array_filter($posted[$member['id']], 'is_string') : [];
+                $chosen = array_values(array_intersect(array_keys(self::FOLDER_PERMISSIONS), $chosen));
+                if ($chosen !== [] && !in_array('read', $chosen, true)) {
+                    array_unshift($chosen, 'read');
+                }
+                $pdo->prepare(
+                    'INSERT INTO storage_folder_permissions (drive_id, folder_name, user_id, permissions, updated_at)
+                     VALUES (:drive_id, :folder_name, :user_id, :permissions, :updated_at)'
+                )->execute([
+                    'drive_id' => $drive['id'],
+                    'folder_name' => $folderName,
+                    'user_id' => $member['id'],
+                    'permissions' => implode(',', $chosen),
+                    'updated_at' => $now,
+                ]);
+            }
+            $pdo->commit();
+        } catch (\InvalidArgumentException $exception) {
+            set_flash_message('error', $exception->getMessage());
+            redirect('/storage?drive_id=' . $driveId);
+        } catch (PDOException $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            set_flash_message('error', 'Team access could not be saved. Your site may need a database update (php bin/console migrate).');
+            redirect('/storage?drive_id=' . $driveId);
+        }
+        set_flash_message('success', 'Team access saved for ' . $folderName . '.');
+        redirect('/storage?drive_id=' . (int) $drive['id']);
+    }
+
+    /** @return list<string> what this user may do in one folder */
+    private function folderPermissions(PDO $pdo, array $drive, int $userId, string $folderName): array
+    {
+        $all = array_keys(self::FOLDER_PERMISSIONS);
+        $access = (string) ($drive['access_permission'] ?? '');
+        if ($access === 'owner') {
+            return $all;
+        }
+        $row = $this->folderPermissionRow($pdo, (int) $drive['id'], $folderName, $userId);
+        if ($row !== null) {
+            return $row;
+        }
+
+        return $access === 'write' ? $all : ($access === 'read' ? ['read', 'download'] : []);
+    }
+
+    /** @return list<string> */
+    private function memberFolderPermissions(PDO $pdo, int $driveId, string $folderName, int $memberId, string $driveAccess): array
+    {
+        $row = $this->folderPermissionRow($pdo, $driveId, $folderName, $memberId);
+        if ($row !== null) {
+            return $row;
+        }
+
+        return $driveAccess === 'write' ? array_keys(self::FOLDER_PERMISSIONS) : ($driveAccess === 'read' ? ['read', 'download'] : []);
+    }
+
+    /** @return list<string>|null null when the member simply follows their drive access */
+    private function folderPermissionRow(PDO $pdo, int $driveId, string $folderName, int $userId): ?array
+    {
+        try {
+            $statement = $pdo->prepare(
+                'SELECT permissions FROM storage_folder_permissions WHERE drive_id = :drive_id AND folder_name = :folder_name AND user_id = :user_id'
+            );
+            $statement->execute(['drive_id' => $driveId, 'folder_name' => $folderName, 'user_id' => $userId]);
+            $value = $statement->fetchColumn();
+        } catch (PDOException) {
+            return null;
+        }
+        if (!is_string($value)) {
+            return null;
+        }
+
+        return array_values(array_intersect(array_keys(self::FOLDER_PERMISSIONS), explode(',', $value)));
+    }
+
+    private function hasFolderPermissionRow(PDO $pdo, int $driveId, string $folderName, int $userId): bool
+    {
+        return $this->folderPermissionRow($pdo, $driveId, $folderName, $userId) !== null;
+    }
+
+    /** @param list<string> $folders */
+    private function assertFolder(array $folders, string $folderName): void
+    {
+        if ($folderName === '' || !in_array($folderName, $folders, true)) {
+            throw new \InvalidArgumentException('Folder not found.');
+        }
+    }
+
+    private function assertNotDefault(string $folderName, string $verb): void
+    {
+        if (in_array($folderName, self::DEFAULT_FOLDERS, true)) {
+            throw new \InvalidArgumentException('Built-in folders like ' . $folderName . ' cannot be ' . $verb . '.');
+        }
+    }
+
+    private function assertFolderPermission(PDO $pdo, array $drive, int $userId, string $folderName, string $permission): void
+    {
+        if (!in_array($permission, $this->folderPermissions($pdo, $drive, $userId, $folderName), true)) {
+            throw new \InvalidArgumentException('You do not have ' . strtolower(self::FOLDER_PERMISSIONS[$permission]) . ' access to ' . $folderName . '.');
+        }
+    }
+
+    private function assertValidFolderName(string $name): void
+    {
+        if (preg_match('/^[A-Za-z0-9 _-]{1,64}$/', $name) !== 1) {
+            throw new \InvalidArgumentException('Folder names can use letters, numbers, spaces, - and _ (up to 64 characters).');
+        }
+    }
+
+    /** @param list<string> $folders */
+    private function copyName(string $name, array $folders): string
+    {
+        for ($n = 1; $n < 1000; $n++) {
+            $suffix = $n === 1 ? ' copy' : ' copy ' . $n;
+            $candidate = mb_substr($name, 0, 64 - strlen($suffix)) . $suffix;
+            if (!in_array($candidate, $folders, true)) {
+                return $candidate;
+            }
+        }
+        throw new \InvalidArgumentException('Too many copies of this folder.');
+    }
+
+    /**
+     * Copy (or move) every file in one folder into a new folder, possibly on another drive.
+     * Files are copied first; the originals are removed only after every copy worked.
+     */
+    private function transferFolder(PDO $pdo, array $sourceDrive, string $sourceName, array $targetDrive, string $targetName, bool $move): void
+    {
+        $storage = $this->storageProvisioner($pdo);
+        $sourceKey = (string) $sourceDrive['storage_key'];
+        $targetKey = (string) $targetDrive['storage_key'];
+        $sameDrive = (int) $sourceDrive['id'] === (int) $targetDrive['id'];
+        $files = array_values(array_filter(
+            $storage->listContents($sourceKey, $sourceName),
+            static fn (array $entry): bool => $entry['type'] !== 'folder'
+        ));
+        $total = array_sum(array_map(static fn (array $entry): int => (int) $entry['size'], $files));
+        $reserve = !($move && $sameDrive) && $total > 0;
+        if ($reserve && !$this->reserveDriveQuota($pdo, (int) $targetDrive['id'], (int) $targetDrive['owner_user_id'], $total)) {
+            throw new \InvalidArgumentException('There is not enough space on ' . $targetDrive['title'] . ' for this folder.');
+        }
+
+        $copied = [];
+        $folderCreated = false;
+        try {
+            $storage->createFolderForUser($targetKey, $targetName);
+            $folderCreated = true;
+            $pdo->prepare('INSERT INTO storage_drive_folders (drive_id, folder_name, created_at) VALUES (:drive_id, :folder_name, :created_at)')
+                ->execute(['drive_id' => $targetDrive['id'], 'folder_name' => $targetName, 'created_at' => gmdate('Y-m-d H:i:s')]);
+            foreach ($files as $entry) {
+                $temporary = tempnam(sys_get_temp_dir(), 'onslo-copy-');
+                if ($temporary === false) {
+                    throw new RuntimeException('Unable to copy the folder right now.');
+                }
+                try {
+                    $handle = fopen($temporary, 'wb');
+                    if ($handle === false) {
+                        throw new RuntimeException('Unable to copy the folder right now.');
+                    }
+                    try {
+                        $storage->streamFileForUser($sourceKey, $sourceName, (string) $entry['name'], $handle);
+                    } finally {
+                        fclose($handle);
+                    }
+                    $storage->storeServerFile($targetKey, $targetName, $temporary, (string) $entry['name']);
+                    $copied[] = (string) $entry['name'];
+                } finally {
+                    if (is_file($temporary)) {
+                        @unlink($temporary);
+                    }
+                }
+            }
+        } catch (\Throwable $exception) {
+            foreach ($copied as $name) {
+                try {
+                    $storage->deleteFileForUser($targetKey, $targetName, $name);
+                } catch (\Throwable) {
+                }
+            }
+            if ($folderCreated) {
+                try {
+                    $storage->removeEmptyFolderForUser($targetKey, $targetName);
+                } catch (\Throwable) {
+                }
+            }
+            $pdo->prepare('DELETE FROM storage_drive_folders WHERE drive_id = :drive_id AND folder_name = :folder_name')
+                ->execute(['drive_id' => $targetDrive['id'], 'folder_name' => $targetName]);
+            if ($reserve) {
+                $this->releaseDriveQuota($pdo, (int) $targetDrive['id'], (int) $targetDrive['owner_user_id'], $total);
+            }
+            throw new RuntimeException('The folder could not be copied: ' . $exception->getMessage());
+        }
+
+        if (!$move) {
+            return;
+        }
+        foreach ($files as $entry) {
+            $storage->deleteFileForUser($sourceKey, $sourceName, (string) $entry['name']);
+        }
+        $storage->removeEmptyFolderForUser($sourceKey, $sourceName);
+        $pdo->prepare('DELETE FROM storage_drive_folders WHERE drive_id = :drive_id AND folder_name = :folder_name')
+            ->execute(['drive_id' => $sourceDrive['id'], 'folder_name' => $sourceName]);
+        if (!$sameDrive && $total > 0) {
+            $this->releaseDriveQuota($pdo, (int) $sourceDrive['id'], (int) $sourceDrive['owner_user_id'], $total);
+        }
+        try {
+            if ($sameDrive) {
+                $pdo->prepare('UPDATE storage_folder_permissions SET folder_name = :new_name WHERE drive_id = :drive_id AND folder_name = :old_name')
+                    ->execute(['new_name' => $targetName, 'drive_id' => $sourceDrive['id'], 'old_name' => $sourceName]);
+            } else {
+                $pdo->prepare('DELETE FROM storage_folder_permissions WHERE drive_id = :drive_id AND folder_name = :folder_name')
+                    ->execute(['drive_id' => $sourceDrive['id'], 'folder_name' => $sourceName]);
+            }
+        } catch (PDOException) {
+        }
+    }
+
+    /** Delete a folder and every file in it, and give the space back. */
+    private function deleteFolderAndContents(PDO $pdo, array $drive, string $folderName): void
+    {
+        $storage = $this->storageProvisioner($pdo);
+        $key = (string) $drive['storage_key'];
+        $freed = 0;
+        foreach ($storage->listContents($key, $folderName) as $entry) {
+            if ($entry['type'] === 'folder') {
+                continue;
+            }
+            $freed += $storage->deleteFileForUser($key, $folderName, (string) $entry['name']);
+        }
+        if ($freed > 0) {
+            $this->releaseDriveQuota($pdo, (int) $drive['id'], (int) $drive['owner_user_id'], $freed);
+        }
+        $storage->removeEmptyFolderForUser($key, $folderName);
+        $pdo->prepare('DELETE FROM storage_drive_folders WHERE drive_id = :drive_id AND folder_name = :folder_name')
+            ->execute(['drive_id' => $drive['id'], 'folder_name' => $folderName]);
+        try {
+            $pdo->prepare('DELETE FROM storage_folder_permissions WHERE drive_id = :drive_id AND folder_name = :folder_name')
+                ->execute(['drive_id' => $drive['id'], 'folder_name' => $folderName]);
+        } catch (PDOException) {
+        }
+    }
+
+    private function formatBytes(int $bytes): string
+    {
+        if ($bytes < 1024) {
+            return $bytes . ' bytes';
+        }
+        $units = ['KB', 'MB', 'GB', 'TB'];
+        $value = $bytes / 1024;
+        $unit = 0;
+        while ($value >= 1024 && $unit < count($units) - 1) {
+            $value /= 1024;
+            $unit++;
+        }
+
+        return number_format($value, $value >= 10 ? 0 : 1) . ' ' . $units[$unit];
     }
 
     private function ensureSharedDriveTables(PDO $pdo): void

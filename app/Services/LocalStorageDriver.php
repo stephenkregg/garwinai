@@ -13,6 +13,24 @@ use RecursiveIteratorIterator;
 
 final class LocalStorageDriver implements StorageDriver
 {
+    /** True only while storeServerFile() runs, for app-made temp files (copy/move). */
+    private bool $trustServerFile = false;
+
+    public function storeServerFile(string $directoryName, string $folderName, string $temporaryPath, string $fileName): int
+    {
+        $tempDir = realpath(sys_get_temp_dir());
+        $real = realpath($temporaryPath);
+        if ($tempDir === false || $real === false || !is_file($real) || !str_starts_with($real, $tempDir . DIRECTORY_SEPARATOR)) {
+            throw new \RuntimeException('The copied file could not be verified.');
+        }
+        $this->trustServerFile = true;
+        try {
+            return $this->storeUploadedFile($directoryName, $folderName, $real, $fileName);
+        } finally {
+            $this->trustServerFile = false;
+        }
+    }
+
     private const MASTER_DIRECTORY = 'ACSD-73h5ZXp1Q';
 
     private readonly string $root;
@@ -192,7 +210,7 @@ final class LocalStorageDriver implements StorageDriver
         string $fileName
     ): int {
         $this->validateFileName($fileName);
-        if (!is_uploaded_file($temporaryPath)) {
+        if (!$this->trustServerFile && !is_uploaded_file($temporaryPath)) {
             throw new RuntimeException('The uploaded file could not be verified.');
         }
         $folderPath = $this->folderPath($directoryName, $folderName);

@@ -473,6 +473,48 @@ if ($navigation !== null) {
             <?php $shellFlash = isset($flashMessage) ? null : take_flash_message(); ?>
             <div class="workspace"><?php if ($shellFlash !== null): ?><div class="admin-alert <?= e($shellFlash['type']) ?>" role="status"><?= e($shellFlash['message']) ?></div><?php endif; ?><?= $content ?></div>
         </main>
+        <?php
+        // Storage warnings at 80, 87, 92, 96, 98, 99 and 100% full.
+        $storageWarnLevel = 0;
+        $storageWarnPercent = 0;
+        try {
+            $storageWarnStatement = app_db()->prepare('SELECT used_bytes, quota_bytes FROM storage_accounts WHERE user_id = :user_id');
+            $storageWarnStatement->execute(['user_id' => $user['id']]);
+            $storageWarnRow = $storageWarnStatement->fetch(PDO::FETCH_ASSOC);
+            if (is_array($storageWarnRow) && (int) $storageWarnRow['quota_bytes'] > 0) {
+                $storageWarnPercent = (int) floor((int) $storageWarnRow['used_bytes'] / (int) $storageWarnRow['quota_bytes'] * 100);
+                foreach ([100, 99, 98, 96, 92, 87, 80] as $storageWarnStep) {
+                    if ($storageWarnPercent >= $storageWarnStep) {
+                        $storageWarnLevel = $storageWarnStep;
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable) {
+        }
+        ?>
+        <?php if ($storageWarnLevel > 0): ?>
+            <?php
+            $storageWarnClass = $storageWarnLevel >= 100 ? 'is-full' : ($storageWarnLevel >= 98 ? 'is-critical' : ($storageWarnLevel >= 92 ? 'is-high' : 'is-low'));
+            $storageWarnTitle = $storageWarnLevel >= 100 ? 'Your storage is FULL' : 'Your storage is ' . $storageWarnPercent . '% full';
+            $storageWarnText = match (true) {
+                $storageWarnLevel >= 100 => 'You have no space left. New uploads, saves and app data will fail, and you could start losing files and work. Add storage immediately.',
+                $storageWarnLevel >= 98 => 'You are almost out of space. Uploads and saves will soon stop working. Add storage now to avoid losing work.',
+                $storageWarnLevel >= 92 => 'You are running low on space. Purchase more storage soon so your files and apps keep working.',
+                default => 'You are using most of your storage. Purchase more storage or free up space in the Trash Bin.',
+            };
+            ?>
+            <dialog class="storage-alert <?= $storageWarnClass ?>" data-storage-alert data-level="<?= $storageWarnLevel ?>" aria-labelledby="storage-alert-title">
+                <div class="storage-alert-icon" aria-hidden="true">!</div>
+                <h2 id="storage-alert-title"><?= e($storageWarnTitle) ?></h2>
+                <div class="storage-alert-meter" aria-hidden="true"><progress max="100" value="<?= min(100, $storageWarnPercent) ?>"></progress><span><?= min(100, $storageWarnPercent) ?>%</span></div>
+                <p><?= e($storageWarnText) ?></p>
+                <div class="storage-alert-actions">
+                    <a class="button storage-alert-buy" href="/billing">Purchase more Storage</a>
+                    <button class="button button-secondary" type="button" data-storage-alert-close><?= $storageWarnLevel >= 100 ? 'Remind me later' : 'Not now' ?></button>
+                </div>
+            </dialog>
+        <?php endif; ?>
     </div>
 <?php else: ?>
     <header class="public-header">

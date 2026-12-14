@@ -1,215 +1,378 @@
-<section class="storage-page-heading">
-    <h1>Storage</h1>
-</section>
+<?php
+$gdIcons = require __DIR__ . '/../partials/icons.php';
+$gdIcon = static fn (string $name, string $class = 'nav-icon'): string => '<svg class="' . $class . '" viewBox="0 0 24 24" aria-hidden="true">' . ($gdIcons[$name] ?? $gdIcons['app']) . '</svg>';
+$folderSvg = '<svg class="gd-folder-svg" viewBox="0 0 48 40" aria-hidden="true"><path class="gd-folder-back" d="M4 4.5A3.5 3.5 0 0 1 7.5 1h11.2c1 0 1.9.4 2.6 1.1L24.6 5.4H40.5A3.5 3.5 0 0 1 44 8.9V35a3.5 3.5 0 0 1-3.5 3.5h-33A3.5 3.5 0 0 1 4 35z"/><path class="gd-folder-front" d="M4 12.5A3.5 3.5 0 0 1 7.5 9h33a3.5 3.5 0 0 1 3.5 3.5V35a3.5 3.5 0 0 1-3.5 3.5h-33A3.5 3.5 0 0 1 4 35z"/></svg>';
+$driveId = (int) $drive['id'];
+$trashFolder = \App\Services\StorageProvisioner::TRASH_FOLDER;
+$defaultFolders = \App\Services\StorageProvisioner::DEFAULT_FOLDERS;
+$currentAccess = $selectedFolder !== '' ? ($folderAccess[$selectedFolder] ?? []) : [];
+$canUploadHere = $selectedFolder !== '' ? in_array('write', $currentAccess, true) && $selectedFolder !== $trashFolder : $canWriteDrive;
+$uploadFolder = $selectedFolder !== '' && $selectedFolder !== $trashFolder ? $selectedFolder : 'Documents';
+$folderOrder = array_flip($defaultFolders);
+$sortedFolders = $folders;
+usort($sortedFolders, static fn (string $a, string $b): int => [isset($folderOrder[$a]) ? 0 : 1, $folderOrder[$a] ?? 0, strtolower($a)] <=> [isset($folderOrder[$b]) ? 0 : 1, $folderOrder[$b] ?? 0, strtolower($b)]);
+$folderIconName = static fn (string $name): string => match ($name) {
+    'Apps' => 'apps', 'Documents' => 'file', 'Audio' => 'music', 'Video' => 'video', 'System' => 'gear', 'Trash Bin' => 'trash', default => '',
+};
+$fileKind = static function (string $name): string {
+    $type = \App\Http\Controllers\StorageController::previewType($name);
+    if ($type !== null) {
+        return $type[0];
+    }
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    return match (true) {
+        in_array($ext, ['doc', 'docx', 'txt', 'rtf', 'md', 'odt'], true) => 'doc',
+        in_array($ext, ['xls', 'xlsx', 'csv', 'ods'], true) => 'sheet',
+        in_array($ext, ['ppt', 'pptx', 'key', 'odp'], true) => 'slides',
+        in_array($ext, ['zip', 'rar', '7z', 'gz', 'tar'], true) => 'zip',
+        default => 'file',
+    };
+};
+$kindLabel = ['image' => 'Image', 'audio' => 'Audio', 'video' => 'Video', 'pdf' => 'PDF document', 'doc' => 'Document', 'sheet' => 'Spreadsheet', 'slides' => 'Presentation', 'zip' => 'Archive', 'file' => 'File'];
+$kindIcon = ['image' => 'image', 'audio' => 'music', 'video' => 'video', 'pdf' => 'pdf', 'doc' => 'file', 'sheet' => 'spreadsheets', 'slides' => 'pages', 'zip' => 'archive', 'file' => 'file'];
+$formatSize = static function (int $bytes): string {
+    if ($bytes < 1024) {
+        return $bytes . ' B';
+    }
+    $units = ['KB', 'MB', 'GB'];
+    $v = $bytes / 1024;
+    $i = 0;
+    while ($v >= 1024 && $i < 2) {
+        $v /= 1024;
+        $i++;
+    }
+    return number_format($v, $v >= 10 ? 0 : 1) . ' ' . $units[$i];
+};
+$formatDate = static fn (int $time): string => $time > 0 ? gmdate('M j, Y', $time) : '—';
+$usedGb = (int) $account['used_bytes'] / 1073741824;
+$quotaGb = (int) $account['quota_bytes'] / 1073741824;
+$systemGb = \App\Services\StorageProvisioner::SYSTEM_FILES_BYTES / 1073741824;
+$isFirstDrive = (int) ($drive['drive_number'] ?? 1) === 1;
+$otherDrives = array_values(array_filter($drives, static fn (array $d): bool => (int) $d['id'] !== $driveId));
+$views = ['list' => 'List', 'small' => 'Thumbnail', 'medium' => 'Medium', 'large' => 'Large', 'jumbo' => 'Jumbo'];
+$fileEntries = array_values(array_filter($contents, static fn (array $entry): bool => $entry['type'] !== 'folder'));
+?>
+<section class="gd-page" data-gd-page data-drive-id="<?= $driveId ?>" data-folder="<?= e($selectedFolder) ?>" data-trash="<?= e($trashFolder) ?>"
+         data-drive-title="<?= e($drive['title']) ?>" data-owner="<?= e(trim((string) ($drive['owner_first_name'] ?? '') . ' ' . (string) ($drive['owner_last_name'] ?? ''))) ?>"
+         data-can-write="<?= $canWriteDrive ? '1' : '0' ?>" data-can-manage="<?= $canManageDrive ? '1' : '0' ?>" data-csrf="<?= e($csrfToken) ?>">
+    <div class="gd-layout">
+        <aside class="gd-side" aria-label="Storage">
+            <header class="gd-side-head">
+                <span class="gd-side-icon"><?= $gdIcon('storage') ?></span>
+                <h1>Storage</h1>
+            </header>
 
-<?php if ($flashMessage !== null): ?>
-    <div class="admin-alert <?= e($flashMessage['type']) ?>" role="status"><?= e($flashMessage['message']) ?></div>
-<?php endif; ?>
-
-<section class="storage-actions" aria-label="Storage actions">
-    <?php if ($canWriteDrive): ?>
-    <form class="storage-create-folder" method="post" action="/storage/folders">
-        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-        <input type="hidden" name="drive_id" value="<?= (int) $drive['id'] ?>">
-        <label class="visually-hidden" for="new-folder-name">New folder name</label>
-        <input id="new-folder-name" type="text" name="name" maxlength="64" pattern="[A-Za-z0-9 _-]+" placeholder="Folder name" required>
-        <button class="storage-action-button" type="submit">
-            <span class="storage-action-icon storage-folder-action-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M3.5 7.5h7l2 2H20a1.5 1.5 0 0 1 1.5 1.5v7a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-9a1.5 1.5 0 0 1 1.5-1.5Z"/><path d="M3.5 7.5V6a2 2 0 0 1 2-2h4l2 2"/></svg>
-                <span class="storage-action-plus">+</span>
-            </span>
-            <span>New Folder</span>
-        </button>
-    </form>
-
-    <?php $uploadFolder = $selectedFolder !== '' ? $selectedFolder : 'Documents'; ?>
-    <form class="storage-upload-action" method="post" action="/storage/upload" enctype="multipart/form-data">
-        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-        <input type="hidden" name="drive_id" value="<?= (int) $drive['id'] ?>">
-        <input type="hidden" name="folder" value="<?= e($uploadFolder) ?>">
-        <input class="storage-upload-input" id="storage-upload-action" type="file" name="upload" required data-storage-auto-upload>
-        <label class="storage-action-button" for="storage-upload-action">
-            <span class="storage-action-icon storage-upload-action-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M7 2.75h7l5 5v12.5a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2v-14a2.5 2.5 0 0 1 2-2.5Z"/><path d="M14 3v5h5M12 18v-7m0 0-3 3m3-3 3 3"/></svg>
-            </span>
-            <span>Upload</span>
-        </label>
-    </form>
-    <?php else: ?>
-        <p class="page-subtitle">You have read-only access to this drive.</p>
-    <?php endif; ?>
-</section>
-
-<section class="storage-drive-panel" aria-label="Storage drives">
-    <div class="storage-drive-list">
-        <?php foreach ($drives as $availableDrive): ?>
-            <a class="storage-drive-card <?= (int) $availableDrive['id'] === (int) $drive['id'] ? 'selected' : '' ?>" href="/storage?drive_id=<?= (int) $availableDrive['id'] ?>">
-                <svg class="storage-drive-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v10a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V7A1.5 1.5 0 0 1 4 5.5Z"/><path d="M2.5 14.5h19M6 17.5h.01M10 17.5h.01"/></svg>
-                <span class="storage-drive-card-title"><?= e($availableDrive['title']) ?></span>
-                <span class="storage-drive-card-id"><?= e($availableDrive['drive_identifier']) ?></span>
-            </a>
-        <?php endforeach; ?>
-    </div>
-    <div class="storage-drive-details">
-        <svg class="storage-drive-icon storage-drive-icon-large" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v10a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V7A1.5 1.5 0 0 1 4 5.5Z"/><path d="M2.5 14.5h19M6 17.5h.01M10 17.5h.01"/></svg>
-        <div class="storage-drive-identity">
-            <?php if ($isDriveOwner): ?>
-            <form class="storage-drive-rename" method="post" action="/storage/drives/rename">
-                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                <input type="hidden" name="drive_id" value="<?= (int) $drive['id'] ?>">
-                <label class="visually-hidden" for="drive-title">Drive title</label>
-                <input id="drive-title" type="text" name="title" value="<?= e($drive['title']) ?>" maxlength="64" required aria-label="Drive title, editable">
-                <button class="button button-small button-secondary" type="submit">Rename</button>
-            </form>
-            <?php else: ?>
-                <h2 class="storage-drive-title"><?= e($drive['title']) ?></h2>
-            <?php endif; ?>
-            <strong class="storage-drive-identifier"><?= e($driveLabel) ?></strong>
-            <p class="storage-drive-usage">
-                <?= number_format((int) $account['used_bytes'] / 1073741824, 2) ?> GB of
-                <?= number_format((int) $account['quota_bytes'] / 1073741824, 2) ?> GB used
-                · includes 0.15 GB for System Files
-            </p>
-            <progress class="meter <?= $storagePercent >= 85 ? 'meter-warning' : '' ?>" max="100" value="<?= $storagePercent ?>" aria-label="Storage used"></progress>
-        </div>
-        <?php if ($canSplitDrives && count(array_filter($drives, static fn (array $candidate): bool => (int) $candidate['owner_user_id'] === (int) $drive['owner_user_id'])) < 5): ?>
-            <form class="storage-split-drive" method="post" action="/storage/drives">
-                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                <input type="hidden" name="drive_id" value="<?= (int) $drive['id'] ?>">
-                <label for="storage-drive-size">Split off</label>
-                <input id="storage-drive-size" type="number" name="size_gb" min="1" step="1" value="1" required>
-                <span>GB</span>
-                <button class="button button-small" type="submit">Add drive</button>
-            </form>
-        <?php endif; ?>
-    </div>
-</section>
-
-<?php if ($canManageDrive && $teamAccess !== []): ?>
-    <section class="settings-card team-section" aria-label="Drive access">
-        <h2>Team drive access</h2>
-        <p class="page-subtitle">Choose which team members can view or edit this drive. The Host Member remains its owner.</p>
-        <div class="team-member-list">
-            <?php foreach ($teamAccess as $memberAccess): ?>
-                <form class="team-member-row" method="post" action="/storage/drives/access">
-                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                    <input type="hidden" name="drive_id" value="<?= (int) $drive['id'] ?>">
-                    <input type="hidden" name="member_id" value="<?= (int) $memberAccess['id'] ?>">
-                    <div class="team-member-details">
-                        <strong><?= e($memberAccess['name']) ?></strong>
-                        <span><?= e($memberAccess['email']) ?></span>
-                    </div>
-                    <label>
-                        <span class="visually-hidden">Drive permission for <?= e($memberAccess['name']) ?></span>
-                        <select name="permission">
-                            <option value="none" <?= $memberAccess['permission'] === 'none' ? 'selected' : '' ?>>No access</option>
-                            <option value="read" <?= $memberAccess['permission'] === 'read' ? 'selected' : '' ?>>Read only</option>
-                            <option value="write" <?= $memberAccess['permission'] === 'write' ? 'selected' : '' ?>>Can edit</option>
-                        </select>
-                    </label>
-                    <button class="button button-small button-secondary" type="submit">Save access</button>
-                </form>
-            <?php endforeach; ?>
-        </div>
-    </section>
-<?php endif; ?>
-
-<?php if ($storagePercent >= 85): ?>
-    <dialog class="storage-warning" open aria-labelledby="storage-warning-title">
-        <div class="storage-warning-icon" aria-hidden="true">!</div>
-        <h2 id="storage-warning-title">You have used <?= $storagePercent ?>% of this drive</h2>
-        <p>Free up space or review your plan to add more storage.</p>
-        <div class="storage-warning-actions">
-            <a class="button button-small" href="/billing">Add more Storage</a>
-            <form method="dialog"><button class="button button-small button-secondary" type="submit">Close</button></form>
-        </div>
-    </dialog>
-<?php endif; ?>
-
-<section class="storage-browser">
-    <nav class="storage-folder-nav" aria-label="Storage folders">
-        <a class="storage-folder-link <?= $selectedFolder === '' ? 'selected' : '' ?>" href="/storage?drive_id=<?= (int) $drive['id'] ?>">My Drive</a>
-        <?php foreach ($folders as $folder): ?>
-            <a class="storage-folder-link <?= $selectedFolder === $folder ? 'selected' : '' ?>" href="/storage?folder=<?= rawurlencode($folder) ?>&amp;drive_id=<?= (int) $drive['id'] ?>"><?= e($folder) ?></a>
-        <?php endforeach; ?>
-    </nav>
-    <div class="pane-resizer" data-pane-resizer data-pane-key="storage-folders" data-pane-property="--storage-nav-width" data-pane-side="left" data-pane-default="190" data-pane-min="150" data-pane-max="320" data-pane-main-min="360" role="separator" aria-orientation="vertical" aria-label="Resize Storage folders pane" aria-valuemin="150" aria-valuemax="320" aria-valuenow="190" tabindex="0" title="Drag to resize"></div>
-    <div class="storage-content">
-        <div class="storage-toolbar">
-            <div class="storage-breadcrumb">
-                <a href="/storage?drive_id=<?= (int) $drive['id'] ?>">My Drive</a>
-                <?php if ($selectedFolder !== ''): ?><span aria-hidden="true">/</span><strong><?= e($selectedFolder) ?></strong><?php endif; ?>
-            </div>
-            <?php if ($selectedFolder !== ''): ?>
-                <form class="storage-search" method="get" action="/storage">
-                    <input type="hidden" name="folder" value="<?= e($selectedFolder) ?>">
-                    <input type="hidden" name="drive_id" value="<?= (int) $drive['id'] ?>">
-                    <label class="visually-hidden" for="storage-search">Search storage</label>
-                    <input id="storage-search" type="search" name="q" value="<?= e($searchQuery) ?>" placeholder="Search in storage">
-                    <button class="button button-small" type="submit">Search</button>
-                </form>
-            <?php endif; ?>
-            <div class="storage-view-toggle">Showing <?= e(ucfirst($storageView)) ?> view · <a href="/settings">Change in Settings</a></div>
-        </div>
-
-        <?php if ($selectedFolder === ''): ?>
-            <?php if ($folders === []): ?>
-                <p class="storage-empty">Your Drive is empty.</p>
-            <?php else: ?>
-                <div class="storage-items <?= $storageView === 'list' ? 'is-list' : 'is-grid' ?>">
-                    <?php foreach ($folders as $folder): ?>
-                        <a class="storage-item storage-folder-item" href="/storage?folder=<?= rawurlencode($folder) ?>&amp;drive_id=<?= (int) $drive['id'] ?>">
-                            <span class="storage-item-icon" aria-hidden="true">▰</span>
-                            <span class="storage-item-name"><?= e($folder) ?></span>
-                            <span class="storage-item-meta">Folder</span>
+            <nav class="gd-tree" aria-label="Drives and folders">
+                <a class="gd-tree-drive is-open<?= $selectedFolder === '' ? ' is-active' : '' ?>" href="/storage?drive_id=<?= $driveId ?>" data-gd-drop-root>
+                    <span class="gd-drive-badge"><?= $gdIcon('drive') ?></span>
+                    <span class="gd-tree-drive-text"><strong><?= e($drive['title']) ?></strong><small><?= e($driveLabel) ?></small></span>
+                </a>
+                <div class="gd-tree-folders">
+                    <?php foreach ($sortedFolders as $folder): ?>
+                        <a class="gd-tree-link<?= $selectedFolder === $folder ? ' is-active' : '' ?><?= $folder === $trashFolder ? ' is-trash' : '' ?>"
+                           href="/storage?folder=<?= rawurlencode($folder) ?>&amp;drive_id=<?= $driveId ?>"
+                           data-gd-item="folder" data-name="<?= e($folder) ?>" data-default="<?= in_array($folder, $defaultFolders, true) ? '1' : '0' ?>"
+                           data-perms="<?= e(implode(',', $folderAccess[$folder] ?? [])) ?>" data-gd-drop>
+                            <span class="gd-tree-icon"><?= $folder === $trashFolder ? $gdIcon('trash') : $folderSvg ?></span><span class="gd-tree-name"><?= e($folder) ?></span>
                         </a>
                     <?php endforeach; ?>
                 </div>
-            <?php endif; ?>
-        <?php else: ?>
-            <div class="storage-folder-actions">
-                <span>Upload to <?= e($selectedFolder) ?></span>
-                <?php if ($canWriteDrive && !in_array($selectedFolder, \App\Services\StorageProvisioner::DEFAULT_FOLDERS, true) && $folderIsEmpty): ?>
-                    <form method="post" action="/storage/folders/delete">
+                <?php foreach ($otherDrives as $otherDrive): ?>
+                    <a class="gd-tree-drive" href="/storage?drive_id=<?= (int) $otherDrive['id'] ?>">
+                        <span class="gd-drive-badge"><?= $gdIcon('drive') ?></span>
+                        <span class="gd-tree-drive-text"><strong><?= e($otherDrive['title']) ?></strong><small><?= e($otherDrive['drive_identifier']) ?></small></span>
+                    </a>
+                <?php endforeach; ?>
+            </nav>
+
+            <div class="gd-quota">
+                <p class="gd-quota-title"><?= $gdIcon('storage') ?> Storage</p>
+                <progress class="meter <?= $storagePercent >= 92 ? 'meter-danger' : ($storagePercent >= 80 ? 'meter-warning' : '') ?>" max="100" value="<?= $storagePercent ?>" aria-label="Storage used"></progress>
+                <p class="storage-drive-usage"><strong><?= number_format($usedGb, 2) ?> GB</strong> of <?= number_format($quotaGb, 2) ?> GB used</p>
+                <p class="gd-quota-free"><?= number_format(max(0, $quotaGb - $usedGb), 2) ?> GB available</p>
+                <?php if ($isFirstDrive): ?><small>Includes <?= number_format($systemGb, 1) ?> GB of System Files (assets, persistence and more)</small><?php endif; ?>
+                <a class="gd-quota-link" href="/billing">Get more storage</a>
+            </div>
+
+            <?php if ($canSplitDrives && count(array_filter($drives, static fn (array $candidate): bool => (int) $candidate['owner_user_id'] === (int) $drive['owner_user_id'])) < 5): ?>
+                <details class="gd-split">
+                    <summary>+ Add a drive</summary>
+                    <form class="storage-split-drive" method="post" action="/storage/drives">
                         <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                        <input type="hidden" name="drive_id" value="<?= (int) $drive['id'] ?>">
-                        <input type="hidden" name="name" value="<?= e($selectedFolder) ?>">
-                        <button class="button button-small button-danger" type="submit">Delete empty folder</button>
+                        <input type="hidden" name="drive_id" value="<?= $driveId ?>">
+                        <label for="storage-drive-size">Split off</label>
+                        <input id="storage-drive-size" type="number" name="size_gb" min="1" step="1" value="1" required>
+                        <span>GB</span>
+                        <button class="button button-small" type="submit">Add drive</button>
+                    </form>
+                </details>
+            <?php endif; ?>
+        </aside>
+
+        <div class="gd-main">
+            <?php if ($flashMessage !== null): ?>
+                <div class="admin-alert <?= e($flashMessage['type']) ?>" role="status"><?= e($flashMessage['message']) ?></div>
+            <?php endif; ?>
+
+            <div class="gd-toolbar">
+                <?php if ($canWriteDrive): ?>
+                    <button class="gd-tool" type="button" data-gd-new-folder title="New Folder"><?= $gdIcon('folder-plus') ?><span>New Folder</span></button>
+                <?php endif; ?>
+                <?php if ($canUploadHere): ?>
+                    <form class="gd-upload-form" method="post" action="/storage/upload" enctype="multipart/form-data">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <input type="hidden" name="drive_id" value="<?= $driveId ?>">
+                        <input type="hidden" name="folder" value="<?= e($uploadFolder) ?>">
+                        <input class="storage-upload-input" id="storage-upload-action" type="file" name="upload" required data-storage-auto-upload>
+                        <label class="gd-tool" for="storage-upload-action" title="Upload to <?= e($uploadFolder) ?>"><?= $gdIcon('upload') ?><span>Upload</span></label>
                     </form>
                 <?php endif; ?>
-            </div>
-            <?php if ($contents === []): ?>
-                <p class="storage-empty"><?= $searchQuery !== '' ? 'No matching items.' : 'This folder is empty.' ?></p>
-            <?php else: ?>
-                <div class="storage-items <?= $storageView === 'list' ? 'is-list' : 'is-grid' ?>">
-                    <?php foreach ($contents as $entry): ?>
-                        <?php if ($entry['type'] === 'folder'): ?>
-                            <div class="storage-item">
-                                <span class="storage-item-icon" aria-hidden="true">▰</span>
-                                <span class="storage-item-name"><?= e($entry['name']) ?></span>
-                                <span class="storage-item-meta">Folder</span>
-                            </div>
-                        <?php else: ?>
-                            <div class="storage-item">
-                                <span class="storage-item-icon" aria-hidden="true">▤</span>
-                                <a class="storage-item-name" href="/storage/download?folder=<?= rawurlencode($selectedFolder) ?>&amp;drive_id=<?= (int) $drive['id'] ?>&amp;file=<?= rawurlencode($entry['name']) ?>"><?= e($entry['name']) ?></a>
-                                <span class="storage-item-meta"><?= number_format((int) $entry['size']) ?> bytes · <?= e(gmdate('M j, Y', (int) $entry['modified_at'])) ?></span>
-                                <?php if ($canWriteDrive): ?>
-                                <form method="post" action="/storage/delete" data-confirm="Delete this file?">
-                                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                                    <input type="hidden" name="drive_id" value="<?= (int) $drive['id'] ?>">
-                                    <input type="hidden" name="folder" value="<?= e($selectedFolder) ?>">
-                                    <input type="hidden" name="file" value="<?= e($entry['name']) ?>">
-                                    <button class="icon-button storage-delete-button" type="submit" aria-label="Delete <?= e($entry['name']) ?>" title="Delete file">×</button>
-                                </form>
-                                <?php endif; ?>
-                            </div>
-                        <?php endif; ?>
+                <form class="gd-search" method="get" action="/storage" role="search" data-gd-search-form>
+                    <input type="hidden" name="drive_id" value="<?= $driveId ?>">
+                    <?php if ($selectedFolder !== ''): ?><input type="hidden" name="folder" value="<?= e($selectedFolder) ?>"><?php endif; ?>
+                    <?= $gdIcon('search') ?>
+                    <label class="visually-hidden" for="storage-search">Search</label>
+                    <input id="storage-search" type="search" name="q" value="<?= e($searchQuery) ?>" placeholder="<?= $selectedFolder !== '' ? 'Search in ' . e($selectedFolder) : 'Search folders' ?>" data-gd-search>
+                </form>
+                <div class="gd-views" role="group" aria-label="View">
+                    <?php foreach ($views as $viewKey => $viewName): ?>
+                        <button type="button" class="gd-view-button<?= $storageView === $viewKey ? ' is-active' : '' ?>" data-gd-view="<?= $viewKey ?>"
+                                aria-pressed="<?= $storageView === $viewKey ? 'true' : 'false' ?>" title="<?= e($viewName) ?> view" aria-label="<?= e($viewName) ?> view"><?= $gdIcon('view-' . $viewKey) ?></button>
                     <?php endforeach; ?>
                 </div>
+            </div>
+
+            <div class="gd-card" data-gd-card>
+                <div class="gd-card-head">
+                    <nav class="gd-breadcrumb" aria-label="Location">
+                        <a href="/storage?drive_id=<?= $driveId ?>" data-gd-drop-root>My Drive</a>
+                        <?php if ($selectedFolder !== ''): ?>
+                            <span aria-hidden="true">›</span><strong><?= e($selectedFolder) ?></strong>
+                        <?php endif; ?>
+                    </nav>
+                    <?php if ($selectedFolder === $trashFolder && $fileEntries !== [] && in_array('delete', $currentAccess, true)): ?>
+                        <button class="gd-empty-trash" type="button" data-gd-empty-trash><?= $gdIcon('trash') ?>Empty Trash Bin</button>
+                    <?php endif; ?>
+                </div>
+                <?php if ($selectedFolder === $trashFolder): ?>
+                    <p class="gd-trash-note">Items in the Trash Bin still use storage. Deleting them here removes them forever.</p>
+                <?php endif; ?>
+
+                <div class="gd-list-head" aria-hidden="true"><span>Name</span><span>Created</span><span>Modified</span><span>Size</span><span></span></div>
+                <div class="gd-items" data-gd-items data-view="<?= e($storageView) ?>">
+                    <?php if ($selectedFolder === ''): ?>
+                        <?php foreach ($sortedFolders as $folder): ?>
+                            <?php
+                            $isTrash = $folder === $trashFolder;
+                            $stats = $folderStats[$folder] ?? null;
+                            $badge = $folderIconName($folder);
+                            ?>
+                            <div class="gd-item gd-item-folder<?= $isTrash ? ' is-trash' : '' ?>" tabindex="0" draggable="true"
+                                 data-gd-item="folder" data-name="<?= e($folder) ?>" data-default="<?= in_array($folder, $defaultFolders, true) ? '1' : '0' ?>"
+                                 data-perms="<?= e(implode(',', $folderAccess[$folder] ?? [])) ?>" data-href="/storage?folder=<?= rawurlencode($folder) ?>&amp;drive_id=<?= $driveId ?>" data-gd-drop>
+                                <a class="gd-item-main" href="/storage?folder=<?= rawurlencode($folder) ?>&amp;drive_id=<?= $driveId ?>" draggable="false">
+                                    <span class="gd-thumb gd-thumb-folder">
+                                        <?php if ($isTrash): ?>
+                                            <span class="gd-trash-art"><?= $gdIcon('trash') ?></span>
+                                        <?php else: ?>
+                                            <?= $folderSvg ?>
+                                            <?php if ($badge !== ''): ?><span class="gd-folder-badge"><?= $gdIcon($badge) ?></span><?php endif; ?>
+                                        <?php endif; ?>
+                                    </span>
+                                    <span class="gd-item-name"><?= e($folder) ?></span>
+                                </a>
+                                <span class="gd-col"><?= e($formatDate($folderDates[$folder] ?? 0)) ?></span>
+                                <span class="gd-col"><?= e($formatDate((int) ($stats['modified'] ?? ($folderDates[$folder] ?? 0)))) ?></span>
+                                <span class="gd-col"><?= $stats !== null ? e($formatSize((int) $stats['bytes']) . ' · ' . (int) $stats['items'] . ' item' . ((int) $stats['items'] === 1 ? '' : 's')) : '—' ?></span>
+                                <button class="gd-more" type="button" data-gd-more aria-label="More actions for <?= e($folder) ?>" title="More actions">⋮</button>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <?php foreach ($fileEntries as $entry): ?>
+                            <?php
+                            $kind = $fileKind($entry['name']);
+                            $query = 'folder=' . rawurlencode($selectedFolder) . '&drive_id=' . $driveId . '&file=' . rawurlencode($entry['name']);
+                            $viewUrl = in_array($kind, ['image', 'audio', 'video', 'pdf'], true) ? '/storage/view?' . $query : '';
+                            $downloadUrl = in_array('download', $currentAccess, true) ? '/storage/download?' . $query : '';
+                            $ext = strtoupper(pathinfo($entry['name'], PATHINFO_EXTENSION) ?: 'FILE');
+                            ?>
+                            <div class="gd-item gd-item-file gd-kind-<?= e($kind) ?>" tabindex="0" draggable="true"
+                                 data-gd-item="file" data-name="<?= e($entry['name']) ?>" data-kind="<?= e($kind) ?>" data-type="<?= e($kindLabel[$kind]) ?>"
+                                 data-size="<?= e($formatSize((int) $entry['size'])) ?>" data-date="<?= e(gmdate('M j, Y g:i A', (int) $entry['modified_at'])) ?> UTC"
+                                 data-view="<?= e($viewUrl) ?>" data-download="<?= e($downloadUrl) ?>" data-perms="<?= e(implode(',', $currentAccess)) ?>">
+                                <button class="gd-item-main" type="button" data-gd-open aria-label="Open <?= e($entry['name']) ?>">
+                                    <span class="gd-thumb">
+                                        <?php if ($kind === 'image'): ?>
+                                            <img src="<?= e($viewUrl) ?>" alt="" loading="lazy" decoding="async" draggable="false">
+                                        <?php else: ?>
+                                            <span class="gd-thumb-icon"><?= $gdIcon($kindIcon[$kind]) ?><span class="gd-ext"><?= e($ext) ?></span></span>
+                                        <?php endif; ?>
+                                        <?php if (in_array($kind, ['audio', 'video'], true)): ?><span class="gd-play-badge"><?= $gdIcon('play') ?></span><?php endif; ?>
+                                    </span>
+                                    <span class="gd-item-name storage-item-name" title="<?= e($entry['name']) ?>"><?= e($entry['name']) ?></span>
+                                </button>
+                                <span class="gd-col"><?= e($formatDate((int) $entry['modified_at'])) ?></span>
+                                <span class="gd-col"><?= e($formatDate((int) $entry['modified_at'])) ?></span>
+                                <span class="gd-col"><?= e($formatSize((int) $entry['size'])) ?></span>
+                                <button class="gd-more" type="button" data-gd-more aria-label="More actions for <?= e($entry['name']) ?>" title="More actions">⋮</button>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
+
+                <?php if ($selectedFolder !== '' && $fileEntries === []): ?>
+                    <div class="gd-empty-box">
+                        <span class="gd-thumb-folder gd-empty-folder"><?= $selectedFolder === $trashFolder ? $gdIcon('trash') : $folderSvg ?></span>
+                        <p><?= $searchQuery !== '' ? 'No files match "' . e($searchQuery) . '".' : ($selectedFolder === $trashFolder ? 'The Trash Bin is empty.' : 'This folder is empty. Drop files here or use Upload.') ?></p>
+                    </div>
+                <?php endif; ?>
+                <p class="gd-empty-box" data-gd-no-match hidden>No folders match your search.</p>
+                <p class="gd-hint">Right-click (or press ⋮) for Cut, Copy, Paste, Duplicate, Rename, Delete and Properties. Drag files onto a folder to move them.</p>
+            </div>
+
+            <?php if ($canManageDrive && $teamAccess !== []): ?>
+                <details class="gd-team-access team-section">
+                    <summary>Team drive access</summary>
+                    <p class="page-subtitle">Choose which team members can open this whole drive. Fine-tune each folder in Properties → Team Access.</p>
+                    <div class="team-member-list">
+                        <?php foreach ($teamAccess as $memberAccess): ?>
+                            <form class="team-member-row" method="post" action="/storage/drives/access">
+                                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                                <input type="hidden" name="drive_id" value="<?= $driveId ?>">
+                                <input type="hidden" name="member_id" value="<?= (int) $memberAccess['id'] ?>">
+                                <div class="team-member-details">
+                                    <strong><?= e($memberAccess['name']) ?></strong>
+                                    <span><?= e($memberAccess['email']) ?></span>
+                                </div>
+                                <label>
+                                    <span class="visually-hidden">Drive permission for <?= e($memberAccess['name']) ?></span>
+                                    <select name="permission">
+                                        <option value="none" <?= $memberAccess['permission'] === 'none' ? 'selected' : '' ?>>No access</option>
+                                        <option value="read" <?= $memberAccess['permission'] === 'read' ? 'selected' : '' ?>>Read only</option>
+                                        <option value="write" <?= $memberAccess['permission'] === 'write' ? 'selected' : '' ?>>Can edit</option>
+                                    </select>
+                                </label>
+                                <button class="button button-small button-secondary" type="submit">Save access</button>
+                            </form>
+                        <?php endforeach; ?>
+                    </div>
+                </details>
             <?php endif; ?>
-        <?php endif; ?>
+
+            <?php if ($isDriveOwner): ?>
+                <details class="gd-team-access gd-drive-settings">
+                    <summary>Rename drive</summary>
+                    <form class="gd-drive-rename" method="post" action="/storage/drives/rename">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <input type="hidden" name="drive_id" value="<?= $driveId ?>">
+                        <label for="drive-title">Drive name (shown above <?= e($driveLabel) ?>)</label>
+                        <input id="drive-title" type="text" name="title" value="<?= e($drive['title']) ?>" maxlength="64" required>
+                        <button class="button button-small" type="submit">Rename drive</button>
+                    </form>
+                </details>
+            <?php endif; ?>
+        </div>
     </div>
+
+    <!-- Right-click menu -->
+    <div class="gd-menu" role="menu" hidden data-gd-menu>
+        <button type="button" role="menuitem" data-gd-act="open"><?= $gdIcon('external') ?>Open</button>
+        <button type="button" role="menuitem" data-gd-act="download"><?= $gdIcon('download') ?>Download</button>
+        <hr data-gd-sep="open">
+        <button type="button" role="menuitem" data-gd-act="cut"><?= $gdIcon('cut') ?>Cut<kbd>Ctrl+X</kbd></button>
+        <button type="button" role="menuitem" data-gd-act="copy"><?= $gdIcon('copy') ?>Copy<kbd>Ctrl+C</kbd></button>
+        <button type="button" role="menuitem" data-gd-act="paste"><?= $gdIcon('paste') ?><span data-gd-paste-label>Paste</span><small data-gd-paste-name></small></button>
+        <button type="button" role="menuitem" data-gd-act="duplicate"><?= $gdIcon('duplicate') ?>Duplicate</button>
+        <hr>
+        <button type="button" role="menuitem" data-gd-act="newfolder"><?= $gdIcon('folder-plus') ?>New Folder</button>
+        <button type="button" role="menuitem" data-gd-act="rename"><?= $gdIcon('pencil') ?>Rename</button>
+        <button type="button" role="menuitem" data-gd-act="delete" class="is-danger"><?= $gdIcon('trash') ?><span data-gd-delete-label>Delete</span></button>
+        <hr data-gd-sep="props">
+        <button type="button" role="menuitem" data-gd-act="properties"><?= $gdIcon('info') ?>Properties</button>
+    </div>
+
+    <form method="post" action="/storage/folders/action" hidden data-gd-action-form>
+        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+        <input type="hidden" name="drive_id" value="<?= $driveId ?>">
+        <input type="hidden" name="op" value="">
+        <input type="hidden" name="folder" value="">
+        <input type="hidden" name="file" value="">
+        <input type="hidden" name="new_name" value="">
+        <input type="hidden" name="target_folder" value="">
+        <input type="hidden" name="mode" value="">
+        <input type="hidden" name="source_drive_id" value="">
+        <input type="hidden" name="source_folder" value="">
+    </form>
+    <form method="post" action="/storage/folders" hidden data-gd-new-folder-form>
+        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+        <input type="hidden" name="drive_id" value="<?= $driveId ?>">
+        <input type="hidden" name="name" value="">
+    </form>
+
+    <dialog class="gd-dialog" data-gd-name-dialog aria-labelledby="gd-name-title">
+        <form method="dialog" class="gd-dialog-body">
+            <h2 id="gd-name-title" data-gd-name-title>Rename</h2>
+            <label class="visually-hidden" for="gd-name-input">Name</label>
+            <input id="gd-name-input" type="text" maxlength="255" required data-gd-name-input>
+            <p class="gd-dialog-note" data-gd-name-note></p>
+            <div class="gd-dialog-actions">
+                <button class="button button-small button-secondary" value="cancel" formnovalidate>Cancel</button>
+                <button class="button button-small" value="ok">OK</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="gd-dialog" data-gd-confirm-dialog aria-labelledby="gd-confirm-title">
+        <form method="dialog" class="gd-dialog-body">
+            <h2 id="gd-confirm-title" data-gd-confirm-title>Delete?</h2>
+            <p data-gd-confirm-text></p>
+            <div class="gd-dialog-actions">
+                <button class="button button-small button-secondary" value="cancel">Cancel</button>
+                <button class="button button-small button-danger" value="ok" data-gd-confirm-ok>Delete</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="gd-dialog gd-props" data-gd-props-dialog aria-labelledby="gd-props-title">
+        <div class="gd-dialog-body">
+            <div class="gd-props-head">
+                <span class="gd-props-icon" data-gd-props-icon></span>
+                <h2 id="gd-props-title" data-gd-props-name>Properties</h2>
+                <button class="gd-icon-button" type="button" data-gd-close aria-label="Close"><?= $gdIcon('close') ?></button>
+            </div>
+            <div class="gd-tabs" role="tablist">
+                <button type="button" role="tab" class="is-active" aria-selected="true" data-gd-tab="about">About</button>
+                <button type="button" role="tab" aria-selected="false" data-gd-tab="access">Team Access</button>
+            </div>
+            <div class="gd-tab-panel" data-gd-panel="about">
+                <dl class="gd-about" data-gd-about></dl>
+            </div>
+            <div class="gd-tab-panel" data-gd-panel="access" hidden>
+                <form method="post" action="/storage/folders/permissions" data-gd-access-form>
+                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                    <input type="hidden" name="drive_id" value="<?= $driveId ?>">
+                    <input type="hidden" name="folder" value="" data-gd-access-folder>
+                    <div class="gd-access-wrap" data-gd-access></div>
+                    <div class="gd-dialog-actions" data-gd-access-actions hidden>
+                        <button class="button button-small button-secondary" type="button" data-gd-close>Cancel</button>
+                        <button class="button button-small" type="submit">Save team access</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog class="gd-viewer" data-gd-viewer aria-label="File preview">
+        <div class="gd-viewer-bar">
+            <span class="gd-viewer-title"><strong data-gd-viewer-name></strong><small data-gd-viewer-meta></small></span>
+            <a class="gd-viewer-button" href="#" target="_blank" rel="noopener" data-gd-viewer-tab hidden><?= $gdIcon('external') ?><span>Open in new tab</span></a>
+            <a class="gd-viewer-button" href="#" data-gd-viewer-download hidden><?= $gdIcon('download') ?><span>Download</span></a>
+            <button class="gd-viewer-button gd-viewer-close" type="button" data-gd-viewer-close aria-label="Close preview"><?= $gdIcon('close') ?></button>
+        </div>
+        <div class="gd-viewer-stage" data-gd-viewer-stage></div>
+    </dialog>
+
+    <div class="gd-toast" role="status" aria-live="polite" hidden data-gd-toast></div>
 </section>
 
-<script src="/assets/js/storage.js" defer></script>
+<script src="/assets/js/storage.js?v=<?= (int) @filemtime(dirname(__DIR__, 3) . '/public/assets/js/storage.js') ?>" defer></script>

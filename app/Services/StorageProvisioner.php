@@ -10,9 +10,12 @@ use RuntimeException;
 
 final class StorageProvisioner
 {
-    public const SYSTEM_FILES_BYTES = 161061274;
+    /** 0.6 GB counted as system files (assets, persistence, etc.) on every member's first drive. */
+    public const SYSTEM_FILES_BYTES = 644245094;
 
-    public const DEFAULT_FOLDERS = ['System', 'Documents', 'Media', 'Apps', 'Widgets', 'Themes'];
+    public const DEFAULT_FOLDERS = ['Apps', 'Documents', 'Audio', 'Video', 'System', 'Trash Bin'];
+
+    public const TRASH_FOLDER = 'Trash Bin';
 
     private readonly StorageDriver $driver;
 
@@ -115,6 +118,11 @@ final class StorageProvisioner
     public function driver(): StorageDriver
     {
         return $this->driver;
+    }
+
+    public function storeServerFile(string $directoryName, string $folderName, string $temporaryPath, string $fileName): int
+    {
+        return $this->driver->storeServerFile($directoryName, $folderName, $temporaryPath, $fileName);
     }
 
     public function fileSizeForUser(string $directoryName, string $folderName, string $fileName): int

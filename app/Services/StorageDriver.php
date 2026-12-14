@@ -28,6 +28,12 @@ interface StorageDriver
         string $fileName
     ): int;
 
+    /**
+     * Store a server-side temporary file (made by the app itself, e.g. when copying or moving
+     * a folder). Same checks as storeUploadedFile except the "came from a browser upload" check.
+     */
+    public function storeServerFile(string $directoryName, string $folderName, string $temporaryPath, string $fileName): int;
+
     public function writeFileForUser(string $directoryName, string $folderName, string $fileName, string $contents): int;
 
     public function fileSizeForUser(string $directoryName, string $folderName, string $fileName): int;

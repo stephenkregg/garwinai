@@ -141,6 +141,7 @@ assertTrue(
         '030_support_tickets.php',
         '031_remote_view.php',
         '032_financial_ledger.php',
+        '033_storage_folder_permissions.php',
     ],
     'Foundation, admin, and workspace migrations must apply.'
 );
@@ -231,7 +232,7 @@ foreach ($relatedRecords as $table => $expected) {
         assertTrue((string) $record['quota_bytes'] === $expected, 'Free accounts must initialize 1 GB of storage.');
         assertTrue(
             (int) $record['used_bytes'] === StorageProvisioner::SYSTEM_FILES_BYTES,
-            'New accounts must reserve 0.15 GB for System Files.'
+            'New accounts must reserve 0.6 GB for System Files.'
         );
     }
 }
@@ -239,7 +240,7 @@ foreach ($relatedRecords as $table => $expected) {
 $folderNames = $pdo->query(
     'SELECT folder_name FROM storage_folders WHERE user_id = ' . (int) $user['id'] . ' ORDER BY folder_name'
 )->fetchAll(PDO::FETCH_COLUMN);
-$expectedFolders = ['Apps', 'Documents', 'Media', 'System', 'Themes', 'Widgets'];
+$expectedFolders = ['Apps', 'Audio', 'Documents', 'System', 'Trash Bin', 'Video'];
 assertTrue($folderNames === $expectedFolders, 'Registration must initialize the six private storage folders.');
 $storagePath = $storageRoot . '/ACSD-73h5ZXp1Q/UCSD-' . $user['user_id'] . '-001';
 assertTrue(is_dir($storagePath . '/Documents') && (fileperms($storagePath) & 0077) === 0, 'Private storage must be provisioned with restrictive permissions.');

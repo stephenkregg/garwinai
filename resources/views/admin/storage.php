@@ -41,7 +41,7 @@ $driverNames = ['r2' => 'Cloudflare R2', 'local' => 'Server folders', 'database'
         <?php if ($summary['addons'] === []): ?>none yet.<?php else: ?>
             <?= e(implode(', ', array_map(static fn (array $a): string => $a['members'] . ' × ' . $a['storage_gigabytes'] . ' GB', $summary['addons']))) ?>.
         <?php endif; ?>
-        Every member's storage includes 0.15 GB for System Files.
+        Every member's storage includes 0.6 GB for System Files.
     </p>
 </section>
 

@@ -44,7 +44,7 @@ final class SettingsController
         $storageView = $storageViewInput;
         if (mb_strlen($location) > 100 || preg_match('/[\x00-\x1F\x7F]/', $location)
             || !in_array($timeFormat, ['12', '24'], true)
-            || !in_array($storageView, ['grid', 'list'], true)) {
+            || !in_array($storageView, ['grid', 'list', 'small', 'medium', 'large', 'jumbo'], true)) {
             set_flash_message('error', 'Check your settings and try again.');
             redirect('/settings');
         }
