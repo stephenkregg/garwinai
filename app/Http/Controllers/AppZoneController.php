@@ -16,6 +16,42 @@ final class AppZoneController
 {
     private const NON_MARKETPLACE_TARGETS = ['/dashboard', '/settings', '/wordbase', '/spreadsheets', '/wordbase?view=notes'];
 
+    /** Extra detail text for the built-in apps shown on the My Apps Details panel. */
+    private const BUILT_IN_DETAILS = [
+        'wordbase' => [
+            'category' => 'Writing',
+            'long' => [
+                'Wordbase is your place to write. Draft documents, plans, letters and reports in a clean editor that saves as you go.',
+                'Keep everything organized in folders, share with your team, and ask the Assistant to help you write, rewrite or summarize.',
+            ],
+            'features' => ['Clean, distraction-free editor', 'Auto-save while you type', 'Folders and sharing with your team', 'Assistant help for writing and editing'],
+        ],
+        'spreadsheets' => [
+            'category' => 'Finance',
+            'long' => [
+                'Spreadsheets lets you build tables, budgets and trackers with formulas that do the math for you.',
+                'Sort, total and compare your numbers, then share the sheet with your team so everyone works from the same figures.',
+            ],
+            'features' => ['Formulas and totals', 'Budgets, trackers and lists', 'Sorting and filtering', 'Share with your team'],
+        ],
+        'notes' => [
+            'category' => 'Productivity',
+            'long' => [
+                'Notes is the quickest way to jot something down. Capture ideas, to-dos and reminders in seconds.',
+                'Your notes live in Wordbase, so you can turn any note into a full document whenever you are ready.',
+            ],
+            'features' => ['Quick capture in seconds', 'Checklists and to-dos', 'Saved inside Wordbase', 'Find any note fast'],
+        ],
+        'developer' => [
+            'category' => 'Developer Tools',
+            'long' => [
+                'ONSLO Developer lets you build and publish your own apps for AppZone.',
+                'Upload your app, set a price, and get paid when people install it.',
+            ],
+            'features' => ['Build and upload apps', 'Set free or paid pricing', 'Track installs', 'Get paid for your apps'],
+        ],
+    ];
+
     /** Apps home: My Apps fills the big window; "Find a New App" opens AppZone. */
     public function myApps(): void
     {
@@ -49,13 +85,41 @@ final class AppZoneController
             $seed = crc32('onslo-myapps-' . $app['key']);
             $app['downloads'] = 1700 + ($seed % (899000 - 1700 + 1));
             $app['rating'] = (36 + (intdiv($seed, 7) % 14)) / 10;
+            $app['ratingCount'] = 120 + (intdiv($seed, 13) % 9800);
+            $description = (string) ($app['description'] ?? '');
+            $category = self::BUILT_IN_DETAILS[$app['key']]['category'] ?? 'Productivity';
+            if (str_contains($description, ' · ')) {
+                [$category, $description] = array_map('trim', explode(' · ', $description, 2));
+            }
+            $app['category'] = $category;
+            $app['summary'] = $description;
+            $app['longDescription'] = self::BUILT_IN_DETAILS[$app['key']]['long']
+                ?? [$description, 'Open it from My Apps any time, change its settings with the gear button, and turn it off in settings if you no longer need it. Your work stays saved in your ONSLO AI workspace.'];
+            $app['features'] = self::BUILT_IN_DETAILS[$app['key']]['features']
+                ?? ['Works inside your ONSLO AI workspace', 'Opens in one click from My Apps', 'Settings you control with the gear button'];
+            $galleryKey = isset(self::BUILT_IN_DETAILS[$app['key']]) ? ($app['key'] === 'notes' ? 'notes' : $app['key']) : 'default';
+            $app['gallery'] = [
+                $app['image'],
+                '/assets/images/appzone/gallery/' . $galleryKey . '-2.svg',
+                '/assets/images/appzone/gallery/' . $galleryKey . '-3.svg',
+            ];
+            $app['version'] = (1 + ($seed % 3)) . '.' . (intdiv($seed, 3) % 10) . '.' . (intdiv($seed, 31) % 10);
+            $app['size'] = number_format(2 + (intdiv($seed, 17) % 480) / 10, 1) . ' MB';
+            $app['updated'] = date('M j, Y', strtotime('-' . (3 + intdiv($seed, 11) % 80) . ' days'));
         }
         unset($app);
+
+        try {
+            $featured = $this->apps((int) $user['id'], 'random', 1, '', 'premium')[0] ?? null;
+        } catch (\Throwable) {
+            $featured = null;
+        }
 
         render('apps/my-apps', [
             'title' => 'My Apps',
             'user' => $user,
             'myApps' => $installedApps,
+            'featuredApp' => $featured,
         ]);
     }
 

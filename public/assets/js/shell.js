@@ -327,3 +327,41 @@
     });
 
 })();
+
+// My Apps: Details button expands a card to full width with gallery and About.
+(function () {
+    document.addEventListener('click', function (event) {
+        var target = event.target instanceof Element ? event.target : null;
+        if (!target) { return; }
+        var toggle = target.closest('[data-my-app-details], [data-my-app-details-close]');
+        if (toggle) {
+            var card = toggle.closest('.my-apps-card');
+            if (!card) { return; }
+            var panel = card.querySelector('.my-apps-details');
+            var button = card.querySelector('[data-my-app-details]');
+            var open = toggle.hasAttribute('data-my-app-details-close') ? false : !card.classList.contains('is-expanded');
+            document.querySelectorAll('.my-apps-card.is-expanded').forEach(function (other) {
+                if (other === card) { return; }
+                other.classList.remove('is-expanded');
+                var otherPanel = other.querySelector('.my-apps-details');
+                var otherButton = other.querySelector('[data-my-app-details]');
+                if (otherPanel) { otherPanel.hidden = true; }
+                if (otherButton) { otherButton.setAttribute('aria-expanded', 'false'); }
+            });
+            card.classList.toggle('is-expanded', open);
+            if (panel) { panel.hidden = !open; }
+            if (button) { button.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+            if (open) { card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } else if (button) { button.focus(); }
+            return;
+        }
+        var thumb = target.closest('[data-my-app-gallery-thumb]');
+        if (thumb) {
+            var gallery = thumb.closest('[data-my-app-gallery]');
+            var main = gallery ? gallery.querySelector('[data-my-app-gallery-main]') : null;
+            if (!main) { return; }
+            main.src = thumb.getAttribute('data-src') || main.src;
+            main.alt = thumb.getAttribute('data-alt') || main.alt;
+            gallery.querySelectorAll('[data-my-app-gallery-thumb]').forEach(function (t) { t.classList.toggle('is-active', t === thumb); });
+        }
+    });
+}());

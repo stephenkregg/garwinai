@@ -2010,7 +2010,7 @@ body:has(.remote-banner) .app-shell { padding-top: 38px; }
 .module-pane-apps .module-pane-identity > .icon-tile .icon-tile-svg { stroke: #fff; }
 
 /* My Apps: AppZone banner at the bottom */
-.my-apps-banner { margin-top: auto; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 24px; overflow: hidden; padding: 34px 38px; border-radius: 22px; background: radial-gradient(circle at 85% 20%, rgba(249, 115, 22, .35), transparent 45%), linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #312e81 100%); color: #fff; text-decoration: none; box-shadow: 0 18px 40px rgba(15, 23, 42, .18); transition: transform .18s ease, box-shadow .18s ease; }
+.my-apps-banner { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 24px; overflow: hidden; padding: 34px 38px; border-radius: 22px; background: radial-gradient(circle at 85% 20%, rgba(249, 115, 22, .35), transparent 45%), linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #312e81 100%); color: #fff; text-decoration: none; box-shadow: 0 18px 40px rgba(15, 23, 42, .18); transition: transform .18s ease, box-shadow .18s ease; }
 .my-apps-banner:hover { transform: translateY(-2px); box-shadow: 0 24px 48px rgba(15, 23, 42, .26); }
 .my-apps-banner-text { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .my-apps-banner-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #fdba74; }
@@ -2030,3 +2030,78 @@ body:has(.remote-banner) .app-shell { padding-top: 38px; }
     .my-apps-banner-collage img:nth-child(n + 13) { display: none; }
     .my-apps-banner-button { width: 100%; justify-content: center; }
 }
+
+/* My Apps: Details panel (card grows to full width) */
+.my-apps-tools { display: flex; align-items: center; gap: 4px; }
+button.my-apps-action { border: 0; background: transparent; cursor: pointer; padding: 0; }
+.my-apps-details-toggle[aria-expanded="true"] { background: #e5e7eb; color: #111827; }
+.my-apps-card.is-expanded { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); border-color: #cbd5e1; box-shadow: 0 18px 40px rgba(15, 23, 42, .12); }
+.my-apps-card.is-expanded:hover { transform: none; }
+.my-apps-card.is-expanded .my-apps-cover, .my-apps-card.is-expanded .my-apps-body { grid-column: 1; }
+.my-apps-card.is-expanded .my-apps-details { grid-column: 2; grid-row: 1 / span 2; }
+.my-apps-details { padding: 22px 24px 24px; border-left: 1px solid #eef0f2; background: #fbfcfd; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.my-apps-details[hidden] { display: none; }
+.my-apps-details-head { display: flex; align-items: center; gap: 12px; }
+.my-apps-details-head h3 { margin: 0; font-size: 20px; }
+.my-apps-details-head p { margin: 2px 0 0; color: #6b7280; font-size: 13px; }
+.my-apps-details-close { margin-left: auto; }
+.my-apps-gallery { display: flex; flex-direction: column; gap: 10px; }
+.my-apps-gallery-main { width: 100%; max-height: 360px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; border: 1px solid #e5e7eb; background: #fff; }
+.my-apps-gallery-thumbs { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 2px; }
+.my-apps-gallery-thumb { flex: 0 0 auto; padding: 0; border: 2px solid transparent; border-radius: 10px; background: none; cursor: pointer; opacity: .7; transition: opacity .15s, border-color .15s; }
+.my-apps-gallery-thumb img { display: block; width: 120px; height: 68px; object-fit: cover; border-radius: 8px; }
+.my-apps-gallery-thumb:hover, .my-apps-gallery-thumb.is-active { opacity: 1; border-color: #2563eb; }
+.my-apps-details-columns { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; }
+.my-apps-details h4 { margin: 0 0 8px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #6b7280; }
+.my-apps-details-description p { margin: 0 0 12px; color: #374151; line-height: 1.6; font-size: 14.5px; }
+.my-apps-features { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.my-apps-features li { position: relative; padding-left: 24px; color: #374151; font-size: 14px; }
+.my-apps-features li::before { content: "✓"; position: absolute; left: 0; top: 0; width: 17px; height: 17px; border-radius: 50%; background: #dcfce7; color: #16a34a; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.my-apps-about { padding: 16px; border: 1px solid #e5e7eb; border-radius: 14px; background: #fff; align-self: start; }
+.my-apps-about dl { margin: 0 0 14px; display: grid; gap: 0; }
+.my-apps-about dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #f1f3f5; font-size: 13.5px; }
+.my-apps-about dl > div:last-child { border-bottom: 0; }
+.my-apps-about dt { color: #6b7280; }
+.my-apps-about dd { margin: 0; color: #111827; font-weight: 600; text-align: right; }
+.my-apps-go-wide { width: 100%; }
+@media (max-width: 1100px) {
+    .my-apps-card.is-expanded { display: flex; }
+    .my-apps-details { border-left: 0; border-top: 1px solid #eef0f2; }
+    .my-apps-details-columns { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* My Apps: Premium featured app above the AppZone banner */
+.my-apps-featured { margin-top: auto; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: center; padding: 22px; border: 1px solid #fdba74; border-radius: 22px; background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); box-shadow: 0 10px 28px rgba(234, 88, 12, .12); }
+.my-apps-featured-image { display: block; border-radius: 16px; overflow: hidden; aspect-ratio: 16 / 9; background: #fff; box-shadow: 0 10px 24px rgba(15, 23, 42, .12); }
+.my-apps-featured-image img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
+.my-apps-featured:hover .my-apps-featured-image img { transform: scale(1.03); }
+.my-apps-featured-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
+.my-apps-featured-badge { padding: 5px 12px; border-radius: 999px; background: #ea580c; color: #fff; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; }
+.my-apps-featured h2 { margin: 0; font-size: 28px; letter-spacing: -.02em; color: #7c2d12; }
+.my-apps-featured-meta { margin: 0; color: #9a3412; font-size: 14px; }
+.my-apps-featured-stars { color: #b45309; font-weight: 700; }
+.my-apps-featured-text { margin: 0; color: #431407; font-size: 15px; line-height: 1.55; }
+.my-apps-featured-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 6px; }
+.my-apps-featured-price { font-size: 20px; font-weight: 800; color: #7c2d12; }
+.my-apps-featured-button { display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; border-radius: 999px; background: #ea580c; color: #fff; font-weight: 700; text-decoration: none; box-shadow: 0 8px 18px rgba(234, 88, 12, .3); }
+.my-apps-featured-button:hover { background: #c2410c; }
+@media (max-width: 860px) {
+    .my-apps-featured { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 16px; }
+    .my-apps-featured h2 { font-size: 23px; }
+    .my-apps-featured-button { flex: 1 1 auto; justify-content: center; }
+}
+
+/* My Apps: title closer to the top, bigger icon */
+.my-apps-page { margin-top: -22px; }
+.my-apps-header { gap: 16px; }
+.my-apps-header > .icon-tile { width: 64px; height: 64px; border-radius: 16px; }
+.my-apps-header > .icon-tile .icon-tile-svg { width: 34px; height: 34px; }
+.my-apps-header h1 { font-size: 34px; }
+@media (max-width: 860px) { .my-apps-page { margin-top: -8px; } .my-apps-header > .icon-tile { width: 54px; height: 54px; } .my-apps-header h1 { font-size: 28px; } }
+
+/* Details panel fixes: no empty gap on the left, gallery picture never cropped */
+.my-apps-card.is-expanded { grid-template-rows: auto 1fr; align-items: start; }
+.my-apps-card.is-expanded .my-apps-cover { grid-row: 1; }
+.my-apps-card.is-expanded .my-apps-body { grid-row: 2; align-self: start; }
+.my-apps-gallery { min-width: 0; }
+.my-apps-gallery-main { height: auto; max-height: none; }
