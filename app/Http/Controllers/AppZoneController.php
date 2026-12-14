@@ -16,6 +16,29 @@ final class AppZoneController
 {
     private const NON_MARKETPLACE_TARGETS = ['/dashboard', '/settings', '/wordbase', '/spreadsheets', '/wordbase?view=notes'];
 
+    /** Apps home: My Apps fills the big window; "Find a New App" opens AppZone. */
+    public function myApps(): void
+    {
+        $user = current_user();
+        if ($user === null) {
+            redirect('/login');
+        }
+
+        $installedApps = array_values(array_filter(
+            (new NavigationService(app_db()))->myApps((int) $user['id']),
+            static fn (array $app): bool => !empty($app['active'])
+                && (in_array($app['key'], ['wordbase', 'spreadsheets', 'notes'], true)
+                    || $app['key'] === 'developer'
+                    || str_starts_with($app['key'], 'appzone-'))
+        ));
+
+        render('apps/my-apps', [
+            'title' => 'My Apps',
+            'user' => $user,
+            'myApps' => $installedApps,
+        ]);
+    }
+
     public function index(): void
     {
         $user = current_user();

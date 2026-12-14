@@ -173,7 +173,7 @@ $router->get('/appzone/open', [$appZone, 'open']);
 $router->post('/appzone/rate', [$appZone, 'rate']);
 $router->post('/appzone/install', [$appZone, 'install']);
 $router->post('/appzone/purchase', [$appZone, 'purchase']);
-$router->get('/apps', [$appZone, 'index']);
+$router->get('/apps', [$appZone, 'myApps']);
 $router->get('/admin/appzone', [$appZone, 'admin']);
 $router->post('/admin/appzone/create', [$appZone, 'create']);
 $router->post('/admin/appzone/publish', [$appZone, 'togglePublished']);

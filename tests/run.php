@@ -489,6 +489,17 @@ assertTrue(
 $originalAppsRequestUri = $_SERVER['REQUEST_URI'] ?? null;
 $_SERVER['REQUEST_URI'] = '/apps';
 ob_start();
+(new App\Http\Controllers\AppZoneController())->myApps();
+$myAppsHomeHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($myAppsHomeHtml, '>My Apps</h1>') && !str_contains($myAppsHomeHtml, '>AppZone</h1>')
+        && !str_contains($myAppsHomeHtml, 'id="app-module-pane"')
+        && str_contains($myAppsHomeHtml, 'Find a New App') && str_contains($myAppsHomeHtml, 'href="/appzone"')
+        && str_contains($myAppsHomeHtml, '/apps/settings?app=notes'),
+    'Apps must open with My Apps in the big window and a Find a New App button that opens AppZone.'
+);
+$_SERVER['REQUEST_URI'] = '/appzone';
+ob_start();
 (new App\Http\Controllers\AppZoneController())->index();
 $appsWorkspaceHtml = (string) ob_get_clean();
 assertTrue(
@@ -981,7 +992,7 @@ assertTrue(
     'Paid Hosts must see the Team link alongside the fixed, non-expandable workspace destinations.'
 );
 assertTrue(
-    str_contains($dashboardHtml, '<aside class="module-pane"')
+    str_contains($dashboardHtml, '<aside class="module-pane ')
         && str_contains($dashboardHtml, '<h2>Assistant</h2>')
         && str_contains($dashboardHtml, 'data-module-pane-toggle')
         && str_contains($dashboardHtml, 'data-main-pane-toggle')

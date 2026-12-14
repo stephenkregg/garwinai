@@ -1962,3 +1962,31 @@ body:has(.remote-banner) .app-shell { padding-top: 38px; }
 .icon-tile.app-icon-note, .sidebar-nav .nav-link .icon-tile.app-icon-note, .module-pane .icon-tile.app-icon-note { --tile: #8b5a2b; background: #8b5a2b !important; color: #fff !important; }
 .icon-tile.app-icon-spreadsheets, .sidebar-nav .nav-link .icon-tile.app-icon-spreadsheets, .module-pane .icon-tile.app-icon-spreadsheets { --tile: #06b6d4; background: #06b6d4 !important; color: #fff !important; }
 .icon-tile[class*="app-icon-"] .icon-tile-svg { stroke: #fff !important; }
+
+/* Apps home: My Apps in the big window */
+.my-apps-page { display: flex; flex-direction: column; gap: 22px; min-height: calc(100vh - 120px); }
+.my-apps-header { display: flex; align-items: center; gap: 14px; }
+.my-apps-header h1 { margin: 0; font-size: 30px; }
+.my-apps-header .page-subtitle { margin: 2px 0 0; }
+.my-apps-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.my-apps-card { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; padding: 18px; border: 1px solid #e5e7eb; border-radius: 14px; background: #fff; transition: box-shadow .15s, border-color .15s; }
+.my-apps-card:hover { border-color: #cbd5e1; box-shadow: 0 6px 18px rgba(15, 23, 42, .08); }
+.my-apps-open { display: flex; gap: 14px; align-items: flex-start; color: inherit; text-decoration: none; }
+.my-apps-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.my-apps-text strong { font-size: 16px; }
+.my-apps-text span { color: #6b7280; font-size: 13px; line-height: 1.45; }
+.my-apps-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.my-apps-action { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 9px; color: #54575c; }
+.my-apps-action:hover { background: #f1f3f5; }
+.my-apps-action .nav-icon { width: 18px; height: 18px; }
+.my-apps-launch { min-width: 76px; text-align: center; }
+.my-apps-empty { color: #6b7280; }
+.my-apps-find { margin-top: auto; display: flex; justify-content: center; padding: 18px 0 6px; border-top: 1px solid #eef0f2; }
+.my-apps-find-button { display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 12px; background: #111; color: #fff; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.my-apps-find-button:hover { background: #2b2b2b; }
+@media (max-width: 600px) { .my-apps-grid { grid-template-columns: 1fr; } .my-apps-find-button { width: 100%; justify-content: center; } }
+/* My Apps pane: every app shows its coloured square (not a light grey one) */
+.module-pane-app-row .module-pane-link > .icon-tile { background: var(--tile, #475569); color: #fff; border-radius: 7px; }
+.module-pane-app-row .module-pane-link > .icon-tile .icon-tile-svg { stroke: #fff; }
+.module-pane-apps .module-pane-identity > .icon-tile { background: #2563eb; color: #fff; }
+.module-pane-apps .module-pane-identity > .icon-tile .icon-tile-svg { stroke: #fff; }

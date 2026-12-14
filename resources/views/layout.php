@@ -59,7 +59,7 @@ if ($navigation !== null) {
         str_starts_with($currentPath, '/messenger') => 'messenger',
         $currentPath === '/calendar' => 'calendar',
         $currentPath === '/storage' => 'storage',
-        in_array($currentPath, ['/apps', '/appzone'], true) => 'apps',
+        $currentPath === '/appzone' => 'apps',
         $currentPath === '/help' || str_starts_with($currentPath, '/help/') => 'help',
         in_array($currentPath, ['/settings', '/billing', '/profile'], true) => 'settings',
         $currentPath === '/team' => 'team',
@@ -173,6 +173,10 @@ if ($navigation !== null) {
     if ($moduleKey === 'calendar' && ($calendarSetup ?? null) !== null) {
         $modulePane = null;
     }
+    if ($currentPath === '/apps') {
+        // Apps home: My Apps fills the big window, so no narrow pane.
+        $modulePane = null;
+    }
     if ($currentPath === '/assistant' && ($conversation ?? null) === null) {
         $modulePane = null;
     }
@@ -191,7 +195,7 @@ if ($navigation !== null) {
                     <?= $navRow('/assistant', 'Assistant', 'robot', null, null, $isActive('/assistant')) ?>
                     <?= $navRow('/messenger', 'Messenger', 'mail-new', null, null, $isActive('/messenger')) ?>
                     <?= $navRow('/calendar', 'Calander', 'calendar', null, null, $isActive('/calendar')) ?>
-                    <?= $navRow('/apps', 'Apps', 'apps', null, null, $isActive('/apps')) ?>
+                    <?= $navRow('/apps', 'Apps', 'apps', null, null, $isActive('/apps') || $currentPath === '/appzone') ?>
                     <?= $navRow('/storage', 'Storage', 'storage', null, null, $isActive('/storage')) ?>
                     <?= $item('team') ?>
                     <?php if ($user['is_admin']): ?>
@@ -216,7 +220,7 @@ if ($navigation !== null) {
         <div class="sidebar-backdrop" data-sidebar-backdrop></div>
 
         <?php if ($modulePane !== null): ?>
-            <aside class="module-pane" id="app-module-pane" aria-label="<?= e($modulePane['label']) ?> navigation">
+            <aside class="module-pane module-pane-<?= e($moduleKey) ?>" id="app-module-pane" aria-label="<?= e($modulePane['label']) ?> navigation">
                 <button class="module-pane-toggle" type="button" data-module-pane-toggle aria-controls="app-module-pane" aria-expanded="true" aria-label="Minimize module window" title="Minimize window"><?= $icon('close') ?></button>
                 <div class="module-pane-identity">
                     <?= icon_tile($modulePane['icon'], 'lg') ?>
@@ -430,7 +434,7 @@ if ($navigation !== null) {
                             <?php endif; ?>
                         <?php endforeach; ?>
                         <?php if ($moduleKey === 'apps'): ?>
-                            <a class="module-pane-appzone-link" href="/appzone"><?= $icon('appzone') ?><span>Explore AppZone</span><span aria-hidden="true">→</span></a>
+                            <a class="module-pane-appzone-link" href="/apps"><span aria-hidden="true">←</span><span>Back to My Apps</span></a>
                         <?php endif; ?>
                         <?php if ($moduleKey === 'team' && isset($teamSummary)): ?>
                             <?php $teamMembers = array_filter($teamSummary['members'], static fn (array $member): bool => $member['role_key'] !== 'host'); ?>
