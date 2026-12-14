@@ -102,7 +102,7 @@ $fileEntries = array_values(array_filter($contents, static fn (array $entry): bo
                 <progress class="meter <?= $storagePercent >= 92 ? 'meter-danger' : ($storagePercent >= 80 ? 'meter-warning' : '') ?>" max="100" value="<?= $storagePercent ?>" aria-label="Storage used"></progress>
                 <p class="storage-drive-usage"><strong><?= number_format($usedGb, 2) ?> GB</strong> of <?= number_format($quotaGb, 2) ?> GB used</p>
                 <p class="gd-quota-free"><?= number_format(max(0, $quotaGb - $usedGb), 2) ?> GB available</p>
-                <a class="gd-quota-link" href="/billing">Get more storage</a>
+                <a class="gd-quota-link" href="/billing">Get More Storage</a>
             </div>
 
 
