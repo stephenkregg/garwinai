@@ -2139,3 +2139,10 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .appzone-premium-intro,
 .appzone-item.is-premium h3, .appzone-item.is-premium p, .appzone-item.is-premium .appzone-item-meta,
 .my-apps-featured h2, .my-apps-featured-meta, .my-apps-featured-stars, .my-apps-featured-text, .my-apps-featured-price { color: #111 !important; }
+
+/* AppZone: bigger title and logo */
+.appzone-store-identity { gap: 16px; }
+.appzone-store-identity > .icon-tile { width: 64px; height: 64px; border-radius: 16px; }
+.appzone-store-identity > .icon-tile .icon-tile-svg { width: 34px; height: 34px; }
+.appzone-store-identity h1 { font-size: 38px; line-height: 1.1; }
+@media (max-width: 860px) { .appzone-store-identity > .icon-tile { width: 54px; height: 54px; } .appzone-store-identity h1 { font-size: 31px; } }
