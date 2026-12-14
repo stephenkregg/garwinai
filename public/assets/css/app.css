@@ -2584,3 +2584,4 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .sidebar-create .create-menu-trigger { background: #eceef1 !important; color: #111 !important; border-color: #eceef1 !important; box-shadow: none !important; }
 .sidebar-create .create-menu-trigger:hover { background: #e1e4e8 !important; }
 .sidebar-create .create-menu-trigger svg, .sidebar-create .create-menu-trigger .nav-icon { color: #111 !important; stroke: currentColor; }
+.sidebar .sidebar-brand img { height: 20px !important; width: auto !important; max-width: 150px; }
