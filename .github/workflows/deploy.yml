@@ -93,5 +93,6 @@ jobs:
             tests/**
             docs/**
             .env
+            .env.backup-*
             var/**
             public/uploads/**
