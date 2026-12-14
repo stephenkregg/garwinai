@@ -2597,3 +2597,4 @@ button.my-apps-action { border: 0; background: transparent; cursor: pointer; pad
 .sidebar-nav .nav-link .icon-tile-svg { width: 21px; height: 21px; }
 .app-shell:not(.sidebar-collapsed) .sidebar-create .create-menu-trigger { font-size: 19px !important; font-weight: 700 !important; min-height: 50px; } .sidebar-create .create-menu-trigger svg { width: 20px; height: 20px; }
 .gd-side-icon { width: 30px !important; height: 30px !important; border-radius: 8px; } .gd-side-icon .nav-icon { width: 17px !important; height: 17px !important; }
+.sidebar-create .create-menu-trigger { border: 1.5px solid #4b5563 !important; }
