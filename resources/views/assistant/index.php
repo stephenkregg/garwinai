@@ -36,3 +36,6 @@
         </form>
     </div>
 </section>
+
+<!-- Social Intents chat widget (Claude) for the Assistant page -->
+<script src="https://chat.socialintents.com/api/chat/socialintents.1.5.js#2c9fa8e7a271280401a27ac3b662116f" async="async"></script>
