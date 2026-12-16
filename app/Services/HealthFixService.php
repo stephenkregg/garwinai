@@ -198,7 +198,7 @@ final class HealthFixService
 
         $system = 'You help the non-technical owner of ONSLO AI fix a problem with their website. '
             . 'The site is a PHP 8.2 app hosted on GoDaddy cPanel shared hosting. Code lives on GitHub; every push to main '
-            . 'deploys over FTPS with GitHub Actions ("Deploy to GoDaddy"). Settings and secrets are in a .env file in the '
+            . 'deploys over SSH (rsync) with GitHub Actions ("Deploy to GoDaddy"). Settings and secrets are in a .env file in the '
             . 'site folder (edit it in cPanel File Manager). The admin area has: System Health, Members, Support Tickets, '
             . 'Messenger, Settings (API Keys tab with Stripe/Claude/Resend/Cloudflare R2 key cards and "Save & verify"), '
             . 'and a Terminal page that runs php bin/console commands (migrate, storage:check-r2, ...). '
@@ -260,7 +260,7 @@ final class HealthFixService
             'missing_files' => [
                 'Open GitHub → the onsloai repository → Actions → "Deploy to GoDaddy".',
                 'Select Run workflow on the main branch and wait for the green check (about 1 minute).',
-                'If it fails, open the failed step: an FTP error means the FTP_SERVER, FTP_USERNAME or FTP_PASSWORD secret is wrong (Settings → Secrets and variables → Actions).',
+                'If it fails, open the failed step: an SSH or "Permission denied" error means the SSH_HOST, SSH_USERNAME or SSH_PRIVATE_KEY secret is wrong, or the key is not Authorized in cPanel → SSH Access (Settings → Secrets and variables → Actions).',
                 'To let the Update button do this for you next time, add GITHUB_DEPLOY_TOKEN to the server .env in cPanel File Manager.',
                 'Refresh System Health; the missing files issue should be gone.',
             ],
