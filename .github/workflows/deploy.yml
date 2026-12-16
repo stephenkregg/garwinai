@@ -1,14 +1,19 @@
-# Deploys ONSLO AI to GoDaddy cPanel hosting over FTPS.
+# Deploys ONSLO AI to GoDaddy cPanel hosting over SSH (rsync/SFTP). No FTP is used.
 #
-# Runs on every push to main (and can be started by hand from the Actions tab).
-# It installs Composer packages on GitHub's servers, then uploads only the files
-# that changed since the last deploy.
+# Runs on every push to main (and can be started by hand from the Actions tab, or by
+# the Update button in Admin -> System Overview). It installs Composer packages on
+# GitHub's servers, then uploads only the files that changed since the last deploy.
 #
-# One-time setup (repo Settings -> Secrets and variables -> Actions):
-#   Secrets:   FTP_SERVER     e.g. ftp.yourdomain.com or the server name cPanel shows
-#              FTP_USERNAME   your cPanel FTP username
-#              FTP_PASSWORD   that FTP account's password
-#   Variable (optional): FTP_SERVER_DIR   folder to upload into; defaults to public_html/
+# One-time setup (repo Settings -> Secrets and variables -> Actions -> Repository secrets):
+#   Secrets:   SSH_HOST         your domain or the server name cPanel shows
+#              SSH_USERNAME     your cPanel username (the one you log in to cPanel with)
+#              SSH_PRIVATE_KEY  the private key from cPanel -> SSH Access -> Manage SSH Keys
+#                               (the matching public key must be "Authorized" there)
+#   Secrets (optional): SSH_KEY_PASSPHRASE  only if the key has a password
+#                       SSH_PORT            defaults to 22
+#                       SSH_KNOWN_HOSTS     pinned host key line(s); otherwise looked up each run
+#   Variable (optional): DEPLOY_DIR  folder in your home directory to upload into;
+#                        defaults to public_html/ (FTP_SERVER_DIR is still read if set)
 #   Secrets (optional, for payments): STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY,
 #              STRIPE_WEBHOOK_SECRET. When set, they are written to .env.deploy on the
 #              server (blocked from the web like .env). A value in the server's own .env
@@ -75,24 +80,63 @@ jobs:
             echo "No STRIPE_* repository secrets set; the server's .env is used as is."
           fi
 
-      - name: Upload to GoDaddy
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          server-dir: ${{ vars.FTP_SERVER_DIR || 'public_html/' }}
-          exclude: |
-            **/.git*
-            **/.git*/**
-            .github/**
-            .devcontainer/**
-            .vscode/**
-            node_modules/**
-            tests/**
-            docs/**
-            .env
-            .env.backup-*
-            var/**
-            public/uploads/**
+      - name: Set up the SSH key
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KEY_PASSPHRASE: ${{ secrets.SSH_KEY_PASSPHRASE }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          missing=""
+          [ -n "$SSH_HOST" ] || missing="$missing SSH_HOST"
+          [ -n "$SSH_USERNAME" ] || missing="$missing SSH_USERNAME"
+          [ -n "$SSH_PRIVATE_KEY" ] || missing="$missing SSH_PRIVATE_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing (Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+          port="${SSH_PORT:-22}"
+          install -d -m 700 ~/.ssh
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          if [ -n "$SSH_KEY_PASSPHRASE" ]; then
+            # Remove the password from the runner's temporary copy so rsync can use it unattended.
+            ssh-keygen -p -P "$SSH_KEY_PASSPHRASE" -N '' -f ~/.ssh/deploy_key > /dev/null
+          fi
+          if [ -n "$SSH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -p "$port" -T 20 "$SSH_HOST" > ~/.ssh/known_hosts 2> /dev/null
+          fi
+          if [ ! -s ~/.ssh/known_hosts ]; then
+            echo "::error::Could not reach $SSH_HOST on port $port. Check SSH_HOST and that SSH is turned on for your GoDaddy hosting."
+            exit 1
+          fi
+          printf 'Host deploy-target\n  HostName %s\n  User %s\n  Port %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  BatchMode yes\n' \
+            "$SSH_HOST" "$SSH_USERNAME" "$port" > ~/.ssh/config
+
+      - name: Upload to GoDaddy (rsync over SSH)
+        env:
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR || vars.FTP_SERVER_DIR || 'public_html/' }}
+        run: |
+          dir="${DEPLOY_DIR%/}/"
+          # Nothing is deleted on the server. .env, var/ and public/uploads/ are never touched.
+          rsync -rlptz --itemize-changes --stats \
+            --exclude='.git*' \
+            --exclude='/.devcontainer/' \
+            --exclude='/.vscode/' \
+            --exclude='node_modules/' \
+            --exclude='/tests/' \
+            --exclude='/docs/' \
+            --exclude='/.env' \
+            --exclude='/.env.backup-*' \
+            --exclude='/var/' \
+            --exclude='/public/uploads/' \
+            --exclude='/.ftp-deploy-sync-state.json' \
+            ./ "deploy-target:$dir"
+
+      - name: Remove the SSH key from the runner
+        if: always()
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/config
