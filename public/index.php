@@ -105,6 +105,8 @@ $router->post('/dashboard/layout', [$dashboard, 'saveLayout']);
 $router->post('/dashboard/windows', [$dashboard, 'addWindow']);
 $router->get('/settings', [$settings, 'index']);
 $router->post('/settings', [$settings, 'save']);
+$router->post('/settings/theme', [$settings, 'saveTheme']);
+$router->get('/design-system', [new App\Http\Controllers\DesignSystemController(), 'index']);
 $router->get('/storage', [$storage, 'index']);
 $router->post('/storage/drives', [$storage, 'createDrive']);
 $router->post('/storage/drives/rename', [$storage, 'renameDrive']);

@@ -10,6 +10,28 @@
     <div class="admin-alert <?= e($flashMessage['type']) ?>" role="status"><?= e($flashMessage['message']) ?></div>
 <?php endif; ?>
 
+<?php $currentTheme = (new App\Services\ThemeService(app_db()))->forUser((int) $user['id']); ?>
+<section class="settings-card theme-settings" aria-labelledby="appearance-title">
+    <form class="settings-form" method="post" action="/settings/theme">
+        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+        <input type="hidden" name="return" value="/settings">
+        <fieldset class="theme-choice-group">
+            <legend id="appearance-title">Appearance</legend>
+            <p class="field-hint">Dark is the ONSLO default. Your choice is saved to your account and applies on every device.</p>
+            <div class="theme-choices">
+                <?php foreach (['dark' => ['Dark', 'moon'], 'light' => ['Light', 'sun']] as $themeKey => [$themeLabel, $themeIcon]): ?>
+                    <label class="theme-choice theme-choice-<?= $themeKey ?>">
+                        <input type="radio" name="theme" value="<?= $themeKey ?>" data-theme-choice <?= $currentTheme === $themeKey ? 'checked' : '' ?>>
+                        <span class="theme-choice-preview" aria-hidden="true"><i></i><b></b><b></b></span>
+                        <span class="theme-choice-label"><?= App\View\Ui::icon($themeIcon) ?><?= $themeLabel ?></span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+            <noscript><button class="button button-small" type="submit">Save appearance</button></noscript>
+        </fieldset>
+    </form>
+</section>
+
 <section class="settings-card">
     <form class="settings-form" method="post" action="/settings">
         <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">

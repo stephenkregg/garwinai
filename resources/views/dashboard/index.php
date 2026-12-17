@@ -55,6 +55,8 @@ $weatherLocation = trim((string) ($preferences['weather_location'] ?? ''));
 ?>
 <?php $toolbarWidgets = $widgetCatalog; require __DIR__ . '/../partials/workspace-toolbar.php'; ?>
 
+<?php require __DIR__ . '/official.php'; ?>
+
 
 
 <p class="layout-save-status" id="layout-save-status" role="status" aria-live="polite"></p>
