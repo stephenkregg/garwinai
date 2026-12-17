@@ -237,8 +237,8 @@ a.ui-metric:hover { border-color: color-mix(in srgb, var(--onslo-blue) 45%, var(
 a.ui-metric { color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
 
 /* Badges */
-.ui-badge { --accent: var(--onslo-text-2); --accent-ink: var(--onslo-text-2); display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) var(--onslo-tint), transparent); color: var(--accent-ink); font-size: 12px; font-weight: 600; white-space: nowrap; }
-.ui-badge--dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.ui-badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent, var(--onslo-text-2)) var(--onslo-tint), transparent); color: var(--accent-ink, var(--onslo-text-2)); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ui-badge--dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent, var(--onslo-text-2)); }
 .ui-badge--neutral { background: var(--onslo-elevated); color: var(--onslo-text-2); border: 1px solid var(--onslo-border); }
 
 /* Avatars */
@@ -352,14 +352,14 @@ a.ui-metric { color: inherit; text-decoration: none; transition: border-color .1
 
 /* Notifications: toasts + list items */
 .ui-toast-stack { position: fixed; z-index: 90; right: 20px; bottom: 20px; display: grid; gap: 10px; width: min(360px, calc(100vw - 32px)); }
-.ui-toast { --accent: var(--onslo-blue); display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; border: 1px solid var(--onslo-border); border-left: 3px solid var(--accent); border-radius: var(--onslo-radius); background: var(--onslo-elevated); color: var(--onslo-text); box-shadow: var(--onslo-shadow-lg); font-size: 14px; animation: ui-pop .2s ease-out; }
-.ui-toast .ui-icon { color: var(--accent); margin-top: 1px; }
+.ui-toast { display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; border: 1px solid var(--onslo-border); border-left: 3px solid var(--accent, var(--onslo-blue)); border-radius: var(--onslo-radius); background: var(--onslo-elevated); color: var(--onslo-text); box-shadow: var(--onslo-shadow-lg); font-size: 14px; animation: ui-pop .2s ease-out; }
+.ui-toast .ui-icon { color: var(--accent, var(--onslo-blue)); margin-top: 1px; }
 .ui-toast__text { flex: 1; min-width: 0; }
 .ui-toast__text strong { display: block; font-weight: 650; }
 .ui-toast__text span { color: var(--onslo-text-2); font-size: 13px; }
 .ui-toast.is-leaving { opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; }
-.ui-alert { --accent: var(--onslo-blue); display: flex; gap: 12px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--onslo-border)); border-radius: var(--onslo-radius); background: color-mix(in srgb, var(--accent) 8%, var(--onslo-card)); color: var(--onslo-text); font-size: 14px; }
-.ui-alert .ui-icon { color: var(--accent); }
+.ui-alert { display: flex; gap: 12px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--accent, var(--onslo-blue)) 35%, var(--onslo-border)); border-radius: var(--onslo-radius); background: color-mix(in srgb, var(--accent, var(--onslo-blue)) 8%, var(--onslo-card)); color: var(--onslo-text); font-size: 14px; }
+.ui-alert .ui-icon { color: var(--accent, var(--onslo-blue)); flex: 0 0 auto; }
 
 /* Lists (activity, events, notifications) */
 .ui-list { display: grid; margin: 0; padding: 0; list-style: none; }
@@ -447,6 +447,17 @@ a.ui-list__item:hover .ui-list__title { color: var(--onslo-blue-ink); }
 /* Legacy dashboard widgets sit under the official dashboard; give them the card style. */
 .dashboard-widget { border-color: var(--onslo-border); border-radius: var(--onslo-radius); background: var(--onslo-card); box-shadow: var(--onslo-shadow); }
 .dashboard-widget-grid .widget-welcome { display: none; }
+
+/* Settings → Update the live site (Super Admins) */
+.site-update-card { display: grid; gap: 14px; margin-bottom: 20px; }
+.site-update-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.site-update-head .field-hint { margin: 4px 0 0; max-width: 560px; }
+.site-update-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.site-update-status .field-hint { margin: 0; }
+.site-update-commits { padding: 12px 14px; border: 1px solid var(--onslo-border); border-radius: var(--onslo-radius-sm); background: var(--onslo-elevated); }
+.site-update-sha { color: var(--onslo-blue-ink); font-size: 12px; }
+.site-update-card > .field-hint:last-child { margin: 0; }
+@media (max-width: 680px) { .site-update-head form, .site-update-head > .ui-btn { width: 100%; } .site-update-head .ui-btn { width: 100%; } }
 
 /* Settings → Appearance */
 .theme-settings { margin-bottom: 20px; }

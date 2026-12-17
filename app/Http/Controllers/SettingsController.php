@@ -14,9 +14,20 @@ final class SettingsController
         $statement->execute(['user_id' => $user['id']]);
         $preferences = json_decode((string) $statement->fetchColumn(), true);
 
+        $siteUpdate = null;
+        if ($user['is_admin']) {
+            $site = new \App\Services\SiteStatusService(app_db(), dirname(__DIR__, 3));
+            $siteUpdate = [
+                'builder' => $site->builderStatus(),
+                'lastUpdate' => $site->lastUpdate(),
+                'pinIsSet' => (new \App\Services\AdminPinService(app_db()))->isSet(),
+            ];
+        }
+
         render('settings/index', [
             'title' => 'Workspace settings',
             'user' => $user,
+            'siteUpdate' => $siteUpdate,
             'preferences' => is_array($preferences) ? $preferences : [],
             'flashMessage' => take_flash_message(),
         ]);

@@ -137,4 +137,67 @@ foreach (['dashboard', 'sun', 'moon', 'users', 'database', 'folder-kanban', 'cal
 }
 check(true, 'Every dashboard icon exists in the Lucide map');
 
+/* Settings → Update: publish builder.onsloai.com to www.onsloai.com (fake GitHub, no network) */
+use App\Services\SiteStatusService;
+
+$fakeGitHub = static function (array $responses, array &$calls): Closure {
+    return static function (string $method, string $path, ?array $body) use (&$responses, &$calls): array {
+        $calls[] = [$method, $path, $body];
+        $key = $method . ' ' . $path;
+        if (!isset($responses[$key])) {
+            throw new RuntimeException('Unexpected GitHub call ' . $key);
+        }
+        return $responses[$key];
+    };
+};
+putenv('GITHUB_DEPLOY_TOKEN');
+unset($_ENV['GITHUB_DEPLOY_TOKEN'], $_SERVER['GITHUB_DEPLOY_TOKEN']);
+$calls = [];
+$noToken = new SiteStatusService($pdo, sys_get_temp_dir(), $fakeGitHub([], $calls));
+check($noToken->builderStatus()['error'] !== null && $calls === [], 'Without a GitHub token the Update button stays off and calls nothing');
+$threw = false;
+try {
+    $noToken->publishBuilder('Admin');
+} catch (InvalidArgumentException) {
+    $threw = true;
+}
+check($threw, 'Publishing without a token explains what to set up');
+
+putenv('GITHUB_DEPLOY_TOKEN=test-token');
+$calls = [];
+$site = new SiteStatusService($pdo, sys_get_temp_dir(), $fakeGitHub([
+    'GET /compare/main...builder' => ['status' => 200, 'body' => ['ahead_by' => 2, 'behind_by' => 0, 'commits' => [
+        ['sha' => 'aaaaaaa111', 'commit' => ['message' => "First change\n\nDetails", 'author' => ['name' => 'Sam', 'date' => '2026-12-17T10:00:00Z']]],
+        ['sha' => 'bbbbbbb222', 'commit' => ['message' => 'Second change', 'author' => ['name' => 'Sam', 'date' => '2026-12-17T11:00:00Z']]],
+    ]]],
+    'POST /merges' => ['status' => 201, 'body' => ['sha' => 'ccccccc333ddd']],
+    'PATCH /git/refs/heads/builder' => ['status' => 200, 'body' => []],
+], $calls));
+$status = $site->builderStatus();
+check($status['ready'] && $status['ahead'] === 2 && $status['commits'][0]['message'] === 'Second change', 'Settings shows the builder changes waiting to publish, newest first');
+$result = $site->publishBuilder('Sam Rivera');
+check($result['status'] === 'published' && $result['sha'] === 'ccccccc', 'Update merges builder into main');
+check($calls[1][2]['base'] === 'main' && $calls[1][2]['head'] === 'builder', 'The merge goes from builder into the live branch');
+check($calls[2] === ['PATCH', '/git/refs/heads/builder', ['sha' => 'ccccccc333ddd', 'force' => false]], 'Builder is moved to the same commit without forcing, so both sites match');
+
+$calls = [];
+$upToDate = new SiteStatusService($pdo, sys_get_temp_dir(), $fakeGitHub([
+    'POST /merges' => ['status' => 204, 'body' => null],
+    'GET /git/ref/heads/main' => ['status' => 200, 'body' => ['object' => ['sha' => 'eeeeeee555']]],
+    'PATCH /git/refs/heads/builder' => ['status' => 200, 'body' => []],
+], $calls));
+$result = $upToDate->publishBuilder('Sam');
+check($result['status'] === 'up_to_date' && $calls[2][2]['sha'] === 'eeeeeee555', 'When live is already up to date, builder is synced to live');
+
+$calls = [];
+$conflict = new SiteStatusService($pdo, sys_get_temp_dir(), $fakeGitHub(['POST /merges' => ['status' => 409, 'body' => null]], $calls));
+$message = '';
+try {
+    $conflict->publishBuilder('Sam');
+} catch (RuntimeException $exception) {
+    $message = $exception->getMessage();
+}
+check(str_contains($message, 'nothing was published') && count($calls) === 1, 'A conflict publishes nothing and changes no branch');
+putenv('GITHUB_DEPLOY_TOKEN');
+
 echo "All design system tests passed.\n";

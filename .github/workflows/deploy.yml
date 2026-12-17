@@ -1,6 +1,12 @@
 # Deploys ONSLO AI to GoDaddy cPanel hosting over SSH (rsync/SFTP). No FTP is used.
 #
-# Runs on every push to main (and can be started by hand from the Actions tab, or by
+# Two sites, one hosting account:
+#   main    -> www.onsloai.com      (folder: DEPLOY_DIR, default public_html/)
+#   builder -> builder.onsloai.com  (folder: BUILDER_DEPLOY_DIR; skipped until that variable is set)
+# Settings -> Update merges builder into main and moves builder to the same commit, so both
+# pushes land here and both sites end up on identical code. See docs/builder-and-update.md.
+#
+# Runs on every push to main or builder (and can be started by hand from the Actions tab, or by
 # the Update button in Admin -> System Overview). It installs Composer packages on
 # GitHub's servers, then uploads only the files that changed since the last deploy.
 #
@@ -26,16 +32,18 @@ name: Deploy to GoDaddy
 
 on:
   push:
-    branches: [main]
+    branches: [main, builder]
   workflow_dispatch:
 
 concurrency:
-  group: deploy-godaddy
+  group: deploy-godaddy-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # The builder site only deploys once its folder is configured.
+    if: github.ref_name == 'main' || (github.ref_name == 'builder' && vars.BUILDER_DEPLOY_DIR != '')
     steps:
       - name: Get the code
         uses: actions/checkout@v4
@@ -119,8 +127,15 @@ jobs:
 
       - name: Upload to GoDaddy (rsync over SSH)
         env:
-          DEPLOY_DIR: ${{ vars.DEPLOY_DIR || vars.FTP_SERVER_DIR || 'public_html/' }}
+          DEPLOY_DIR: ${{ github.ref_name == 'builder' && vars.BUILDER_DEPLOY_DIR || vars.DEPLOY_DIR || vars.FTP_SERVER_DIR || 'public_html/' }}
+          LIVE_DIR: ${{ vars.DEPLOY_DIR || vars.FTP_SERVER_DIR || 'public_html/' }}
         run: |
+          # Safety: the builder site must never upload into the live site's folder.
+          if [ "$GITHUB_REF_NAME" = "builder" ] && [ "${DEPLOY_DIR%/}" = "${LIVE_DIR%/}" ]; then
+            echo "::error::BUILDER_DEPLOY_DIR is the same folder as the live site (${LIVE_DIR}). Use the builder subdomain's own folder."
+            exit 1
+          fi
+          echo "Deploying ${GITHUB_REF_NAME} to ${DEPLOY_DIR}"
           dir="${DEPLOY_DIR%/}/"
           # Nothing is deleted on the server. .env, var/ and public/uploads/ are never touched.
           rsync -rlptz --itemize-changes --stats \

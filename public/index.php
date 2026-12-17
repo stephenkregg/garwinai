@@ -207,6 +207,7 @@ $router->post('/admin/members/delete', [$admin, 'deleteMember']);
 $router->post('/admin/members/message', [$admin, 'messageMember']);
 $router->post('/notifications/read', [$auth, 'dismissNotification']);
 $router->post('/admin/update', [$admin, 'startUpdate']);
+$router->post('/admin/publish', [$admin, 'publishBuilder']);
 $router->post('/admin/health/fix', [$admin, 'fixHealthIssue']);
 $router->post('/admin/terminal/run', [$admin, 'runTerminal']);
 $router->post('/admin/terminal/clear', [$admin, 'clearTerminal']);
