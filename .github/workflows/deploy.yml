@@ -109,14 +109,24 @@ jobs:
           install -d -m 700 ~/.ssh
           umask 077
           printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          # Check the key can be read before connecting, so a bad paste gets a clear message.
+          if ! grep -q -- '-----BEGIN' ~/.ssh/deploy_key; then
+            echo "::error::SSH_PRIVATE_KEY does not look like a private key (no -----BEGIN line). Paste the private key from cPanel -> SSH Access -> View/Download, not the public key or a PuTTY .ppk file."
+            exit 1
+          fi
           if [ -n "$SSH_KEY_PASSPHRASE" ]; then
             # Remove the password from the runner's temporary copy so rsync can use it unattended.
             ssh-keygen -p -P "$SSH_KEY_PASSPHRASE" -N '' -f ~/.ssh/deploy_key > /dev/null
           fi
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null 2>&1; then
+            echo "::error::SSH_PRIVATE_KEY could not be read. If the key has a password, add it as SSH_KEY_PASSPHRASE; otherwise paste the private key again with its line breaks, from -----BEGIN to -----END."
+            exit 1
+          fi
           if [ -n "$SSH_KNOWN_HOSTS" ]; then
             printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           else
-            ssh-keyscan -p "$port" -T 20 "$SSH_HOST" > ~/.ssh/known_hosts 2> /dev/null
+            # "|| true": with bash -e a failed scan would otherwise end the step before the message below.
+            ssh-keyscan -p "$port" -T 20 "$SSH_HOST" > ~/.ssh/known_hosts 2> /dev/null || true
           fi
           if [ ! -s ~/.ssh/known_hosts ]; then
             echo "::error::Could not reach $SSH_HOST on port $port. Check SSH_HOST and that SSH is turned on for your GoDaddy hosting."
