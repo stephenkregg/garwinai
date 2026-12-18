@@ -10,16 +10,16 @@
     <div class="admin-alert <?= e($flashMessage['type']) ?>" role="status"><?= e($flashMessage['message']) ?></div>
 <?php endif; ?>
 
-<?php if (($siteUpdate ?? null) !== null): $builder = $siteUpdate['builder']; ?>
+<?php if (($siteUpdate ?? null) !== null): $publish = $siteUpdate['status']; $pending = $publish['changed'] + $publish['added']; ?>
     <section class="settings-card site-update-card" id="site-update" aria-labelledby="site-update-title">
         <div class="site-update-head">
             <div>
                 <h2 id="site-update-title" class="ui-h2">Update the live site</h2>
-                <p class="field-hint">Publishes everything built on <strong>builder.onsloai.com</strong> to <strong>www.onsloai.com</strong>, then keeps both sites on the same version.</p>
+                <p class="field-hint">Copies this site's code to <strong>www.onsloai.com</strong>. The live site's settings, database and member files are never touched, and the previous version is saved first.</p>
             </div>
-            <?php if ($builder['ready'] && $siteUpdate['pinIsSet']): ?>
+            <?php if ($publish['enabled'] && $siteUpdate['pinIsSet']): ?>
                 <form method="post" action="/admin/publish" data-pin
-                      data-confirm="<?= $builder['ahead'] > 0 ? e('Publish ' . $builder['ahead'] . ' change' . ($builder['ahead'] === 1 ? '' : 's') . ' from builder.onsloai.com to www.onsloai.com? Members will see them in a few minutes.') : 'The live site already matches the builder site. Check again and sync both sites?' ?>">
+                      data-confirm="<?= e($pending > 0 ? 'Copy ' . $pending . ' changed file' . ($pending === 1 ? '' : 's') . ' to www.onsloai.com? Members will see the changes right away.' : 'The live site already matches this site. Check again?') ?>">
                     <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
                     <?= App\View\Ui::button('Update', ['type' => 'submit', 'variant' => 'primary', 'size' => 'lg', 'icon' => 'refresh']) ?>
                 </form>
@@ -28,40 +28,41 @@
             <?php endif; ?>
         </div>
 
-        <?php if ($builder['error'] !== null): ?>
-            <div class="ui-alert ui-accent-orange"><?= App\View\Ui::icon('alert-triangle') ?><span><?= e($builder['error']) ?></span></div>
+        <?php if ($publish['error'] !== null): ?>
+            <div class="ui-alert ui-accent-orange"><?= App\View\Ui::icon('alert-triangle') ?><span><?= e($publish['error']) ?></span></div>
         <?php elseif (!$siteUpdate['pinIsSet']): ?>
             <div class="ui-alert ui-accent-orange"><?= App\View\Ui::icon('alert-triangle') ?><span>Create your Admin PIN on the <a class="ui-link" href="/admin?section=terminal">Terminal</a> page first. Update asks for it.</span></div>
         <?php else: ?>
             <div class="site-update-status">
-                <?php if ($builder['ahead'] > 0): ?>
-                    <?= App\View\Ui::badge($builder['ahead'] . ' change' . ($builder['ahead'] === 1 ? '' : 's') . ' waiting to publish', 'blue', true) ?>
+                <?php if ($pending > 0): ?>
+                    <?= App\View\Ui::badge($pending . ' file' . ($pending === 1 ? '' : 's') . ' differ from the live site', 'blue', true) ?>
                 <?php else: ?>
-                    <?= App\View\Ui::badge('Live site matches the builder site', 'green', true) ?>
+                    <?= App\View\Ui::badge('Live site matches this site', 'green', true) ?>
                 <?php endif; ?>
-                <?php if ($builder['behind'] > 0): ?>
-                    <?= App\View\Ui::badge('Builder is ' . $builder['behind'] . ' behind live; Update will sync it', 'orange') ?>
-                <?php endif; ?>
-                <?php if ($siteUpdate['lastUpdate'] !== null): ?>
-                    <span class="field-hint">This site was last updated <?= e($siteUpdate['lastUpdate']['deployed_at']) ?> UTC (<?= e($siteUpdate['lastUpdate']['commit']) ?>).</span>
+                <?php if (is_array($publish['live_info']) && isset($publish['live_info']['deployed_at'])): ?>
+                    <span class="field-hint">Live site last updated <?= e((string) $publish['live_info']['deployed_at']) ?> UTC.</span>
                 <?php endif; ?>
             </div>
-            <?php if ($builder['commits'] !== []): ?>
-                <ul class="ui-list site-update-commits" aria-label="Changes waiting to publish">
-                    <?php foreach ($builder['commits'] as $commit): ?>
-                        <li><div class="ui-list__item">
-                            <code class="site-update-sha"><?= e($commit['sha']) ?></code>
-                            <span class="ui-list__main"><span class="ui-list__title"><?= e($commit['message']) ?></span><span class="ui-list__meta"><?= e($commit['author']) ?></span></span>
-                            <?php if ($commit['date'] !== ''): ?><time class="ui-list__aside" datetime="<?= e($commit['date']) ?>"><?= e(App\View\Ui::ago(gmdate('Y-m-d H:i:s', (int) strtotime($commit['date'])))) ?></time><?php endif; ?>
-                        </div></li>
+            <?php if ($publish['files'] !== []): ?>
+                <ul class="ui-list site-update-commits" aria-label="Files that will be copied">
+                    <?php foreach (array_slice($publish['files'], 0, 8) as $file): ?>
+                        <li><div class="ui-list__item"><span class="ui-list__main"><span class="ui-list__title"><code><?= e($file) ?></code></span></span></div></li>
                     <?php endforeach; ?>
-                    <?php if ($builder['ahead'] > count($builder['commits'])): ?>
-                        <li><div class="ui-list__item"><span class="ui-list__meta">and <?= $builder['ahead'] - count($builder['commits']) ?> more</span></div></li>
+                    <?php if (count($publish['files']) > 8): ?>
+                        <li><div class="ui-list__item"><span class="ui-list__meta">and <?= count($publish['files']) - 8 ?> more</span></div></li>
                     <?php endif; ?>
                 </ul>
             <?php endif; ?>
+            <?php if ($publish['backups'] !== []): $last = $publish['backups'][0]; ?>
+                <div class="site-update-rollback">
+                    <span class="field-hint">Saved before the update on <?= e($last['created']) ?> UTC<?= $last['by'] !== '' ? ' by ' . e($last['by']) : '' ?>.</span>
+                    <form method="post" action="/admin/publish/rollback" data-pin data-confirm="Put back the version of www.onsloai.com from before the update on <?= e($last['created']) ?> UTC?">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <?= App\View\Ui::button('Roll back', ['type' => 'submit', 'size' => 'sm', 'icon' => 'refresh']) ?>
+                    </form>
+                </div>
+            <?php endif; ?>
         <?php endif; ?>
-        <p class="field-hint">Nothing is overwritten by force: if the two sites conflict, nothing is published and you'll see what to do. Progress: <a class="ui-link" href="https://github.com/stephenkregg/onsloai/actions" target="_blank" rel="noopener">GitHub Actions</a>.</p>
     </section>
 <?php endif; ?>
 

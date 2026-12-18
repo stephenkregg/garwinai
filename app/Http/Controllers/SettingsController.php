@@ -16,10 +16,9 @@ final class SettingsController
 
         $siteUpdate = null;
         if ($user['is_admin']) {
-            $site = new \App\Services\SiteStatusService(app_db(), dirname(__DIR__, 3));
+            $publisher = \App\Services\SitePublishService::fromEnv(dirname(__DIR__, 3));
             $siteUpdate = [
-                'builder' => $site->builderStatus(),
-                'lastUpdate' => $site->lastUpdate(),
+                'status' => $publisher->status(),
                 'pinIsSet' => (new \App\Services\AdminPinService(app_db()))->isSet(),
             ];
         }

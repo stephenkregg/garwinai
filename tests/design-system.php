@@ -137,67 +137,80 @@ foreach (['dashboard', 'sun', 'moon', 'users', 'database', 'folder-kanban', 'cal
 }
 check(true, 'Every dashboard icon exists in the Lucide map');
 
-/* Settings → Update: publish builder.onsloai.com to www.onsloai.com (fake GitHub, no network) */
-use App\Services\SiteStatusService;
+/* Settings → Update on builder.onsloai.com: copy code to the live folder, back up, roll back */
+use App\Services\SitePublishService;
 
-$fakeGitHub = static function (array $responses, array &$calls): Closure {
-    return static function (string $method, string $path, ?array $body) use (&$responses, &$calls): array {
-        $calls[] = [$method, $path, $body];
-        $key = $method . ' ' . $path;
-        if (!isset($responses[$key])) {
-            throw new RuntimeException('Unexpected GitHub call ' . $key);
-        }
-        return $responses[$key];
-    };
+$sandbox = sys_get_temp_dir() . '/onslo-publish-' . bin2hex(random_bytes(4));
+$builderDir = $sandbox . '/builder';
+$liveDir = $sandbox . '/public_html';
+$put = static function (string $file, string $content): void {
+    if (!is_dir(dirname($file))) {
+        mkdir(dirname($file), 0777, true);
+    }
+    file_put_contents($file, $content);
 };
-putenv('GITHUB_DEPLOY_TOKEN');
-unset($_ENV['GITHUB_DEPLOY_TOKEN'], $_SERVER['GITHUB_DEPLOY_TOKEN']);
-$calls = [];
-$noToken = new SiteStatusService($pdo, sys_get_temp_dir(), $fakeGitHub([], $calls));
-check($noToken->builderStatus()['error'] !== null && $calls === [], 'Without a GitHub token the Update button stays off and calls nothing');
+$put($builderDir . '/index.php', 'new index');
+$put($builderDir . '/app/Feature.php', 'new feature');
+$put($builderDir . '/public/assets/app.css', 'new css');
+$put($builderDir . '/.env', 'BUILDER_SECRET=1');
+$put($builderDir . '/var/garwin.sqlite', 'builder database');
+$put($builderDir . '/public/uploads/a.png', 'builder upload');
+$put($builderDir . '/public/.well-known/acme', 'builder ssl');
+$put($builderDir . '/tests/run.php', 'tests');
+$put($liveDir . '/index.php', 'old index');
+$put($liveDir . '/public/assets/app.css', 'new css');
+$put($liveDir . '/.env', 'LIVE_SECRET=1');
+$put($liveDir . '/var/garwin.sqlite', 'live database');
+$put($liveDir . '/public/uploads/b.png', 'live upload');
+$put($liveDir . '/public/.well-known/acme', 'live ssl');
+
+putenv('LIVE_SITE_PATH');
+unset($_ENV['LIVE_SITE_PATH'], $_SERVER['LIVE_SITE_PATH']);
+check(!SitePublishService::fromEnv($builderDir)->configuration()['enabled'], 'Update stays off until LIVE_SITE_PATH is set');
+check(!(new SitePublishService($liveDir, $liveDir))->configuration()['enabled'], 'Update refuses to publish a site onto itself');
+check(!(new SitePublishService($builderDir, $sandbox . '/missing'))->configuration()['enabled'], 'Update refuses a live folder that does not exist');
+
+$publisher = new SitePublishService($builderDir, $liveDir);
+$status = $publisher->status();
+check($status['enabled'] && $status['changed'] === 1 && $status['added'] === 1, 'Status counts changed and new code files only');
+check($status['files'] === ['app/Feature.php', 'index.php'], 'Secrets, databases, uploads, SSL files and tests are never listed');
+
+$result = $publisher->publish('Sam Rivera');
+check($result['copied'] === 2 && $result['backup'] !== null, 'Update copies the changed files');
+check(file_get_contents($liveDir . '/index.php') === 'new index' && file_get_contents($liveDir . '/app/Feature.php') === 'new feature', 'The live site gets the builder code');
+check(file_get_contents($liveDir . '/.env') === 'LIVE_SECRET=1', 'The live .env is untouched');
+check(file_get_contents($liveDir . '/var/garwin.sqlite') === 'live database', 'The live database is untouched');
+check(file_get_contents($liveDir . '/public/uploads/b.png') === 'live upload' && !is_file($liveDir . '/public/uploads/a.png'), 'Live uploads are untouched and builder uploads are not copied');
+check(file_get_contents($liveDir . '/public/.well-known/acme') === 'live ssl' && !is_dir($liveDir . '/tests'), 'SSL files stay; tests are not copied');
+check(str_contains((string) file_get_contents($liveDir . '/deploy-info.json'), 'Sam Rivera'), 'The live site records who updated it and when');
+check($publisher->status()['changed'] + $publisher->status()['added'] === 0, 'After Update the two sites match');
+check($publisher->publish('Sam')['copied'] === 0, 'Pressing Update again copies nothing');
+check(count($publisher->backups()) === 1, 'One saved version is kept for rollback');
+
+$rollback = $publisher->rollBack();
+check($rollback['restored'] === 1 && $rollback['removed'] === 1, 'Roll back restores replaced files and removes added ones');
+check(file_get_contents($liveDir . '/index.php') === 'old index' && !is_file($liveDir . '/app/Feature.php'), 'After Roll back the live site is as before');
+check(file_get_contents($liveDir . '/.env') === 'LIVE_SECRET=1' && file_get_contents($liveDir . '/var/garwin.sqlite') === 'live database', 'Roll back leaves settings and data alone too');
+check($publisher->backups() === [], 'A used saved version is removed');
 $threw = false;
 try {
-    $noToken->publishBuilder('Admin');
-} catch (InvalidArgumentException) {
+    $publisher->rollBack();
+} catch (RuntimeException) {
     $threw = true;
 }
-check($threw, 'Publishing without a token explains what to set up');
+check($threw, 'Roll back with nothing saved explains itself');
 
-putenv('GITHUB_DEPLOY_TOKEN=test-token');
-$calls = [];
-$site = new SiteStatusService($pdo, sys_get_temp_dir(), $fakeGitHub([
-    'GET /compare/main...builder' => ['status' => 200, 'body' => ['ahead_by' => 2, 'behind_by' => 0, 'commits' => [
-        ['sha' => 'aaaaaaa111', 'commit' => ['message' => "First change\n\nDetails", 'author' => ['name' => 'Sam', 'date' => '2026-12-17T10:00:00Z']]],
-        ['sha' => 'bbbbbbb222', 'commit' => ['message' => 'Second change', 'author' => ['name' => 'Sam', 'date' => '2026-12-17T11:00:00Z']]],
-    ]]],
-    'POST /merges' => ['status' => 201, 'body' => ['sha' => 'ccccccc333ddd']],
-    'PATCH /git/refs/heads/builder' => ['status' => 200, 'body' => []],
-], $calls));
-$status = $site->builderStatus();
-check($status['ready'] && $status['ahead'] === 2 && $status['commits'][0]['message'] === 'Second change', 'Settings shows the builder changes waiting to publish, newest first');
-$result = $site->publishBuilder('Sam Rivera');
-check($result['status'] === 'published' && $result['sha'] === 'ccccccc', 'Update merges builder into main');
-check($calls[1][2]['base'] === 'main' && $calls[1][2]['head'] === 'builder', 'The merge goes from builder into the live branch');
-check($calls[2] === ['PATCH', '/git/refs/heads/builder', ['sha' => 'ccccccc333ddd', 'force' => false]], 'Builder is moved to the same commit without forcing, so both sites match');
+$publisher->publish('Sam');
+file_put_contents($liveDir . '/app/Feature.php', 'hotfix made on live');
+$publisher->rollBack();
+check(file_get_contents($liveDir . '/app/Feature.php') === 'hotfix made on live', 'Roll back keeps a new file someone changed on live since');
 
-$calls = [];
-$upToDate = new SiteStatusService($pdo, sys_get_temp_dir(), $fakeGitHub([
-    'POST /merges' => ['status' => 204, 'body' => null],
-    'GET /git/ref/heads/main' => ['status' => 200, 'body' => ['object' => ['sha' => 'eeeeeee555']]],
-    'PATCH /git/refs/heads/builder' => ['status' => 200, 'body' => []],
-], $calls));
-$result = $upToDate->publishBuilder('Sam');
-check($result['status'] === 'up_to_date' && $calls[2][2]['sha'] === 'eeeeeee555', 'When live is already up to date, builder is synced to live');
-
-$calls = [];
-$conflict = new SiteStatusService($pdo, sys_get_temp_dir(), $fakeGitHub(['POST /merges' => ['status' => 409, 'body' => null]], $calls));
-$message = '';
-try {
-    $conflict->publishBuilder('Sam');
-} catch (RuntimeException $exception) {
-    $message = $exception->getMessage();
+for ($i = 0; $i < 7; $i++) {
+    file_put_contents($builderDir . '/index.php', 'version ' . $i);
+    $publisher->publish('Sam');
+    usleep(1100000);
 }
-check(str_contains($message, 'nothing was published') && count($calls) === 1, 'A conflict publishes nothing and changes no branch');
-putenv('GITHUB_DEPLOY_TOKEN');
+check(count($publisher->backups()) === 5, 'Only the 5 newest saved versions are kept');
+exec('rm -rf ' . escapeshellarg($sandbox));
 
 echo "All design system tests passed.\n";

@@ -1,52 +1,63 @@
 # Builder site and the Update button
 
-ONSLO runs as two copies of the same code on your GoDaddy hosting:
+ONSLO runs as two copies on the same GoDaddy hosting account:
 
-| Site | GitHub branch | Folder on the server | Purpose |
-| --- | --- | --- | --- |
-| **builder.onsloai.com** | `builder` | `BUILDER_DEPLOY_DIR` (e.g. `builder.onsloai.com/`) | Where new work lands first, so you can try it out. |
-| **www.onsloai.com** | `main` | `DEPLOY_DIR` (default `public_html/`) | The live site members use. |
+| Site | Folder on the server | Purpose |
+| --- | --- | --- |
+| **builder.onsloai.com** | its own folder, e.g. `~/builder.onsloai.com` | Where new work goes first, so you can try it. |
+| **www.onsloai.com** | `~/public_html` | The live site members use. |
 
-Every push to either branch runs `.github/workflows/deploy.yml`, which uploads that branch to its folder.
+**Settings → Update** on the builder site copies the builder's code into the live site's folder.
+No GitHub is involved (`app/Services/SitePublishService.php`).
 
-## What Settings → Update does
+## What Update does
 
-Super Admins see an **Update the live site** card at the top of Settings. It lists the changes on
-builder that are not live yet. Pressing **Update** (and entering your Admin PIN):
+- **Copies only code:** `.htaccess`, `app/`, `bin/`, `bootstrap.php`, `composer.*`, `database/`,
+  `index.php`, `public/`, `resources/`, `vendor/`. Only files that differ are copied.
+- **Never touches** the live `.env`, the live database (`var/`), member uploads (`public/uploads`),
+  SSL files (`.well-known`) or logs. It deletes nothing on the live site.
+- **Saves first:** every live file about to be replaced goes to `var/publish-backups/` on the
+  builder site. The 5 newest versions are kept.
+- **Roll back** puts back the last saved version and removes files that Update added (only if
+  nobody changed them since).
+- Super Admins only, Admin PIN required, and every press is recorded in the admin audit log.
 
-1. **Merges** `builder` into `main` with a normal merge commit. Nothing is force-pushed.
-2. **Mirrors** `builder` to that same commit (a fast-forward), so both branches are identical.
-3. The push to `main` deploys **www.onsloai.com**, and the push to `builder` redeploys
-   **builder.onsloai.com**. Within a few minutes both sites run the same version.
-
-If the two branches conflict, nothing is published and no branch changes. Merge `main` into
-`builder` on GitHub to fix the conflict, then press Update again. Every press is recorded in the
-admin audit log.
+If an Update adds database changes, open **Super Admin → System Overview** on www.onsloai.com
+and press **Fix** on "database updates".
 
 ## One-time setup
 
-1. **Create the subdomain in cPanel:** Domains → Create a New Domain → `builder.onsloai.com`.
-   Note its document root (for example `builder.onsloai.com/`). It must be a different folder
-   from the live site; the deploy refuses to upload builder into the live folder.
-2. **Give the builder site its own `.env`** in that folder: copy the live `.env`, then change
-   `APP_URL` to `https://builder.onsloai.com`. We strongly recommend a **separate database**
-   (`DB_DATABASE`, or a different SQLite path). With a shared database, database updates made on
-   builder would hit live data before the code is published.
-3. **Tell the deploy where builder goes:** GitHub → repository Settings → Secrets and variables →
-   Actions → **Variables** → New variable `BUILDER_DEPLOY_DIR` = the folder from step 1. Until this
-   is set, pushes to `builder` are skipped and nothing is uploaded.
-4. **Create a GitHub token for the button:** github.com → Settings → Developer settings →
-   Fine-grained tokens. Give it access to **only** the `onsloai` repository, with
-   **Contents: Read and write** and **Actions: Read and write**. Add it as `GITHUB_DEPLOY_TOKEN`
-   to the `.env` of **both** sites in cPanel File Manager. (The existing Admin → Update button
-   uses the same token.)
-5. **Set your Admin PIN** on Admin → Terminal if you have not already done so.
+1. **Create the subdomain:** in cPanel, go to **Domains → Create a New Domain** →
+   `builder.onsloai.com`. Use a folder next to `public_html`, never inside it.
+2. **Point DNS at it:** if your DNS is on Cloudflare, add an **A** record `builder` → the cPanel
+   shared IP, then run **SSL/TLS Status → Run AutoSSL** in cPanel.
+3. **Upload the site** (`onsloai-site.zip`) into the builder folder and extract it.
+4. **Create the builder's `.env`** (copy `.env.example`). Use its own database so tests never touch
+   live data. Then add the live folder:
+
+   ```
+   APP_URL=https://builder.onsloai.com
+   DB_CONNECTION=sqlite
+   DB_DATABASE=var/garwin.sqlite
+   LIVE_SITE_PATH=/home/YOUR-CPANEL-USERNAME/public_html
+   ```
+
+   Your cPanel username is shown in cPanel's **General Information** panel. Only the builder site
+   gets `LIVE_SITE_PATH`, so the Update button only appears there.
+5. **Set up the builder's database once:** in cPanel → **Advanced → Terminal**, run:
+
+   ```
+   cd ~/builder.onsloai.com
+   php bin/console migrate
+   php bin/console admin:bootstrap
+   ```
+
+6. **Sign in** to builder.onsloai.com, set your **Admin PIN** on **Super Admin → Terminal**, then
+   open **Settings**. The **Update the live site** card lists the files that differ.
 
 ## Everyday flow
 
-1. Work is merged into `builder` (for example by merging a pull request whose base is `builder`).
-2. Check it on builder.onsloai.com.
-3. Go to Settings → **Update**. www.onsloai.com is updated and both sites match.
-
-Hotfixes pushed straight to `main` are picked up too: the next Update brings `builder` level
-with the live site.
+1. Put new code on builder.onsloai.com (upload a new zip into the builder folder).
+2. Check it there.
+3. Go to **Settings → Update** on the builder site. www.onsloai.com changes right away.
+4. If something looks wrong, press **Roll back** in the same card.

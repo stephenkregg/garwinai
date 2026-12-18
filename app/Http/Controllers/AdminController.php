@@ -533,7 +533,7 @@ final class AdminController
         redirect('/admin?section=overview');
     }
 
-    /** Settings → Update: publishes builder.onsloai.com to www.onsloai.com (Super Admin + PIN). */
+    /** Settings → Update (on builder.onsloai.com): copies the builder's code to www.onsloai.com. Super Admin + PIN. */
     public function publishBuilder(): void
     {
         $admin = $this->requireAdmin();
@@ -542,12 +542,32 @@ final class AdminController
         }
         try {
             (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
-            $result = (new \App\Services\SiteStatusService(app_db(), dirname(__DIR__, 3)))
-                ->publishBuilder(trim($admin['first_name'] . ' ' . $admin['last_name']));
-            $this->auditSafely((int) $admin['id'], 'site.publish', $result['status'] === 'published'
-                ? 'Published builder to live (merge ' . $result['sha'] . ')'
-                : 'Pressed Update: live site already up to date');
-            set_flash_message('success', $result['message']);
+            $result = \App\Services\SitePublishService::fromEnv(dirname(__DIR__, 3))
+                ->publish(trim($admin['first_name'] . ' ' . $admin['last_name']));
+            $this->auditSafely((int) $admin['id'], 'site.publish', $result['copied'] > 0
+                ? 'Updated www.onsloai.com from builder: ' . $result['copied'] . ' files (backup ' . $result['backup'] . ')'
+                : 'Pressed Update: live site already matched builder');
+            set_flash_message('success', $result['copied'] > 0
+                ? 'Updated www.onsloai.com: ' . $result['copied'] . ' file' . ($result['copied'] === 1 ? '' : 's') . ' copied. The previous version was saved; use Roll back if anything looks wrong.'
+                : 'www.onsloai.com already matches this site. Nothing needed copying.');
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/settings#site-update');
+    }
+
+    /** Settings → Roll back: restores the live files saved by the last Update. Super Admin + PIN. */
+    public function rollbackPublish(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        try {
+            (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
+            $result = \App\Services\SitePublishService::fromEnv(dirname(__DIR__, 3))->rollBack();
+            $this->auditSafely((int) $admin['id'], 'site.rollback', 'Rolled back www.onsloai.com to before update ' . $result['backup']);
+            set_flash_message('success', 'Rolled back www.onsloai.com: ' . $result['restored'] . ' file' . ($result['restored'] === 1 ? '' : 's') . ' restored, ' . $result['removed'] . ' new file' . ($result['removed'] === 1 ? '' : 's') . ' removed.');
         } catch (InvalidArgumentException | RuntimeException $exception) {
             set_flash_message('error', $exception->getMessage());
         }

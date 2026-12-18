@@ -455,7 +455,9 @@ a.ui-list__item:hover .ui-list__title { color: var(--onslo-blue-ink); }
 .site-update-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .site-update-status .field-hint { margin: 0; }
 .site-update-commits { padding: 12px 14px; border: 1px solid var(--onslo-border); border-radius: var(--onslo-radius-sm); background: var(--onslo-elevated); }
-.site-update-sha { color: var(--onslo-blue-ink); font-size: 12px; }
+.site-update-commits code { color: var(--onslo-text-2); font-size: 12.5px; }
+.site-update-rollback { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--onslo-border); }
+.site-update-rollback .field-hint { margin: 0; }
 .site-update-card > .field-hint:last-child { margin: 0; }
 @media (max-width: 680px) { .site-update-head form, .site-update-head > .ui-btn { width: 100%; } .site-update-head .ui-btn { width: 100%; } }
 
