@@ -1,6 +1,6 @@
 <?php
 /**
- * The workspace toolbar: a long search bar, then Apps, Widgets (dashboard only) and the Pages menu.
+ * The workspace toolbar: Apps, Widgets (dashboard only) and the Pages menu. Search is in the top header.
  * Expects $user, $csrfToken, $icon (from the layout or the caller) and optional $toolbarWidgets, $toolbarPage.
  */
 $toolbarNavigation = new App\Services\NavigationService(app_db());
@@ -36,10 +36,7 @@ $toolbarWidgets ??= null;
 $toolbarPage ??= null;
 ?>
 <div class="workspace-toolbar">
-    <form class="workspace-search" method="get" action="/search" role="search">
-        <?= $toolbarIcon('search', 'workspace-search-icon') ?>
-        <input type="search" name="q" value="<?= e((string) ($query ?? '')) ?>" placeholder="Search apps, pages, docs, folders, events and messages" aria-label="Search your workspace" maxlength="100">
-    </form>
+    <?php // Search lives in the top header now (Ctrl+K). ?>
 
     <details class="toolbar-popover" data-toolbar-popover>
         <summary class="toolbar-button icon-tile-button" title="Apps" aria-label="Apps"><?= icon_tile('apps') ?></summary>

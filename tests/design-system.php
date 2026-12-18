@@ -47,6 +47,7 @@ $memberId = (int) $member['id'];
 $themes = new ThemeService($pdo);
 check($themes->forUser($memberId) === 'dark', 'New members default to the dark theme');
 $pdo->prepare("UPDATE user_preferences SET preferences_json = '{\"time_format\":\"24\"}' WHERE user_id = ?")->execute([$memberId]);
+App\Services\PreferenceService::flush();
 $themes->save($memberId, 'light');
 check($themes->forUser($memberId) === 'light', 'A saved light theme is remembered');
 $prefs = json_decode((string) $pdo->query('SELECT preferences_json FROM user_preferences WHERE user_id = ' . $memberId)->fetchColumn(), true);
@@ -54,6 +55,7 @@ check(is_array($prefs) && $prefs['theme'] === 'light' && $prefs['time_format'] =
 $themes->save($memberId, 'dark');
 check($themes->forUser($memberId) === 'dark', 'Switching back to dark is remembered');
 $pdo->prepare('DELETE FROM user_preferences WHERE user_id = ?')->execute([(int) $other['id']]);
+App\Services\PreferenceService::flush();
 $themes->save((int) $other['id'], 'light');
 check($themes->forUser((int) $other['id']) === 'light', 'A theme can be saved when the member has no preferences row yet');
 $threw = false;
@@ -64,6 +66,7 @@ try {
 }
 check($threw && $themes->forUser($memberId) === 'dark', 'Unknown themes are rejected');
 $pdo->prepare("UPDATE user_preferences SET preferences_json = '{\"theme\":\"neon\"}' WHERE user_id = ?")->execute([$memberId]);
+App\Services\PreferenceService::flush();
 check($themes->forUser($memberId) === 'dark', 'A corrupt stored theme falls back to dark');
 
 /* Dashboard statistics on a brand-new account: nothing is invented */

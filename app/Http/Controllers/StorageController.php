@@ -419,6 +419,7 @@ final class StorageController
             throw $exception;
         }
 
+        (new \App\Services\ActivityLogService($pdo))->record((int) $user['id'], 'onslo.storage', 'storage.folder.created', 'Created folder ' . $name, '/storage?' . http_build_query(['drive_id' => (int) $drive['id'], 'folder' => $name]));
         set_flash_message('success', 'Folder created.');
         redirect('/storage?drive_id=' . (int) $drive['id']);
     }
@@ -563,6 +564,7 @@ final class StorageController
             throw $exception;
         }
 
+        (new \App\Services\ActivityLogService($pdo))->record((int) $user['id'], 'onslo.storage', 'storage.file.uploaded', 'Uploaded ' . $upload['name'], '/storage?' . http_build_query(['drive_id' => (int) $drive['id'], 'folder' => $folderName]));
         set_flash_message('success', 'File uploaded.');
         redirect('/storage?folder=' . rawurlencode($folderName) . '&drive_id=' . (int) $drive['id']);
     }
@@ -1299,17 +1301,7 @@ final class StorageController
     /** @return list<string> what this user may do in one folder */
     private function folderPermissions(PDO $pdo, array $drive, int $userId, string $folderName): array
     {
-        $all = array_keys(self::FOLDER_PERMISSIONS);
-        $access = (string) ($drive['access_permission'] ?? '');
-        if ($access === 'owner') {
-            return $all;
-        }
-        $row = $this->folderPermissionRow($pdo, (int) $drive['id'], $folderName, $userId);
-        if ($row !== null) {
-            return $row;
-        }
-
-        return $access === 'write' ? $all : ($access === 'read' ? ['read', 'download'] : []);
+        return (new \App\Services\StorageFolderAccess($pdo))->permissions($drive, $userId, $folderName, array_keys(self::FOLDER_PERMISSIONS));
     }
 
     /** @return list<string> */
@@ -1326,20 +1318,7 @@ final class StorageController
     /** @return list<string>|null null when the member simply follows their drive access */
     private function folderPermissionRow(PDO $pdo, int $driveId, string $folderName, int $userId): ?array
     {
-        try {
-            $statement = $pdo->prepare(
-                'SELECT permissions FROM storage_folder_permissions WHERE drive_id = :drive_id AND folder_name = :folder_name AND user_id = :user_id'
-            );
-            $statement->execute(['drive_id' => $driveId, 'folder_name' => $folderName, 'user_id' => $userId]);
-            $value = $statement->fetchColumn();
-        } catch (PDOException) {
-            return null;
-        }
-        if (!is_string($value)) {
-            return null;
-        }
-
-        return array_values(array_intersect(array_keys(self::FOLDER_PERMISSIONS), explode(',', $value)));
+        return (new \App\Services\StorageFolderAccess($pdo))->override($driveId, $folderName, $userId, array_keys(self::FOLDER_PERMISSIONS));
     }
 
     private function hasFolderPermissionRow(PDO $pdo, int $driveId, string $folderName, int $userId): bool

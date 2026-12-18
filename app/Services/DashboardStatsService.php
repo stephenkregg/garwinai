@@ -272,6 +272,20 @@ final class DashboardStatsService
                 'href' => '/team',
             ]);
 
+        // Anything an app logged through the shared ActivityLogService.
+        $registry = new \App\Platform\AppRegistry();
+        foreach ((new ActivityLogService($this->pdo))->recent($userId, $limit) as $event) {
+            $app = $registry->get($event['app_id']);
+            $items[] = [
+                'time' => $event['created_at'],
+                'text' => $event['subject'],
+                'meta' => $app['name'] ?? 'ONSLO',
+                'icon' => $app['icon'] ?? 'activity',
+                'accent' => 'green',
+                'href' => $event['link'] ?? ($app['route'] ?? '/dashboard'),
+            ];
+        }
+
         usort($items, static fn (array $a, array $b): int => strcmp($b['time'], $a['time']));
 
         return array_slice($items, 0, $limit);

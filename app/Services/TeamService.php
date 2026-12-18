@@ -284,6 +284,9 @@ final class TeamService
             }
             throw $exception;
         }
+        if ($invitedUserId !== false) {
+            $this->notifySafely((int) $invitedUserId, 'You\'re invited to join ' . $this->displayName($hostUserId) . '\'s team', 'Open Team to accept or decline.', '/team', $hostUserId);
+        }
     }
 
         public function createPhoneInvitation(int $hostUserId, string $phone): string
@@ -466,6 +469,26 @@ final class TeamService
             }
             throw $exception;
         }
+        $this->notifySafely((int) $hostUserId, $this->displayName($userId) . ' joined your team', 'They accepted your invitation.', '/team', $userId);
+    }
+
+    /** Team notifications never block the team change itself. */
+    private function notifySafely(int $userId, string $title, string $body, string $link, ?int $senderId): void
+    {
+        try {
+            (new UserNotificationService($this->pdo))->notify($userId, 'team', $title, $body, $link, $senderId);
+        } catch (\Throwable) {
+            // Before the platform database update, or notifications unavailable: the team change still stands.
+        }
+    }
+
+    private function displayName(int $userId): string
+    {
+        $statement = $this->pdo->prepare('SELECT first_name, last_name FROM users WHERE id = :id');
+        $statement->execute(['id' => $userId]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($row) ? trim($row['first_name'] . ' ' . $row['last_name']) : 'A member';
     }
 
     public function cancelInvitation(int $hostUserId, int $invitationId): bool

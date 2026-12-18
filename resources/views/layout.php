@@ -28,11 +28,16 @@ $icon = static fn (string $name): string => '<svg class="nav-icon" viewBox="0 0 
 $isActive = static fn (string $href): bool => $currentPath === $href || str_starts_with($currentPath, rtrim($href, '/') . '/');
 
 $navigation = (new App\Services\NavigationService(app_db()))->forUser($user);
+// The platform shell reads every app from the AppRegistry: sidebar, app navigation, breadcrumbs.
+$platformRegistry ??= new App\Platform\AppRegistry(app_db());
+$currentApp = $platformRegistry->forPath($currentPath);
+$shellPreferences = new App\Services\PreferenceService(app_db());
+$sidebarCollapsed = (bool) $shellPreferences->get((int) $user['id'], 'shell.sidebar_collapsed', false);
 
 /** One primary navigation destination: icon + label, with optional pin and expand controls. */
 $navRow = static function (string $href, string $label, string $iconName, ?string $pinKey = null, ?string $treeId = null, bool $active = false, ?string $tileColor = null) use ($icon, $navigation, $csrfToken, $currentUri): string {
     $html = '<div class="nav-row">';
-    $html .= '<a class="nav-link' . ($active ? ' active' : '') . '" href="' . e($href) . '" title="' . e($label) . '"' . ($active ? ' aria-current="page"' : '') . '>'
+    $html .= '<a class="nav-link' . ($active ? ' active' : '') . '" href="' . e($href) . '" aria-label="' . e($label) . '" data-tooltip="' . e($label) . '" data-tooltip-pos="right"' . ($active ? ' aria-current="page"' : '') . '>'
         . icon_tile($iconName, 'sm', $tileColor) . '<span class="nav-text">' . e($label) . '</span></a>';
     if ($treeId !== null) {
         $html .= '<button class="nav-expand" type="button" data-tree-toggle aria-expanded="true" aria-controls="' . e($treeId) . '" aria-label="Show or hide ' . e($label) . ' items">' . $icon('chevron') . '</button>';
@@ -63,83 +68,36 @@ $item = static function (string $key, ?bool $active = null) use ($navigation, $n
 };
 $modulePane = null;
 if ($navigation !== null) {
-    $moduleKey = match (true) {
-        str_starts_with($currentPath, '/messenger') => 'messenger',
-        $currentPath === '/calendar' => 'calendar',
-        $currentPath === '/storage' => 'storage',
-        in_array($currentPath, ['/apps', '/appzone'], true) => 'apps',
-        $currentPath === '/appzone/app' && (int) ($appWindowMode ?? 1) === 2 => 'apps',
-        $currentPath === '/help' || str_starts_with($currentPath, '/help/') => 'help',
-        in_array($currentPath, ['/settings', '/billing', '/profile'], true) => 'settings',
-        $currentPath === '/team' => 'team',
-        $currentPath === '/wordbase' => 'wordbase',
-        $currentPath === '/spreadsheets' => 'spreadsheets',
-        $currentPath === '/codebase' => 'codebase',
-        $currentPath === '/developer' => 'developer',
-        $user['is_admin'] && str_starts_with($currentPath, '/admin') => 'admin',
-        default => 'assistant',
-    };
-    $modulePaneConfig = [
-        'assistant' => ['label' => 'Assistant', 'icon' => 'robot', 'links' => [
-            ['label' => 'New chat', 'href' => '/assistant', 'icon' => 'robot'],
-            ['label' => 'Recent queries', 'href' => '/assistant#assistant-history', 'icon' => 'robot'],
-            ['label' => 'Project folders', 'href' => '/assistant#assistant-projects', 'icon' => 'folder'],
-        ]],
-        'messenger' => ['label' => 'Messenger', 'icon' => 'mail-new', 'links' => [
-            ['label' => 'Unread', 'href' => '/messenger?view=new', 'icon' => 'mail-new', 'count' => $navigation['messageCounts']['new']],
-            ['label' => 'Read', 'href' => '/messenger?view=read', 'icon' => 'mail-read', 'count' => $navigation['messageCounts']['read']],
-            ['label' => 'Important', 'href' => '/messenger?view=priority', 'icon' => 'priority', 'count' => $navigation['messageCounts']['priority']],
-            ['label' => 'Sent', 'href' => '/messenger?view=sent', 'icon' => 'mail-read', 'count' => $navigation['messageCounts']['sent']],
-            ['label' => 'Trash', 'href' => '/messenger?view=trash', 'icon' => 'trash', 'count' => $navigation['messageCounts']['trash']],
-            ['label' => 'Compose', 'href' => '/messenger/compose', 'icon' => 'compose'],
-        ]],
-        'calendar' => ['label' => 'Calander', 'icon' => 'calendar', 'links' => [
-            ['label' => 'Calendar view', 'href' => '/calendar', 'icon' => 'calendar'],
-            ['label' => 'Add event', 'href' => '/calendar#event-form', 'icon' => 'calendar'],
-        ]],
-        'apps' => ['label' => 'Apps', 'icon' => 'apps', 'links' => [
-            ['label' => 'AppZone', 'href' => '/appzone', 'icon' => 'appzone'],
-        ]],
-        'storage' => ['label' => 'Storage', 'icon' => 'storage', 'links' => [
-            ['label' => 'My Drive', 'href' => '/storage', 'icon' => 'drive'],
-            ['label' => 'Create folder', 'href' => '/storage#new-folder-name', 'icon' => 'folder'],
-        ]],
-        'help' => ['label' => 'Help', 'icon' => 'help', 'links' => [
-            ['label' => 'Documentation', 'href' => '/help#documentation', 'icon' => 'pages'],
-            ['label' => 'Contact support', 'href' => '/help/tickets#new', 'icon' => 'headset'],
-            ['label' => 'My tickets', 'href' => '/help/tickets#my-tickets', 'icon' => 'mail-read'],
-        ]],
-        'settings' => ['label' => 'Settings', 'icon' => 'gear', 'links' => [
-            ['label' => 'Workspace settings', 'href' => '/settings', 'icon' => 'gear'],
-            ['label' => 'Billing', 'href' => '/billing', 'icon' => 'billing'],
-            ['label' => 'Account profile', 'href' => '/profile', 'icon' => 'users'],
-        ]],
-        'team' => ['label' => 'Team', 'icon' => 'team', 'links' => [
-            [
-                'label' => 'Team Members',
-                'href' => '/team',
-                'icon' => 'team',
-                'count' => '(' . ($teamSummary['memberCount'] ?? 0) . '/' . ($teamSummary['seatLimit'] ?? 0) . ')',
-            ],
-        ]],
-        'appzone' => ['label' => 'AppZone', 'icon' => 'appzone', 'links' => [
-            ['label' => 'Browse apps', 'href' => '/appzone', 'icon' => 'appzone'],
-            ['label' => 'Your apps', 'href' => '/apps', 'icon' => 'apps'],
-        ]],
-        'wordbase' => ['label' => 'Wordbase', 'icon' => 'wordbase', 'links' => [
-            ['label' => 'Documents', 'href' => '/wordbase', 'icon' => 'wordbase'],
-            ['label' => 'Notes', 'href' => '/wordbase?view=notes', 'icon' => 'note'],
-        ]],
-        'spreadsheets' => ['label' => 'Spreadsheets', 'icon' => 'spreadsheets', 'links' => [
-            ['label' => 'Open Spreadsheets', 'href' => '/spreadsheets', 'icon' => 'spreadsheets'],
-        ]],
-        'codebase' => ['label' => 'Codebase', 'icon' => 'codebase', 'links' => [
-            ['label' => 'Open Codebase', 'href' => '/codebase', 'icon' => 'codebase'],
-        ]],
-        'developer' => ['label' => 'Developer', 'icon' => 'developer', 'links' => [
-            ['label' => 'Developer tools', 'href' => '/developer', 'icon' => 'developer'],
-        ]],
+    $moduleKey = $currentApp['key'] ?? null;
+    // AppZone shows your My Apps list beside the store; installed apps in "window" mode do too.
+    if ($currentPath === '/appzone' || ($currentPath === '/appzone/app' && (int) ($appWindowMode ?? 1) === 2)) {
+        $moduleKey = 'apps';
+    }
+    $paneCounts = [
+        'messages.new' => $navigation['messageCounts']['new'],
+        'messages.read' => $navigation['messageCounts']['read'],
+        'messages.priority' => $navigation['messageCounts']['priority'],
+        'messages.sent' => $navigation['messageCounts']['sent'],
+        'messages.trash' => $navigation['messageCounts']['trash'],
+        'team.members' => '(' . ($teamSummary['memberCount'] ?? 0) . '/' . ($teamSummary['seatLimit'] ?? 0) . ')',
     ];
+    $modulePaneConfig = [];
+    foreach ($platformRegistry->all() as $registryApp) {
+        if (!is_array($registryApp['module'])) {
+            continue; // This app fills the window itself.
+        }
+        $links = [];
+        foreach ($registryApp['module'] as $link) {
+            if (isset($link['count'])) {
+                $link['count'] = $paneCounts[$link['count']] ?? null;
+            }
+            $links[] = $link;
+        }
+        if ($registryApp['settings'] !== null) {
+            $links[] = ['label' => $registryApp['name'] . ' settings', 'href' => $registryApp['settings'], 'icon' => 'settings'];
+        }
+        $modulePaneConfig[$registryApp['key']] = ['label' => $registryApp['name'], 'icon' => $registryApp['icon'], 'links' => $links];
+    }
     if ($moduleKey === 'admin') {
         $adminSection = match (true) {
             $currentPath === '/admin' => (string) ($_GET['section'] ?? 'overview'),
@@ -159,7 +117,7 @@ if ($navigation !== null) {
         }
         $modulePaneConfig['admin'] = ['label' => 'Super Admin', 'icon' => 'lock', 'links' => $adminLinks];
     }
-    $modulePane = $modulePaneConfig[$moduleKey] ?? $modulePaneConfig['assistant'];
+    $modulePane = $moduleKey !== null ? ($modulePaneConfig[$moduleKey] ?? null) : null;
     if ($moduleKey === 'apps') {
         $installedLinks = [];
         $modulePane['label'] = 'My Apps';
@@ -193,48 +151,24 @@ if ($navigation !== null) {
     }
 }
 ?>
-    <div class="app-shell<?= $modulePane !== null ? ' has-module-pane' : '' ?><?= (int) ($appWindowMode ?? 0) === 3 ? ' is-app-fullscreen' : '' ?>" data-app-shell>
+    <div class="app-shell<?= $sidebarCollapsed ? ' sidebar-collapsed' : '' ?><?= $modulePane !== null ? ' has-module-pane' : '' ?><?= (int) ($appWindowMode ?? 0) === 3 ? ' is-app-fullscreen' : '' ?>" data-app-shell data-sidebar-collapsed="<?= $sidebarCollapsed ? 'true' : 'false' ?>" data-csrf="<?= e($csrfToken) ?>">
         <aside class="sidebar" id="app-sidebar" aria-label="Main navigation">
             <div class="sidebar-head">
                 <a class="brand sidebar-brand" href="/assistant" aria-label="ONSLO AI home"><img src="/assets/images/logo.png?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/images/logo.png') ?>" alt=""></a>
                 <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse the sidebar to icons" title="Collapse to icons"><?= $icon('sidebar') ?></button>
             </div>
-            <div class="sidebar-create">
-                <?php require __DIR__ . '/partials/create-menu.php'; ?>
-            </div>
-            <nav class="sidebar-nav">
-                    <?= $navRow('/assistant', 'Assistant', 'robot', null, null, $isActive('/assistant')) ?>
-                    <?= $navRow('/messenger', 'Messenger', 'mail-new', null, null, $isActive('/messenger')) ?>
-                    <?= $navRow('/calendar', 'Calander', 'calendar', null, null, $isActive('/calendar')) ?>
-                    <?= $navRow('/apps', 'Apps', 'apps', null, null, $isActive('/apps') || $currentPath === '/appzone') ?>
-                    <?= $navRow('/storage', 'Storage', 'storage', null, null, $isActive('/storage')) ?>
-                    <?= $item('team') ?>
-                    <?php if ($user['is_admin']): ?>
-                        <?= $navRow('/admin', 'Super Admin', 'lock', null, null, $isActive('/admin')) ?>
+            <nav class="sidebar-nav" aria-label="Apps">
+                <?php foreach ($platformRegistry->sidebar($user) as $sidebarIndex => $sidebarApp): ?>
+                    <?php if (!$platformRegistry->isTurnedOn((int) $user['id'], $sidebarApp)) { continue; } ?>
+                    <?php $sidebarActive = $currentApp !== null && $currentApp['id'] === $sidebarApp['id']; ?>
+                    <?= $sidebarApp['key'] === 'team'
+                        ? $item('team', $sidebarActive)
+                        : $navRow($sidebarApp['route'], $sidebarApp['name'], $sidebarApp['icon'], null, null, $sidebarActive) ?>
+                    <?php if ($sidebarApp['key'] === 'dashboard'): ?>
+                        <div class="sidebar-create"><?php require __DIR__ . '/partials/create-menu.php'; ?></div>
                     <?php endif; ?>
-                    <?= $navRow('/help', 'Help', 'help', null, null, $isActive('/help')) ?>
-                    <?= $navRow('/settings', 'Settings', 'gear', null, null, $isActive('/settings')) ?>
+                <?php endforeach; ?>
             </nav>
-            <div class="sidebar-footer">
-                <span class="avatar" title="<?= e($user['first_name'] . ' ' . $user['last_name']) ?>"><?= e(mb_strtoupper(mb_substr($user['first_name'], 0, 1))) ?></span>
-                <div class="account-name">
-                    <strong><?= e($user['first_name'] . ' ' . $user['last_name']) ?></strong>
-                    <span><?= e($user['email']) ?></span>
-                </div>
-                <form method="post" action="/settings/theme" class="theme-toggle-form">
-                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                    <input type="hidden" name="theme" value="<?= $theme === 'dark' ? 'light' : 'dark' ?>">
-                    <input type="hidden" name="return" value="<?= e($currentUri) ?>">
-                    <button class="theme-toggle" type="submit" data-theme-toggle data-csrf="<?= e($csrfToken) ?>" aria-pressed="<?= $theme === 'light' ? 'true' : 'false' ?>"
-                            aria-label="<?= $theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode' ?>" title="<?= $theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode' ?>">
-                        <?= App\View\Ui::icon('sun', 'theme-icon-dark') ?><?= App\View\Ui::icon('moon', 'theme-icon-light') ?>
-                    </button>
-                </form>
-                <form method="post" action="/logout">
-                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                    <button class="icon-button" type="submit" aria-label="Sign out" title="Sign out"><?= $icon('logout') ?></button>
-                </form>
-            </div>
             <div class="sidebar-resizer" data-sidebar-resizer role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0" title="Drag to resize. Double-click to reset."></div>
         </aside>
         <div class="sidebar-backdrop" data-sidebar-backdrop></div>
@@ -490,13 +424,83 @@ if ($navigation !== null) {
         <?php endif; ?>
 
         <main class="main-content" id="app-main-content">
-            <div class="main-pane-toolbar">
-                <button class="main-pane-toggle mobile-sidebar-toggle" type="button" data-sidebar-toggle aria-controls="app-sidebar" aria-expanded="false" aria-label="Open the menu" title="Menu"><?= $icon('sidebar') ?></button>
-                <?php if ($modulePane !== null): ?>
-                    <button class="main-pane-toggle mobile-module-toggle" type="button" data-module-pane-mobile-toggle aria-controls="app-module-pane" aria-expanded="false" aria-label="Open module navigation" title="Module navigation"><?= $icon('apps') ?></button>
-                <?php endif; ?>
-                <button class="main-pane-toggle" type="button" data-main-pane-toggle aria-controls="app-main-content" aria-expanded="true" aria-label="Minimize main window" title="Minimize main window"><?= $icon('sidebar') ?></button>
-            </div>
+            <?php
+            $shell = new App\Platform\ShellContext(app_db());
+            $shellPlan = $shell->planName((int) $user['id']);
+            $shellUnread = !isset($_SESSION['remote_view']) ? $shell->unreadNotifications((int) $user['id']) : 0;
+            $shellMessages = (int) ($navigation['messageCounts']['new'] ?? 0);
+            $shellName = trim($user['first_name'] . ' ' . $user['last_name']);
+            ?>
+            <header class="app-header" data-app-header>
+                <div class="app-header-start">
+                    <button class="main-pane-toggle mobile-sidebar-toggle" type="button" data-sidebar-toggle aria-controls="app-sidebar" aria-expanded="false" aria-label="Open the menu" title="Menu"><?= $icon('menu') ?></button>
+                    <?php if ($modulePane !== null): ?>
+                        <button class="main-pane-toggle mobile-module-toggle" type="button" data-module-pane-mobile-toggle aria-controls="app-module-pane" aria-expanded="false" aria-label="Open <?= e($modulePane['label']) ?> navigation" title="<?= e($modulePane['label']) ?> navigation"><?= $icon('apps') ?></button>
+                    <?php endif; ?>
+                    <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+                        <ol>
+                            <?php foreach (App\Platform\ShellContext::breadcrumbs($currentApp, $title ?? null) as $crumb): ?>
+                                <li><?= $crumb['href'] !== null ? '<a href="' . e($crumb['href']) . '">' . e($crumb['label']) . '</a>' : '<span aria-current="page">' . e($crumb['label']) . '</span>' ?></li>
+                            <?php endforeach; ?>
+                        </ol>
+                    </nav>
+                </div>
+                <button class="app-search-trigger" type="button" data-command-open aria-haspopup="dialog" aria-label="Search ONSLO (Ctrl+K)">
+                    <?= App\View\Ui::icon('search') ?><span>Search ONSLO</span><kbd data-shortcut-label>Ctrl K</kbd>
+                </button>
+                <div class="app-header-end">
+                    <a class="app-header-icon" href="/messenger?view=new" aria-label="Messages<?= $shellMessages > 0 ? ', ' . $shellMessages . ' unread' : '' ?>" data-tooltip="Messages" data-tooltip-pos="bottom">
+                        <?= App\View\Ui::icon('messenger') ?><?php if ($shellMessages > 0): ?><span class="app-header-badge"><?= $shellMessages > 99 ? '99+' : $shellMessages ?></span><?php endif; ?>
+                    </a>
+                    <div class="app-notifications" data-notifications>
+                        <button class="app-header-icon" type="button" data-notifications-toggle aria-expanded="false" aria-controls="app-notifications-panel" aria-label="Notifications<?= $shellUnread > 0 ? ', ' . $shellUnread . ' unread' : '' ?>" data-tooltip="Notifications" data-tooltip-pos="bottom">
+                            <?= App\View\Ui::icon('bell') ?><span class="app-header-badge" data-notifications-count<?= $shellUnread === 0 ? ' hidden' : '' ?>><?= $shellUnread > 99 ? '99+' : $shellUnread ?></span>
+                        </button>
+                        <section class="app-notifications-panel" id="app-notifications-panel" aria-label="Notifications" hidden>
+                            <header class="app-notifications-head">
+                                <h2>Notifications</h2>
+                                <button class="ui-link" type="button" data-notifications-read-all>Mark all as read</button>
+                            </header>
+                            <div class="app-notifications-list" data-notifications-list aria-live="polite"><?= App\View\Ui::skeleton('list', 3) ?></div>
+                            <footer class="app-notifications-foot"><a class="ui-link" href="/notifications">See all notifications</a><a class="ui-link" href="/notifications#preferences">Preferences</a></footer>
+                        </section>
+                    </div>
+                    <form method="post" action="/settings/theme" class="theme-toggle-form">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <input type="hidden" name="theme" value="<?= $theme === 'dark' ? 'light' : 'dark' ?>">
+                        <input type="hidden" name="return" value="<?= e($currentUri) ?>">
+                        <button class="app-header-icon theme-toggle" type="submit" data-theme-toggle data-csrf="<?= e($csrfToken) ?>" aria-pressed="<?= $theme === 'light' ? 'true' : 'false' ?>"
+                                aria-label="<?= $theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode' ?>" data-tooltip="Theme" data-tooltip-pos="bottom">
+                            <?= App\View\Ui::icon('sun', 'theme-icon-dark') ?><?= App\View\Ui::icon('moon', 'theme-icon-light') ?>
+                        </button>
+                    </form>
+                    <div class="ui-dropdown app-account" data-ui-dropdown>
+                        <button class="app-account-trigger" type="button" data-ui-dropdown-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="app-account-menu">
+                            <?= App\View\Ui::avatar((int) $user['id'], $shellName, 'sm') ?>
+                            <span class="app-account-text"><strong><?= e($shellName) ?></strong><?php if ($shellPlan !== null): ?><small><?= e($shellPlan) ?> plan</small><?php endif; ?></span>
+                            <?= App\View\Ui::icon('down', 'ui-icon-sm') ?>
+                        </button>
+                        <div class="ui-dropdown__menu app-account-menu" id="app-account-menu" role="menu" hidden>
+                            <div class="app-account-card">
+                                <?= App\View\Ui::avatar((int) $user['id'], $shellName, 'lg') ?>
+                                <div><strong><?= e($shellName) ?></strong><span><?= e($user['email']) ?></span><span>ID <?= e($user['user_id']) ?><?= $shellPlan !== null ? ' · ' . e($shellPlan) . ' plan' : '' ?></span></div>
+                            </div>
+                            <div class="ui-dropdown__divider" role="separator"></div>
+                            <a class="ui-dropdown__item" role="menuitem" href="/profile"><?= App\View\Ui::icon('users') ?><span>Account profile</span></a>
+                            <a class="ui-dropdown__item" role="menuitem" href="/settings"><?= App\View\Ui::icon('settings') ?><span>Settings</span></a>
+                            <a class="ui-dropdown__item" role="menuitem" href="/notifications"><?= App\View\Ui::icon('bell') ?><span>Notifications</span></a>
+                            <a class="ui-dropdown__item" role="menuitem" href="/billing"><?= App\View\Ui::icon('billing') ?><span>Billing and plan</span></a>
+                            <a class="ui-dropdown__item" role="menuitem" href="/help"><?= App\View\Ui::icon('help') ?><span>Help</span></a>
+                            <div class="ui-dropdown__divider" role="separator"></div>
+                            <form method="post" action="/logout">
+                                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                                <button class="ui-dropdown__item" role="menuitem" type="submit"><?= App\View\Ui::icon('logout') ?><span>Sign out</span></button>
+                            </form>
+                        </div>
+                    </div>
+                    <button class="main-pane-toggle" type="button" data-main-pane-toggle aria-controls="app-main-content" aria-expanded="true" aria-label="Minimize main window" title="Minimize main window"><?= $icon('sidebar') ?></button>
+                </div>
+            </header>
             <?php $shellFlash = isset($flashMessage) ? null : take_flash_message(); ?>
             <div class="workspace"><?php if ($shellFlash !== null): ?><div class="admin-alert <?= e($shellFlash['type']) ?>" role="status"><?= e($shellFlash['message']) ?></div><?php endif; ?><?= $content ?></div>
         </main>
@@ -564,6 +568,7 @@ if ($navigation !== null) {
 <?php endif; ?>
 <?php if ($user !== null): ?>
     <script src="/assets/js/ui.js?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/js/ui.js') ?>" defer></script>
+    <script src="/assets/js/platform.js?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/js/platform.js') ?>" defer></script>
     <script src="/assets/js/shell.js?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/js/shell.js') ?>" defer></script>
 <?php endif; ?>
 <?php $remoteViewing = isset($_SESSION['remote_view']) && is_array($_SESSION['remote_view']) ? $_SESSION['remote_view'] : null; ?>
@@ -576,7 +581,21 @@ if ($navigation !== null) {
         </form>
     </div>
 <?php endif; ?>
-<?php $notices = $user !== null && $remoteViewing === null ? (new App\Services\UserNotificationService(app_db()))->unread((int) $user['id']) : []; ?>
+<?php if ($user !== null): ?>
+    <dialog class="command-palette" id="command-palette" aria-label="Search ONSLO" data-command-palette>
+        <form class="command-palette-form" method="get" action="/search" role="search">
+            <?= App\View\Ui::icon('search') ?>
+            <input class="command-palette-input" type="search" name="q" placeholder="Search apps, files, members, conversations, docs and events…" autocomplete="off" spellcheck="false"
+                   role="combobox" aria-expanded="false" aria-controls="command-palette-results" aria-autocomplete="list" aria-label="Search ONSLO" data-command-input>
+            <kbd>Esc</kbd>
+        </form>
+        <div class="command-palette-results" id="command-palette-results" role="listbox" aria-label="Results" data-command-results>
+            <p class="command-palette-hint">Type at least 2 letters. Use ↑ ↓ to move, Enter to open.</p>
+        </div>
+        <footer class="command-palette-foot"><span><kbd>↵</kbd> open</span><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Esc</kbd> close</span><a class="ui-link" href="/search" data-command-all>See all results</a></footer>
+    </dialog>
+<?php endif; ?>
+<?php $notices = $user !== null && $remoteViewing === null ? (new App\Services\UserNotificationService(app_db()))->popups((int) $user['id']) : []; ?>
 <?php if ($notices !== []): ?>
     <div class="notice-stack" role="region" aria-label="Notices">
         <?php foreach ($notices as $notice): ?>

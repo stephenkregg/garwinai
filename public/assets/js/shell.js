@@ -29,6 +29,10 @@
     const state = Object.assign({
         collapsed: false, width: DEFAULT_WIDTH, moduleCollapsed: false, mainCollapsed: false, closed: [],
     }, load());
+    // The account's saved choice (rendered by the server) wins over this browser's copy.
+    if (shell.dataset.sidebarCollapsed === 'true' || shell.dataset.sidebarCollapsed === 'false') {
+        state.collapsed = shell.dataset.sidebarCollapsed === 'true';
+    }
     if (!Array.isArray(state.closed)) {
         state.closed = [];
     }

@@ -173,17 +173,6 @@ final class AuthController
     }
 
     /** Marks a pop-up notice as read (the OK button on admin messages). */
-    public function dismissNotification(): void
-    {
-        $user = current_user();
-        if ($user === null || !$this->validateCsrf()) {
-            return;
-        }
-        (new \App\Services\UserNotificationService(app_db()))->markRead((int) $user['id'], (int) ($_POST['id'] ?? 0));
-        $back = (string) ($_POST['return'] ?? '/assistant');
-        redirect(str_starts_with($back, '/') && !str_starts_with($back, '//') ? $back : '/assistant');
-    }
-
     public function logout(): void
     {
         if (!$this->validateCsrf()) {

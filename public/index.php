@@ -169,7 +169,14 @@ $router->get('/apps/settings', [$apps, 'settings']);
 $router->post('/menu-links/save', [$apps, 'saveMenuLink']);
 $router->post('/menu-links/move', [$apps, 'moveMenuLink']);
 $router->post('/menu-links/delete', [$apps, 'deleteMenuLink']);
-$router->get('/search', [$apps, 'search']);
+$platform = new App\Http\Controllers\PlatformController();
+$router->get('/search', [$platform, 'search']);
+$router->get('/search/api', [$platform, 'searchApi']);
+$router->get('/notifications', [$platform, 'notifications']);
+$router->get('/notifications/api', [$platform, 'notificationsApi']);
+$router->post('/notifications/read-all', [$platform, 'markAllRead']);
+$router->post('/notifications/preferences', [$platform, 'savePreferences']);
+$router->post('/preferences/shell', [$platform, 'saveShellPreferences']);
 $router->get('/profile', [$navigation, 'profile']);
 $router->get('/help', [$navigation, 'help']);
 $router->get('/help/tickets', [$support, 'index']);
@@ -205,7 +212,7 @@ $router->post('/admin/tickets/status', [$admin, 'setTicketStatus']);
 $router->post('/admin/tickets/autopilot', [$admin, 'setTicketAutopilot']);
 $router->post('/admin/members/delete', [$admin, 'deleteMember']);
 $router->post('/admin/members/message', [$admin, 'messageMember']);
-$router->post('/notifications/read', [$auth, 'dismissNotification']);
+$router->post('/notifications/read', [$platform, 'markRead']);
 $router->post('/admin/update', [$admin, 'startUpdate']);
 $router->post('/admin/publish', [$admin, 'publishBuilder']);
 $router->post('/admin/publish/rollback', [$admin, 'rollbackPublish']);
@@ -264,6 +271,13 @@ if (!$offlineAllowed && (new App\Services\SiteStatusService(app_db(), dirname(__
         require dirname(__DIR__) . '/resources/views/offline.php';
         exit;
     }
+}
+
+// Every app's URLs are checked against the AppRegistry on the server before any controller runs,
+// so hiding a navigation item is never the only protection.
+$platformRegistry = new App\Platform\AppRegistry(app_db());
+if (is_string($path) && !(new App\Platform\AppGate($platformRegistry))->enforce(current_user(), $path, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'))) {
+    return;
 }
 
 if (is_string($path) && str_starts_with($path, '/appzone/run/') && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {

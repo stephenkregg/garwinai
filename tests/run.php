@@ -143,6 +143,7 @@ assertTrue(
         '032_financial_ledger.php',
         '033_storage_folder_permissions.php',
         '034_appzone_packages.php',
+        '035_platform_shell.php',
     ],
     'Foundation, admin, and workspace migrations must apply.'
 );
@@ -411,7 +412,7 @@ ob_start();
 $newAssistantHtml = (string) ob_get_clean();
 assertTrue(
     str_contains($newAssistantHtml, 'What can I help with?')
-        && str_contains($newAssistantHtml, 'title="Team"')
+        && str_contains($newAssistantHtml, 'aria-label="Team"')
         && !str_contains($newAssistantHtml, 'Pin Team to the top bar')
         && !str_contains($newAssistantHtml, 'has-module-pane')
         && !str_contains($newAssistantHtml, 'class="module-pane"'),
@@ -978,34 +979,49 @@ assertTrue(
         && str_contains($dashboardHtml, 'Notifications') && str_contains($dashboardHtml, 'Support'),
     'The dashboard must render its core widgets.'
 );
-preg_match('/<nav class="sidebar-nav">(.*?)<\/nav>/s', $dashboardHtml, $sidebarMatch);
+preg_match('/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s', $dashboardHtml, $sidebarMatch);
 $sidebarHtml = $sidebarMatch[1] ?? '';
+// The platform shell's sidebar (AppRegistry): Dashboard, New, Assistant, Messenger, Calendar, Apps,
+// AppZone, Developer (installed here), Storage, Team, Help, Settings. Admin only for admins.
 $sidebarItems = array_map(
-    static fn (string $label): bool => str_contains($sidebarHtml, 'title="' . $label . '"'),
-    ['Assistant', 'Messenger', 'Calander', 'Apps', 'Storage', 'Help', 'Settings']
+    static fn (string $label): bool => str_contains($sidebarHtml, 'aria-label="' . $label . '"'),
+    ['Dashboard', 'Assistant', 'Messenger', 'Calendar', 'Apps', 'AppZone', 'Developer', 'Storage', 'Help', 'Settings']
 );
 assertTrue(
     $sidebarHtml !== ''
         && !in_array(false, $sidebarItems, true)
-        && substr_count($sidebarHtml, 'class="nav-link') === 8
-        && preg_match('/title="Team [0-9]+\/[0-9]+"/', $sidebarHtml) === 1
+        && substr_count($sidebarHtml, 'class="nav-link') === 11
+        && !str_contains($sidebarHtml, 'aria-label="Admin"')
+        && preg_match('/aria-label="Team [0-9]+\/[0-9]+"/', $sidebarHtml) === 1
         && !str_contains($sidebarHtml, 'data-nav-group')
         && !str_contains($sidebarHtml, 'data-nav-tree')
         && str_contains($dashboardHtml, 'sidebar-create'),
     'Paid Hosts must see the Team link alongside the fixed, non-expandable workspace destinations.'
 );
 assertTrue(
-    str_contains($dashboardHtml, '<aside class="module-pane ')
-        && str_contains($dashboardHtml, '<h2>Assistant</h2>')
-        && str_contains($dashboardHtml, 'data-module-pane-toggle')
-        && str_contains($dashboardHtml, 'data-main-pane-toggle')
-        && str_contains($dashboardHtml, 'data-pane-key="module"'),
-    'The workspace must render a titled module pane with minimize and resize controls for all three windows.'
+    !str_contains($dashboardHtml, '<aside class="module-pane ') && str_contains($dashboardHtml, 'data-main-pane-toggle')
+        && str_contains($dashboardHtml, 'data-app-header') && str_contains($dashboardHtml, 'data-command-palette'),
+    'The dashboard fills the window (no app pane) under the shared header with Ctrl+K search.'
 );
 $_GET = ['view' => 'sent'];
+$dashboardRequestUri = $_SERVER['REQUEST_URI'] ?? null;
+$_SERVER['REQUEST_URI'] = '/messenger?view=sent';
 ob_start();
 (new App\Http\Controllers\MessengerController())->index();
 $sentMailboxHtml = (string) ob_get_clean();
+assertTrue(
+    str_contains($sentMailboxHtml, '<aside class="module-pane ')
+        && str_contains($sentMailboxHtml, '<h2>Messenger</h2>')
+        && str_contains($sentMailboxHtml, 'data-module-pane-toggle')
+        && str_contains($sentMailboxHtml, 'data-main-pane-toggle')
+        && str_contains($sentMailboxHtml, 'data-pane-key="module"'),
+    'Apps with their own navigation render a titled module pane with minimize and resize controls for all three windows.'
+);
+if ($dashboardRequestUri === null) {
+    unset($_SERVER['REQUEST_URI']);
+} else {
+    $_SERVER['REQUEST_URI'] = $dashboardRequestUri;
+}
 assertTrue(
     str_contains($sentMailboxHtml, 'Sent messages') && str_contains($sentMailboxHtml, 'Trash')
         && str_contains($sentMailboxHtml, 'Empty trash') === false,
@@ -1080,9 +1096,9 @@ assertTrue(
     'Older dashboards must gain Notify where Weather was (Weather moves to the end) and the Welcome widget on top.'
 );
 assertTrue(
-    str_contains($dashboardHtml, 'workspace-search') && str_contains($dashboardHtml, 'Your apps')
+    str_contains($dashboardHtml, 'data-command-open') && str_contains($dashboardHtml, 'Your apps')
         && str_contains($dashboardHtml, 'data-widget-gallery') && str_contains($dashboardHtml, 'Add a page'),
-    'The dashboard must show the search bar and the Apps, Widgets and Pages menus.'
+    'The dashboard must show search (in the header) and the Apps, Widgets and Pages menus.'
 );
 
 // Pages: create, save, duplicate, delete; content is checked per type.

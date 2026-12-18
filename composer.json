@@ -23,6 +23,7 @@
   "scripts": {
     "migrate": "php bin/console migrate",
     "test": "php tests/run.php",
-    "test:design": "php tests/design-system.php"
+    "test:design": "php tests/design-system.php",
+    "test:platform": "php tests/platform.php"
   }
 }

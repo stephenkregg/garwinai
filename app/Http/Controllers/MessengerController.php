@@ -192,6 +192,19 @@ final class MessengerController
             'is_priority' => $priority ? 1 : 0,
             'created_at' => gmdate('Y-m-d H:i:s'),
         ]);
+        $messageId = (int) app_db()->lastInsertId();
+        try {
+            (new \App\Services\UserNotificationService(app_db()))->notify(
+                (int) $recipientId,
+                'messages',
+                ($priority ? 'Important message from ' : 'New message from ') . trim($user['first_name'] . ' ' . $user['last_name']),
+                $subject,
+                '/messenger/message?id=' . $messageId,
+                (int) $user['id']
+            );
+        } catch (\Throwable) {
+            // The message is sent even if the notification can't be saved.
+        }
 
         set_flash_message('success', 'Message sent to ' . $to . '.');
         redirect('/messenger');
