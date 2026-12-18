@@ -32,6 +32,7 @@ final class AdminController
         'legal' => 'Terms & Privacy',
         'security' => 'Security',
         'website' => 'Website',
+        'update' => 'Update Live Site',
         'demo-users' => 'Demo Data',
     ];
 
@@ -533,7 +534,7 @@ final class AdminController
         redirect('/admin?section=overview');
     }
 
-    /** Settings → Update (on builder.onsloai.com): copies the builder's code to www.onsloai.com. Super Admin + PIN. */
+    /** Admin → Settings → Update Live Site (on builder.onsloai.com): copies the builder's code to www.onsloai.com. Super Admin + PIN. */
     public function publishBuilder(): void
     {
         $admin = $this->requireAdmin();
@@ -553,10 +554,10 @@ final class AdminController
         } catch (InvalidArgumentException | RuntimeException $exception) {
             set_flash_message('error', $exception->getMessage());
         }
-        redirect('/settings#site-update');
+        redirect('/admin/settings?tab=update');
     }
 
-    /** Settings → Roll back: restores the live files saved by the last Update. Super Admin + PIN. */
+    /** Admin → Settings → Update Live Site → Roll back: restores the live files saved by the last Update. Super Admin + PIN. */
     public function rollbackPublish(): void
     {
         $admin = $this->requireAdmin();
@@ -571,7 +572,7 @@ final class AdminController
         } catch (InvalidArgumentException | RuntimeException $exception) {
             set_flash_message('error', $exception->getMessage());
         }
-        redirect('/settings#site-update');
+        redirect('/admin/settings?tab=update');
     }
 
     public function runTerminal(): void
@@ -675,6 +676,8 @@ final class AdminController
             'settingsTabs' => self::SETTINGS_TABS,
             'groupInfo' => $this->settingsGroupInfo($tab),
             'pinIsSet' => (new \App\Services\AdminPinService(app_db()))->isSet(),
+            // Comparing the two sites reads every code file, so only on this tab.
+            'publish' => $tab === 'update' ? \App\Services\SitePublishService::fromEnv(dirname(__DIR__, 3))->status() : null,
             'flashMessage' => take_flash_message(),
         ]);
     }

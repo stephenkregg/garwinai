@@ -7,7 +7,7 @@ ONSLO runs as two copies on the same GoDaddy hosting account:
 | **builder.onsloai.com** | its own folder, e.g. `~/builder.onsloai.com` | Where new work goes first, so you can try it. |
 | **www.onsloai.com** | `~/public_html` | The live site members use. |
 
-**Settings → Update** on the builder site copies the builder's code into the live site's folder.
+**Admin → Settings → Update Live Site** on the builder site (Super Admins only) copies the builder's code into the live site's folder.
 No GitHub is involved (`app/Services/SitePublishService.php`).
 
 ## What Update does
@@ -52,12 +52,12 @@ and press **Fix** on "database updates".
    php bin/console admin:bootstrap
    ```
 
-6. **Sign in** to builder.onsloai.com, set your **Admin PIN** on **Super Admin → Terminal**, then
-   open **Settings**. The **Update the live site** card lists the files that differ.
+6. **Sign in** to builder.onsloai.com, set your **Admin PIN** (Admin → Settings → Security), then
+   open **Admin → Settings → Update Live Site**. It lists the files that differ from the live site.
 
 ## Everyday flow
 
 1. Put new code on builder.onsloai.com (upload a new zip into the builder folder).
 2. Check it there.
-3. Go to **Settings → Update** on the builder site. www.onsloai.com changes right away.
-4. If something looks wrong, press **Roll back** in the same card.
+3. Go to **Admin → Settings → Update Live Site** on the builder site (Super Admins only). www.onsloai.com changes right away.
+4. If something looks wrong, press **Roll back** on the same tab.

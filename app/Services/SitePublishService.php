@@ -8,7 +8,7 @@ use App\Support\Env;
 use RuntimeException;
 
 /**
- * Settings → Update on builder.onsloai.com: copies the builder site's code into the live site's
+ * Admin → Settings → Update Live Site on builder.onsloai.com: copies the builder site's code into the live site's
  * folder (www.onsloai.com) on the same hosting account. No GitHub involved.
  *
  * Only code is copied (see PUBLISHED); the live site's .env, database (var/), member uploads,
