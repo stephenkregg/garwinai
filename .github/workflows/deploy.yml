@@ -1,6 +1,12 @@
 # Deploys ONSLO AI to GoDaddy cPanel hosting over SSH (rsync/SFTP). No FTP is used.
 #
-# Runs on every push to main (and can be started by hand from the Actions tab, or by
+# Two sites, one hosting account:
+#   main    -> www.onsloai.com      (folder: DEPLOY_DIR, default public_html/)
+#   builder -> builder.onsloai.com  (folder: BUILDER_DEPLOY_DIR; skipped until that variable is set)
+# Settings -> Update merges builder into main and moves builder to the same commit, so both
+# pushes land here and both sites end up on identical code. See docs/builder-and-update.md.
+#
+# Runs on every push to main or builder (and can be started by hand from the Actions tab, or by
 # the Update button in Admin -> System Overview). It installs Composer packages on
 # GitHub's servers, then uploads only the files that changed since the last deploy.
 #
@@ -26,16 +32,18 @@ name: Deploy to GoDaddy
 
 on:
   push:
-    branches: [main]
+    branches: [main, builder]
   workflow_dispatch:
 
 concurrency:
-  group: deploy-godaddy
+  group: deploy-godaddy-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # The builder site only deploys once its folder is configured.
+    if: github.ref_name == 'main' || (github.ref_name == 'builder' && vars.BUILDER_DEPLOY_DIR != '')
     steps:
       - name: Get the code
         uses: actions/checkout@v4
@@ -101,14 +109,24 @@ jobs:
           install -d -m 700 ~/.ssh
           umask 077
           printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          # Check the key can be read before connecting, so a bad paste gets a clear message.
+          if ! grep -q -- '-----BEGIN' ~/.ssh/deploy_key; then
+            echo "::error::SSH_PRIVATE_KEY does not look like a private key (no -----BEGIN line). Paste the private key from cPanel -> SSH Access -> View/Download, not the public key or a PuTTY .ppk file."
+            exit 1
+          fi
           if [ -n "$SSH_KEY_PASSPHRASE" ]; then
             # Remove the password from the runner's temporary copy so rsync can use it unattended.
             ssh-keygen -p -P "$SSH_KEY_PASSPHRASE" -N '' -f ~/.ssh/deploy_key > /dev/null
           fi
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null 2>&1; then
+            echo "::error::SSH_PRIVATE_KEY could not be read. If the key has a password, add it as SSH_KEY_PASSPHRASE; otherwise paste the private key again with its line breaks, from -----BEGIN to -----END."
+            exit 1
+          fi
           if [ -n "$SSH_KNOWN_HOSTS" ]; then
             printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           else
-            ssh-keyscan -p "$port" -T 20 "$SSH_HOST" > ~/.ssh/known_hosts 2> /dev/null
+            # "|| true": with bash -e a failed scan would otherwise end the step before the message below.
+            ssh-keyscan -p "$port" -T 20 "$SSH_HOST" > ~/.ssh/known_hosts 2> /dev/null || true
           fi
           if [ ! -s ~/.ssh/known_hosts ]; then
             echo "::error::Could not reach $SSH_HOST on port $port. Check SSH_HOST and that SSH is turned on for your GoDaddy hosting."
@@ -119,8 +137,15 @@ jobs:
 
       - name: Upload to GoDaddy (rsync over SSH)
         env:
-          DEPLOY_DIR: ${{ vars.DEPLOY_DIR || vars.FTP_SERVER_DIR || 'public_html/' }}
+          DEPLOY_DIR: ${{ github.ref_name == 'builder' && vars.BUILDER_DEPLOY_DIR || vars.DEPLOY_DIR || vars.FTP_SERVER_DIR || 'public_html/' }}
+          LIVE_DIR: ${{ vars.DEPLOY_DIR || vars.FTP_SERVER_DIR || 'public_html/' }}
         run: |
+          # Safety: the builder site must never upload into the live site's folder.
+          if [ "$GITHUB_REF_NAME" = "builder" ] && [ "${DEPLOY_DIR%/}" = "${LIVE_DIR%/}" ]; then
+            echo "::error::BUILDER_DEPLOY_DIR is the same folder as the live site (${LIVE_DIR}). Use the builder subdomain's own folder."
+            exit 1
+          fi
+          echo "Deploying ${GITHUB_REF_NAME} to ${DEPLOY_DIR}"
           dir="${DEPLOY_DIR%/}/"
           # Nothing is deleted on the server. .env, var/ and public/uploads/ are never touched.
           rsync -rlptz --itemize-changes --stats \

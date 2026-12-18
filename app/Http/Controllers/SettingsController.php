@@ -14,9 +14,20 @@ final class SettingsController
         $statement->execute(['user_id' => $user['id']]);
         $preferences = json_decode((string) $statement->fetchColumn(), true);
 
+        $siteUpdate = null;
+        if ($user['is_admin']) {
+            $site = new \App\Services\SiteStatusService(app_db(), dirname(__DIR__, 3));
+            $siteUpdate = [
+                'builder' => $site->builderStatus(),
+                'lastUpdate' => $site->lastUpdate(),
+                'pinIsSet' => (new \App\Services\AdminPinService(app_db()))->isSet(),
+            ];
+        }
+
         render('settings/index', [
             'title' => 'Workspace settings',
             'user' => $user,
+            'siteUpdate' => $siteUpdate,
             'preferences' => is_array($preferences) ? $preferences : [],
             'flashMessage' => take_flash_message(),
         ]);
@@ -76,6 +87,50 @@ final class SettingsController
 
         set_flash_message('success', 'Workspace settings saved.');
         redirect('/settings');
+    }
+
+    /**
+     * Saves the member's theme (dark or light). The page switches instantly in the browser;
+     * this only remembers the choice. Answers 204 to fetch requests, otherwise goes back.
+     */
+    public function saveTheme(): void
+    {
+        $user = $this->requireUser();
+        $wantsJson = str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
+        $token = $_POST['_token'] ?? null;
+        if (!Csrf::isValid(is_string($token) ? $token : null)) {
+            http_response_code(419);
+            if ($wantsJson) {
+                header('Content-Type: application/json');
+                echo json_encode(['error' => 'Request expired. Refresh the page and try again.']);
+                return;
+            }
+            render('error', ['title' => 'Request expired', 'message' => 'Refresh the page and try again.'], 419);
+            return;
+        }
+
+        $theme = $_POST['theme'] ?? null;
+        if (!\App\Services\ThemeService::isValid($theme)) {
+            http_response_code(422);
+            if ($wantsJson) {
+                header('Content-Type: application/json');
+                echo json_encode(['error' => 'Choose dark or light.']);
+                return;
+            }
+            set_flash_message('error', 'Choose dark or light.');
+            redirect('/settings');
+        }
+        (new \App\Services\ThemeService(app_db()))->save((int) $user['id'], $theme);
+
+        if ($wantsJson) {
+            http_response_code(204);
+            return;
+        }
+        $return = $_POST['return'] ?? '/settings';
+        $return = is_string($return) && str_starts_with($return, '/') && !str_starts_with($return, '//') && !str_contains($return, '\\')
+            ? $return
+            : '/settings';
+        redirect($return);
     }
 
     private function requireUser(): array

@@ -1,13 +1,21 @@
+<?php
+// The theme is written on <html> by the server, so the first paint is already in the member's
+// theme (no flash). Members default to dark; signed-out pages use the light marketing style.
+$theme = $user !== null ? (new App\Services\ThemeService(app_db()))->forUser((int) $user['id']) : App\Services\ThemeService::LIGHT;
+?>
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="<?= e($theme) ?>" data-bs-theme="<?= e($theme) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f4f5f7">
+    <meta name="color-scheme" content="<?= $theme === 'dark' ? 'dark light' : 'light dark' ?>">
+    <meta name="theme-color" content="<?= $theme === 'dark' ? '#080C13' : '#F5F7FB' ?>">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="manifest" href="/site.webmanifest">
     <title><?= e(($title ?? 'Workspace') . ' · ' . $appName) ?></title>
     <link rel="stylesheet" href="/assets/css/app.css?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/css/app.css') ?>">
+    <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/assets/css/onslo.css?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/css/onslo.css') ?>">
 </head>
 <body>
 <?php if ($user !== null): ?>
@@ -213,6 +221,15 @@ if ($navigation !== null) {
                     <strong><?= e($user['first_name'] . ' ' . $user['last_name']) ?></strong>
                     <span><?= e($user['email']) ?></span>
                 </div>
+                <form method="post" action="/settings/theme" class="theme-toggle-form">
+                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                    <input type="hidden" name="theme" value="<?= $theme === 'dark' ? 'light' : 'dark' ?>">
+                    <input type="hidden" name="return" value="<?= e($currentUri) ?>">
+                    <button class="theme-toggle" type="submit" data-theme-toggle data-csrf="<?= e($csrfToken) ?>" aria-pressed="<?= $theme === 'light' ? 'true' : 'false' ?>"
+                            aria-label="<?= $theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode' ?>" title="<?= $theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode' ?>">
+                        <?= App\View\Ui::icon('sun', 'theme-icon-dark') ?><?= App\View\Ui::icon('moon', 'theme-icon-light') ?>
+                    </button>
+                </form>
                 <form method="post" action="/logout">
                     <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
                     <button class="icon-button" type="submit" aria-label="Sign out" title="Sign out"><?= $icon('logout') ?></button>
@@ -546,6 +563,7 @@ if ($navigation !== null) {
     </footer>
 <?php endif; ?>
 <?php if ($user !== null): ?>
+    <script src="/assets/js/ui.js?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/js/ui.js') ?>" defer></script>
     <script src="/assets/js/shell.js?v=<?= (int) @filemtime(dirname(__DIR__, 2) . '/public/assets/js/shell.js') ?>" defer></script>
 <?php endif; ?>
 <?php $remoteViewing = isset($_SESSION['remote_view']) && is_array($_SESSION['remote_view']) ? $_SESSION['remote_view'] : null; ?>

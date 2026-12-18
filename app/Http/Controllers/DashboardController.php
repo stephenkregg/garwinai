@@ -90,9 +90,22 @@ final class DashboardController
             }
         }
 
+        $stats = new \App\Services\DashboardStatsService(app_db());
+        $rangeInput = filter_var($_GET['range'] ?? null, FILTER_VALIDATE_INT);
+        $range = in_array($rangeInput, \App\Services\DashboardStatsService::RANGES, true) ? $rangeInput : 14;
+
         render('dashboard/index', [
             'title' => 'Dashboard',
             'user' => $user,
+            'dashboard' => [
+                'members' => $stats->members($user),
+                'storage' => $stats->storage((int) $user['id']),
+                'apps' => $stats->apps((int) $user['id']),
+                'projects' => $stats->projects((int) $user['id']),
+                'events' => $stats->upcomingEvents((int) $user['id']),
+                'activity' => $stats->recentActivity((int) $user['id']),
+                'analytics' => $stats->analytics((int) $user['id'], $range),
+            ],
             'account' => $account,
             'widgetLayout' => $widgetLayout,
             'preferences' => $preferences,

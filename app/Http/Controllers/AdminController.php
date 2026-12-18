@@ -533,6 +533,27 @@ final class AdminController
         redirect('/admin?section=overview');
     }
 
+    /** Settings → Update: publishes builder.onsloai.com to www.onsloai.com (Super Admin + PIN). */
+    public function publishBuilder(): void
+    {
+        $admin = $this->requireAdmin();
+        if ($admin === null || !$this->validateCsrf()) {
+            return;
+        }
+        try {
+            (new \App\Services\AdminPinService(app_db()))->require((string) ($_POST['pin'] ?? ''));
+            $result = (new \App\Services\SiteStatusService(app_db(), dirname(__DIR__, 3)))
+                ->publishBuilder(trim($admin['first_name'] . ' ' . $admin['last_name']));
+            $this->auditSafely((int) $admin['id'], 'site.publish', $result['status'] === 'published'
+                ? 'Published builder to live (merge ' . $result['sha'] . ')'
+                : 'Pressed Update: live site already up to date');
+            set_flash_message('success', $result['message']);
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+            set_flash_message('error', $exception->getMessage());
+        }
+        redirect('/settings#site-update');
+    }
+
     public function runTerminal(): void
     {
         $admin = $this->requireAdmin();
